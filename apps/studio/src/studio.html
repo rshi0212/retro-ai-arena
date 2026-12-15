@@ -81,6 +81,20 @@ footer{font-size:12px;gap:6px}
 @media(max-width:850px){main{padding:0 16px 20px}.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.head,.signal{padding:12px}.inset{padding:3px 12px 13px}.audio{padding:13px}.scrub{padding:14px}#frames{gap:4px}}
 @media(max-width:700px){.grid{grid-template-columns:1fr}nav{min-height:54px}.brand{font-size:12px;gap:7px}.brand svg{width:30px}.brand span{display:none}header{padding:15px 0}#roster{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px;margin-bottom:12px}#roster button{padding:10px 11px}#roster strong{font-size:14px}#roster .row{gap:5px}#frames{grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.controls small{width:100%;margin:0}.side{gap:12px}.signal,.head,.row{gap:7px}#screen{width:min(100%,340px)}.scrub{padding:12px}th:first-child,td:first-child{width:28%}small,.subtitle{font-size:12px}}
 @media(max-width:410px){main{padding:0 10px 20px}.controls{gap:6px}.controls button,.controls select{padding:5px 9px}#badge{padding:4px 8px}#roster{grid-template-columns:1fr}#roster button{padding:9px 12px}#roster .track{margin-top:8px}#roster .subline{display:none}td,td:first-child{font-size:13px}}
+.review{margin:0 0 16px;padding:15px 18px}
+#study{background:linear-gradient(100deg,#123042,#14223f);border-color:#326b75}
+#study p,.review p{color:var(--dim);font-size:13px;margin:7px 0}
+#evidence{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+#evidence span{display:inline-block;color:var(--mint);font:13px var(--mono);background:#09192f;border:1px solid #335772;border-radius:6px;padding:7px 10px}
+#standings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px;margin-top:12px}
+.board{background:#0a162b;border-radius:10px;padding:11px 14px;min-width:0}
+.board h3{margin:0 0 5px;font-size:13px;color:var(--blue)}
+.board .entry{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:6px;align-items:center;border-top:1px solid var(--line);padding:9px 0}
+.entry button{border:none;background:none;color:var(--ink);text-align:left;padding:3px 0;overflow-wrap:anywhere}
+.entry button:hover{color:var(--mint)}
+.entry b{font:14px var(--mono);color:var(--gold)}
+.entry span{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:490px){.review{padding:12px}.board{padding:10px}.entry button{font-size:13px}#metric{max-width:100%}}
 </style>
 <main>
 <nav><div class="brand"><svg viewBox="0 0 42 32" aria-hidden="true"><circle cx="21" cy="16" r="12" fill="#7699fa"/><path d="M9 15a12 12 0 0 1 22-6L10 21Z" fill="#b2c9ff"/><ellipse cx="21" cy="16" rx="21" ry="5" transform="rotate(-28 21 16)" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="34" cy="4" r="2" fill="#ffd286"/></svg>RETRO AI ARENA <span>STUDIO</span></div><span id="badge" role="status">正在连接</span></nav>
@@ -88,10 +102,14 @@ footer{font-size:12px;gap:6px}
 <div class="cluster" id="admin" hidden><small id="remaining"></small><button class="accent" id="start" disabled>启动比赛</button></div></header>
 <p hidden id="message"></p>
 <div id="roster" aria-label="切换选手"></div>
+<section hidden id="study" class="card review">
+ <div class="row"><h2>按键与内存变化</h2><small id="budget"></small></div>
+ <p id="finding"></p><div id="evidence"></div>
+</section>
 <div class="grid">
 <section class="card display">
  <div class="row head"><h2>模拟器画面</h2><code id="counter">00 / 16</code></div>
- <div class="stage"><img hidden id="screen" alt="NES 游戏画面" width="256" height="240"><div id="empty"><strong>LAB / 01</strong>等待第一帧</div></div>
+ <div class="stage"><img hidden id="screen" alt="NES 游戏画面" width="256" height="240"><div id="empty"><strong>NES / 01</strong>等待第一帧</div></div>
  <div class="row signal"><span>本帧输入　<b id="key">—</b></span><small id="changes">—</small></div>
 </section>
 <div class="side">
@@ -115,7 +133,13 @@ footer{font-size:12px;gap:6px}
 <select id="speed" aria-label="回放速度"><option value="1000">1 帧/秒</option><option value="500">2 帧/秒</option><option selected value="250">4 帧/秒</option><option value="125">8 帧/秒</option></select>
 <button hidden id="follow">跟随直播</button><small id="timing"></small></div>
 </section>
-<footer><span>LAB/1 原创样本 · 橙色标记首次达标帧</span><span>← → 切帧　音频按原速播放</span></footer>
+<section class="card review">
+ <div class="row"><h2>本场分组排名</h2>
+ <select id="metric" aria-label="选择排名指标"><option value="frames">达标帧数</option><option value="time_us">本局达标耗时</option></select></div>
+ <p>完成复核后入榜。不同来源、不同经验局数分开比较。耗时从本局开始采集时计算，不含先前的探索、排队和复核。</p>
+ <div id="standings" aria-live="polite"></div>
+</section>
+<footer><span>原创样本 · 橙色标记首次达标帧</span><span>← → 切帧　音频按原速播放</span></footer>
 </main>
 <script type="application/json" id="match">__MATCH__</script>
 <script>
@@ -124,9 +148,9 @@ const $=id=>document.getElementById(id);
 let data=JSON.parse($('match').textContent),selected=0,step=-1,following=true,timer=0,context,source,lock=false,failed=false;
 const offline=data!==null;
 const pad=n=>String(n).padStart(2,'0');
-const names={Baseline:'内置策略',Local:'本地模型',Cloud:'在线模型'};
-const states={queued:'等待中',loading:'检查经验',playing:'比赛中',verifying:'复核中',failed:'失败',verified:'已复核',ready:'待启动',running:'比赛中',partial:'部分失败'};
-const label=p=>p.group==='Baseline'?({tracker:'画面探索',probe:'内存试键',idle:'空输入'}[p.name]||p.name):p.name;
+const names={Research:'本地实验模型',Baseline:'内置策略',Local:'本地模型',Cloud:'在线模型'};
+const states={training:'试键学习中',queued:'等待中',loading:'检查经验',playing:'比赛中',verifying:'复核中',failed:'失败',verified:'已复核',ready:'待启动',running:'比赛中',partial:'部分失败'};
+const label=p=>p.group==='Research'?'RAM 响应模型':p.group==='Baseline'?({tracker:'画面探索',probe:'内存试键',idle:'空输入'}[p.name]||p.name):(p.label||p.name);
 const pretty=mask=>['A','B','SELECT','START','↑','↓','←','→'].filter((_,i)=>mask&(1<<i)).join(' + ')||'等待';
 function node(parent,tag,txt,cls=''){const el=document.createElement(tag);el.textContent=txt;el.className=cls;parent.append(el);return el;}
 function note(msg){$('message').textContent=msg;$('message').hidden=!msg;}
@@ -197,9 +221,44 @@ function current(){
  slots.forEach((b,i)=>{b.disabled=i>=total;b.setAttribute('aria-current',String(i===step));b.classList.toggle('win',p.finish===i+1)});
  wave();
 }
+function boards(){
+ const el=$('standings');
+ el.replaceChildren();
+ for(const t of data.tables||[]){
+  if(t.metric!==$('metric').value)continue;
+  const box=node(el,'div','','board');
+  node(box,'h3',names[t.group]+(t.group==='Research'?' · 5 局训练':' · 经验 '+t.memory+' 局'));
+  for(const row of t.rows){
+   const j=data.players.findIndex(p=>p.group===t.group && p.label===row.name);
+   const line=node(box,'div','','entry');
+   node(line,'b',row.place?'#'+row.place:'—');
+   const button=node(line,'button',label(data.players[j]));
+   button.onclick=()=>{choose(j);$('roster').scrollIntoView({block:'start'})};
+   node(line,'span',row.value==null?'未达标':t.metric==='frames'?row.value+' 帧':(row.value/1000).toFixed(2)+' ms');
+  }
+ }
+ if(!el.children.length)node(el,'small','等待首个复核结果');
+}
+$('metric').onchange=()=>{if(data)boards()};
+function research(){
+ const info=player().study;
+ $('study').hidden=!info;
+ if(!info)return;
+ $('budget').textContent=info.trials+' 局 × '+info.frames_per_trial+' 帧 · 仅 RAM';
+ $('evidence').replaceChildren();
+ const w=info.weights,delays=[...new Set(w.map(x=>x.lag))].sort();
+ $('finding').textContent=info.unique_action?
+  '先正序再逆序试键后，只有 '+pretty(info.unique_action)+' 引起可重复的持久变化。'+(delays.length===1?
+    '按下后延迟 '+delays[0]+' 帧，在 '+w.length+' 个地址观察到响应。':'共找到 '+w.length+' 项响应。')+' 下方为单次试键的变化量。':
+  '未找到唯一有效的按键，本局保持空输入。';
+ for(const x of w){
+   const addr='0x'+x.offset.toString(16).toUpperCase().padStart(4,'0');
+   node($('evidence'),'span',pretty(x.button)+'　'+addr+'　'+(x.delta>0?'+':'')+x.delta+'　t+'+x.lag);
+ }
+}
 function render(){
  const running=data.status==='running',left=data.limit-data.match;
- $('tag').textContent='NES / LAB  '+String(data.challenge).padStart(3,'0');
+ $('tag').textContent='NES / '+data.profile+'  '+String(data.challenge).padStart(3,'0');
  $('settings').textContent=[data.fps?'实时 '+data.fps+' 帧/秒':'逐步模式',data.players.length+' 位选手',data.jobs+' 个并发槽',data.persistent?'跨局记忆开启':'独立冷启动'].join(' · ');
  $('badge').textContent=(offline?'离线回放 · ':'本机控制 · ')+states[data.status];
  $('badge').className=data.status==='partial'?'caution':'';
@@ -210,10 +269,10 @@ function render(){
  data.players.forEach((p,i)=>{
   const b=node($('roster'),'button','');b.setAttribute('aria-pressed',String(i===selected));b.onclick=()=>choose(i);
   const top=node(b,'div','','row');node(top,'strong',label(p));node(top,'em',p.finish?'第 '+p.finish+' 帧':p.status==='verified'?'未达标':states[p.status],p.finish?'success':'');
-  node(b,'small',names[p.group]+' · '+p.frames.length+' / 16 帧 · 经验 '+p.memory+' 局','subline');
+  node(b,'small',names[p.group]+' · '+p.frames.length+' / 16 帧'+(p.group==='Research'?' · 5 局训练':' · 经验 '+p.memory+' 局'),'subline');
   const track=node(b,'div','','track');for(let j=0;j<16;j++)node(track,'i','',j+1===p.finish?'goal':p.frames[j]?.buttons?'pressed':p.frames[j]?'past':'');
  });
- current();
+ research();boards();current();
 }
 $('prev').onclick=()=>seek(step-1);$('next').onclick=()=>seek(step+1);$('play').onclick=toggle;
 $('speed').onchange=()=>{if(timer){stop();toggle()}};$('follow').onclick=()=>choose(selected);

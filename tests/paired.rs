@@ -8,7 +8,8 @@ use arena_runtime::runner::{capture, verify};
 use arena_training::{Lab, Plan, FRAMES};
 use arena_training::tracker::Tracker;
 use arena_training::vision::{align, measure};
-use rae_nes::{challenge_image, lab_image, load, Nes};
+use arena_training::impulse::{probe, Study, TRIALS};
+use rae_nes::{challenge_image, echo_image, lab_image, load, Nes};
 
 struct Console(Nes, u32);
 
@@ -67,6 +68,29 @@ fn check_lab(id: u8, learned_key: u8) {
     ));
 }
 
+fn check_echo(id: u8, key: u8, offset: usize) {
+    let cart = load(&echo_image(id)).unwrap();
+    let cold = || Console(Nes::cold(cart.clone()), 0);
+    let mut study = Study::default();
+    for trial in 0..TRIALS {
+        let t = capture(cold(), FRAMES as u32, |v| {
+            Ok(probe(trial, v.boundary as usize))
+        }).unwrap();
+        study.add(t.initial(), t.frames().iter().map(|f| (f.buttons, &f.after))).unwrap();
+    }
+    let model = study.fit().unwrap();
+    let selected = model.unique_action().expect("one stable input");
+    let route = capture(cold(), FRAMES as u32, |_| Ok(selected)).unwrap();
+    let checked = verify(cold(), &route).unwrap();
+    // No oracle input until both fitting and the final route have finished.
+    let lag = 1 + usize::from(id % 3);
+    assert_eq!(selected, key, "ECHO {id}");
+    assert!(model.predict(key, lag).any(|w| w == (offset, 1)), "ECHO {id}");
+    assert!(model.weights.iter().all(|w| w.lag == lag && w.offset > 0x35));
+    assert!(matches!(challenge(&checked, id),
+        Verdict::Cleared {boundary, ..} if boundary as usize == 6 + lag));
+}
+
 fn main() {
     let mut discovered = std::collections::BTreeSet::new();
     let mut completions = [0u32; 3];
@@ -100,9 +124,11 @@ fn main() {
         assert_eq!(learner.plan(), Plan::Repeat(effect.button));
         discovered.insert((effect.offset, effect.button));
         check_lab(id, effect.button);
+        check_echo(id, effect.button, effect.offset);
     }
     assert_eq!(completions, [0, 0, 256]);
     assert_eq!(discovered.len(), 256);
     println!("LAB matrix passed: 256 visual trials, 1280 matched fields, 256 warm clears on frame 6");
+    println!("ECHO passed: 256 fitted keys, offsets and delays, 256 independently replayed routes");
     println!("Matrix passed: 256 variants, clears by round {completions:?}, all clears on frame 6");
 }

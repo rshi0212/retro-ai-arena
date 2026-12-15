@@ -1,6 +1,7 @@
 """Paired LAB/1, persisted experience and trusted dashboard tests."""
 import base64
 import json
+import zlib
 import os
 from pathlib import Path
 import re
@@ -77,6 +78,9 @@ class Chat(BaseHTTPRequestHandler):
         assert self.path == "/api/chat" and not self.headers.get("Authorization")
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         model = request["model"]
+        if hasattr(self.server, "identity"):
+            assert model == "duet"
+            model = self.server.identity
         button = {"alpha": 16, "beta": 1}[model]
         msg = request["messages"][1]
         obs = json.loads(msg["content"])
@@ -104,15 +108,21 @@ class Chat(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def live(root):
-    with ThreadingHTTPServer(("127.0.0.1", 0), Chat) as server:
+def live(root, split=False):
+    with ThreadingHTTPServer(("127.0.0.1", 0), Chat) as server, ThreadingHTTPServer(("127.0.0.1", 0), Chat) as peer:
         server.count = {"alpha": 0, "beta": 0}
         server.barrier = threading.Barrier(3)
         server.release = threading.Event()
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        proc = subprocess.Popen(STUDIO + ["--local", "alpha", "--local", "beta", "--vision",
-                                "--jobs", "2", "--matches", "2", "--memory", root / "models",
-                                "--ollama-port", str(server.server_port), "--port", "0"],
+        if split:
+            server.identity, peer.identity = "alpha", "beta"
+            peer.barrier, peer.release, peer.count = server.barrier, server.release, server.count
+            threading.Thread(target=peer.serve_forever, daemon=True).start()
+            flags = ["--node", str(server.server_port), "duet", "--node", str(peer.server_port), "duet", "--echo"]
+        else:
+            flags = ["--local", "alpha", "--local", "beta", "--ollama-port", str(server.server_port)]
+        proc = subprocess.Popen(STUDIO + flags + ["--vision", "--jobs", "2", "--matches", "2",
+                                "--memory", root / "models", "--port", "0"],
                                 text=True, stdout=subprocess.PIPE, env={**os.environ, "OLLAMA_API_KEY": ""})
         try:
             url = proc.stdout.readline().strip()
@@ -146,7 +156,14 @@ def live(root):
                     assert time.monotonic() < deadline
                     time.sleep(0.05)
                 assert data["match"] == match and data["status"] == "verified"
-                assert [p["finish"] for p in data["players"]] == [6, None]
+                assert [p["finish"] for p in data["players"]] == [8 if split else 6, None]
+                shortest, earliest = data["tables"]
+                assert shortest["memory"] == match - 1 and shortest["metric"] == "frames"
+                assert shortest["group"] == "Local" and earliest["metric"] == "time_us"
+                for table in [shortest, earliest]:
+                    assert [r["place"] for r in table["rows"]] == [1, None]
+                    assert len({r["name"] for r in table["rows"]}) == 2
+                assert earliest["rows"][0]["value"] == data["players"][0]["frames"][7 if split else 5]["us"]
                 assert all(p["memory"] == match - 1 and p["requests"] == 16 for p in data["players"])
                 assert start(match) == 409
             assert start(3) == 409
@@ -156,7 +173,46 @@ def live(root):
             proc.terminate()
             proc.wait(timeout=4)
             server.shutdown()
+            if split:
+                peer.shutdown()
     print("Studio live passed: overlapping requests, separate histories, stale starts and match cap")
+
+
+def inspect_rom(root):
+    # Independent homebrew cartridge. A decrements $71, B increments $72.
+    code = bytes.fromhex("ad 02 20 10 fb a9 01 8d 16 40 a9 00 8d 16 40 "
+                         "ad 16 40 29 01 f0 02 c6 71 ad 16 40 29 01 f0 02 e6 72 4c 00 80")
+    rom = bytearray(16 + 16384)
+    rom[:5] = b"NES\x1a\x01"
+    rom[16:16+len(code)] = code
+    rom[-3] = 128
+    path = root / "local.nes"
+    path.write_bytes(rom)
+    report = json.loads(subprocess.check_output(STUDIO + ["--inspect-rom", path], timeout=30))
+    assert report["unique_action"] is None
+    assert report["weights"] == [{"button": 1, "offset": 113, "delta": -1, "lag": 0},
+                                  {"button": 2, "offset": 114, "delta": 1, "lag": 0}]
+    assert path.read_bytes() == rom
+    print("ROM passed: two independent effects, negative delta, ambiguous policy abstains")
+
+
+def experiment(root):
+    data = export(root / "echo.html", "--learn", "--echo", "--baselines", "--jobs", "4")
+    assert data["profile"] == "ECHO" and data["status"] == "verified"
+    p = data["players"][0]
+    assert p["group"] == "Research" and p["finish"] == 8
+    study = p["study"]
+    assert study["trials"] == 5 and study["unique_action"] == 16
+    assert {"button": 16, "offset": 140, "delta": 1, "lag": 2} in study["weights"]
+    assert all(w["lag"] == 2 for w in study["weights"])
+    assert {t["group"] for t in data["tables"]} == {"Baseline", "Research"}
+    print("Impulse passed: ECHO 37 reached frame 8 after five reset trials", study)
+    if os.environ.get("DEMO_SAMPLE"):
+        raw = base64.b64encode(zlib.compress(json.dumps(data).encode(),9)).decode()
+        print("SAMPLE_START")
+        for i in range(0,len(raw),100):
+            print(raw[i:i+100])
+        print("SAMPLE_STOP")
 
 
 if __name__ == "__main__":
@@ -167,3 +223,8 @@ if __name__ == "__main__":
                        timeout=40, check=True)
         memory_test(root)
         live(root)
+        live(root, split=True)
+        inspect_rom(root)
+        experiment(root)
+        subprocess.run(["python3", "tests/browser_smoke.py", str(root / "echo.html"), "studio"],
+                       timeout=40, check=True)

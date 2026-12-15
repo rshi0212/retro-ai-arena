@@ -44,7 +44,10 @@ impl Study {
         rows: impl IntoIterator<Item = (u8, &'a Observation)>,
     ) -> Result<(), &'static str> {
         let trial = self.episodes.len();
-        if trial >= TRIALS || initial.boundary != 0 || self.initial.as_ref().is_some_and(|x| x != initial) {
+        if trial >= TRIALS
+            || initial.boundary != 0
+            || self.initial.as_ref().is_some_and(|x| x != initial)
+        {
             return Err("unmatched reset");
         }
         let mut episode = vec![];
@@ -86,7 +89,12 @@ impl Study {
                         continue;
                     }
                     let lag = t % WINDOW;
-                    let current = Weight { button: probe(trial, t - lag), offset, lag, delta };
+                    let current = Weight {
+                        button: probe(trial, t - lag),
+                        offset,
+                        lag,
+                        delta,
+                    };
                     if weight.as_ref().is_some_and(|x| x != &current) {
                         count = usize::MAX;
                         break;
@@ -109,15 +117,18 @@ impl Study {
 impl Model {
     /// Predicted delta relative to the no-input episode, in signed byte units.
     pub fn predict(&self, mask: u8, lag: usize) -> impl Iterator<Item = (usize, i8)> + '_ {
-        self.weights.iter().filter(move |w| w.lag == lag && mask & w.button != 0).map(|w| (w.offset, w.delta))
+        self.weights
+            .iter()
+            .filter(move |w| w.lag == lag && mask & w.button != 0)
+            .map(|w| (w.offset, w.delta))
     }
 
     /// The demonstration controller assumes that only one button produces
     /// persistent change. An ambiguous result is not a direction or a goal.
     pub fn unique_action(&self) -> Option<u8> {
-        let mut keys = (0..8).map(|i| 1 << i).filter(|&key| {
-            (0..WINDOW).any(|lag| self.predict(key, lag).next().is_some())
-        });
+        let mut keys = (0..8)
+            .map(|i| 1 << i)
+            .filter(|&key| (0..WINDOW).any(|lag| self.predict(key, lag).next().is_some()));
         let first = keys.next()?;
         keys.next().is_none().then_some(first)
     }
@@ -129,7 +140,10 @@ mod tests {
 
     fn run(extra: bool, noisy: bool) -> Model {
         let mut study = Study::default();
-        let initial = Observation { boundary: 0, ram: Box::new([0; RAM_BYTES]) };
+        let initial = Observation {
+            boundary: 0,
+            ram: Box::new([0; RAM_BYTES]),
+        };
         for trial in 0..TRIALS {
             let mut rows = vec![];
             let mut state = initial.clone();
@@ -146,7 +160,9 @@ mod tests {
                 }
                 rows.push((button, state.clone()));
             }
-            study.add(&initial, rows.iter().map(|(b, r)| (*b, r))).unwrap();
+            study
+                .add(&initial, rows.iter().map(|(b, r)| (*b, r)))
+                .unwrap();
         }
         study.fit().unwrap()
     }
@@ -163,7 +179,10 @@ mod tests {
 
     #[test]
     fn no_partial_or_mixed_trials() {
-        let empty = Observation { boundary: 0, ram: Box::new([0; RAM_BYTES]) };
+        let empty = Observation {
+            boundary: 0,
+            ram: Box::new([0; RAM_BYTES]),
+        };
         let mut s = Study::default();
         assert!(s.add(&empty, [(0, &empty)]).is_err());
         assert!(s.fit().is_err());

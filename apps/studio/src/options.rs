@@ -42,7 +42,8 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> 
     };
     let mut seen = BTreeSet::new();
     while let Some(flag) = args.next() {
-        if !matches!(flag.as_str(), "--local" | "--cloud" | "--node") && !seen.insert(flag.clone()) {
+        if !matches!(flag.as_str(), "--local" | "--cloud" | "--node") && !seen.insert(flag.clone())
+        {
             return Err(HELP.into());
         }
         let mut arg = || {
@@ -65,9 +66,13 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> 
             "--local" | "--cloud" | "--node" => {
                 let node = if flag == "--node" {
                     let port = arg()?.parse::<u16>().map_err(|_| HELP)?;
-                    if port == 0 { return Err(HELP.into()); }
+                    if port == 0 {
+                        return Err(HELP.into());
+                    }
                     Some(port)
-                } else { None };
+                } else {
+                    None
+                };
                 let player = Player {
                     node,
                     group: if flag == "--cloud" { "Cloud" } else { "Local" },
@@ -90,17 +95,28 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> 
         || !(1..=8).contains(&o.matches)
         || o.local == 0
         || (o.vision && o.players.is_empty())
-        || (seen.contains("--ollama-port") && !o.players.iter().any(|p| p.group == "Local" && p.node.is_none()))
+        || (seen.contains("--ollama-port")
+            && !o
+                .players
+                .iter()
+                .any(|p| p.group == "Local" && p.node.is_none()))
         || (o.export.is_some() && (o.matches != 1 || seen.contains("--port")))
     {
         return Err(HELP.into());
     }
     let mut local = BTreeSet::new();
-    if o.players.iter().any(|p| p.group == "Local" && !local.insert((p.node.unwrap_or(o.local), p.name.clone()))) {
+    if o.players
+        .iter()
+        .any(|p| p.group == "Local" && !local.insert((p.node.unwrap_or(o.local), p.name.clone())))
+    {
         return Err(HELP.into());
     }
     if seen.contains("--learn") {
-        o.players.push(Player {group: "Research", name: "impulse".into(), node: None});
+        o.players.push(Player {
+            group: "Research",
+            name: "impulse".into(),
+            node: None,
+        });
     }
     if o.players.is_empty() || seen.contains("--baselines") {
         for name in ["tracker", "probe", "idle"] {

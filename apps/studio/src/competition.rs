@@ -1,5 +1,8 @@
 //! Independent cold instances. Only verified inputs and observations can be reused.
-use crate::{options::{Options, Player}, standings, study};
+use crate::{
+    options::{Options, Player},
+    standings, study,
+};
 use arena_agent::{Constant, Probe};
 use arena_model::Policy;
 use arena_protocol::Observation;
@@ -25,7 +28,11 @@ pub type Feed = Arc<Mutex<Value>>;
 type Episode = Vec<(u8, Vec<[usize; 2]>)>;
 
 fn open(o: &Options) -> Result<Host, String> {
-    if o.echo { Host::echo(&o.host,o.id) } else { Host::lab(&o.host,o.id) }
+    if o.echo {
+        Host::echo(&o.host, o.id)
+    } else {
+        Host::lab(&o.host, o.id)
+    }
 }
 
 pub fn initial(o: &Options) -> Value {
@@ -34,8 +41,10 @@ pub fn initial(o: &Options) -> Value {
         .iter()
         .map(|p| {
             let label = if p.group == "Local" {
-                format!("{} / {}",p.node.unwrap_or(o.local),p.name)
-            } else { p.name.clone() };
+                format!("{} / {}", p.node.unwrap_or(o.local), p.name)
+            } else {
+                p.name.clone()
+            };
             json!({"label":label,"name":p.name,"group":p.group,"status":"queued",
         "frames":[],"memory":0,"finish":null,"bindings":{}})
         })
@@ -74,7 +83,11 @@ fn history(
     let vault = Archive::open(
         root,
         &[
-            &if o.echo { format!("echo-{}",o.id) } else { o.id.to_string() },
+            &if o.echo {
+                format!("echo-{}", o.id)
+            } else {
+                o.id.to_string()
+            },
             entry.group,
             &entry.name,
             &endpoint,
@@ -134,7 +147,7 @@ fn run_player(o: &Options, index: usize, feed: &Feed) -> Result<(), String> {
     feed.lock().unwrap()["players"][index]["status"] = json!("loading");
     let (archive, prior, mut tracker) = history(o, entry)?;
     let visual = entry.group == "Baseline" && entry.name == "tracker";
-    let pictures = o.vision && matches!(entry.group,"Local"|"Cloud");
+    let pictures = o.vision && matches!(entry.group, "Local" | "Cloud");
     let mut learned = None;
     if entry.group == "Research" {
         feed.lock().unwrap()["players"][index]["status"] = json!("training");
@@ -206,9 +219,12 @@ fn run_player(o: &Options, index: usize, feed: &Feed) -> Result<(), String> {
     let verified = trace
         .compare(&replay)
         .map_err(|n| format!("RAM divergence at {n}"))?;
-    let (finish,clear_us) = match challenge(&verified, o.id) {
-        Verdict::Cleared { boundary, elapsed_us } => (Some(boundary),Some(elapsed_us)),
-        Verdict::Unfinished => (None,None),
+    let (finish, clear_us) = match challenge(&verified, o.id) {
+        Verdict::Cleared {
+            boundary,
+            elapsed_us,
+        } => (Some(boundary), Some(elapsed_us)),
+        Verdict::Unfinished => (None, None),
         _ => return Err("unranked verdict".into()),
     };
     let views: Vec<_> = trace.frames().iter().map(|r| &r.after).collect();

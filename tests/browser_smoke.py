@@ -27,6 +27,24 @@ checks = """
       if (get('roster')) {
         check(get('admin').hidden, 'offline controls');
         check(get('screen').naturalWidth === 256, 'studio PNG');
+        check(get('standings').children.length > 0, 'group standings');
+        get('metric').value = 'time_us';
+        get('metric').dispatchEvent(new Event('change'));
+        check(get('standings').textContent.includes(' ms'), 'wall clock table');
+        if (get('tag').textContent.includes('ECHO')) {
+          check(get('counter').textContent === '08 / 16', 'delayed route');
+          check(get('roster').children.length === 4, 'research roster');
+          check(!get('study').hidden && get('evidence').textContent.includes('0x008C'), 'learned offset');
+          check(get('finding').textContent.includes('延迟 2 帧'), 'learned delay');
+          check(get('standings').children.length === 2, 'research isolation');
+          get('frames').children[2].click();
+          check(get('metrics').rows[0].cells[1].textContent === '48', 'delayed response');
+          get('standings').querySelector('button').click();
+          check(get('study').hidden, 'hide other player study');
+          check(doc.documentElement.scrollWidth <= width, 'echo overflow ' + width);
+          frame.remove();
+          continue;
+        }
         check(get('roster').children.length === 3, 'roster');
         check(get('counter').textContent === '11 / 16', 'initial goal');
         check(get('bound').textContent === '5 / 5 唯一匹配', 'RAM matches');

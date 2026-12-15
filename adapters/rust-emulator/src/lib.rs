@@ -41,10 +41,16 @@ impl Host {
         Self::start(path, None, Some(file))
     }
 
-    fn start(path: &Path, profile: Option<(&str, u8)>, file: Option<&Path>) -> Result<Self, String> {
+    fn start(
+        path: &Path,
+        profile: Option<(&str, u8)>,
+        file: Option<&Path>,
+    ) -> Result<Self, String> {
         let mut command = Command::new(path);
         if let Some((name, id)) = profile {
-            command.arg(format!("--{}", name.to_ascii_lowercase())).arg(id.to_string());
+            command
+                .arg(format!("--{}", name.to_ascii_lowercase()))
+                .arg(id.to_string());
         } else if let Some(rom) = file {
             command.arg("--rom").arg(rom);
         } else {
