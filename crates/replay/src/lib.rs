@@ -47,6 +47,10 @@ impl Trace {
         &self.frames
     }
 
+    pub fn initial(&self) -> &Observation {
+        &self.initial
+    }
+
     /// Compare original observations with an independently executed input trace.
     /// Report the first mismatching boundary. Replay latency is irrelevant.
     pub fn compare(&self, replay: &Trace) -> Result<Verified<'_>, u32> {

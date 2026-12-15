@@ -6,6 +6,7 @@ members = [
     "adapters/online-model",
     "adapters/rust-emulator",
     "apps/demo",
+    "apps/league",
     "apps/watch",
     "crates/agent",
     "crates/api",
@@ -52,3 +53,5 @@ arena-local-model = { path = "adapters/local-model" }
 arena-online-model = { path = "adapters/online-model" }
 arena-ollama = { path = "adapters/ollama" }
 serde_json = "1"
+arena-benchmark = { path = "crates/benchmark" }
+arena-training = { path = "crates/training" }

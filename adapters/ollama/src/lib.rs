@@ -19,6 +19,7 @@ pub struct Chat {
     agent: ureq::Agent,
     model: String,
     history: Vec<Value>,
+    prior: Vec<Value>,
     previous: u8,
     remaining: u32,
 }
@@ -53,9 +54,21 @@ impl Chat {
             agent,
             model: model.into(),
             history: Vec::new(),
+            prior: Vec::new(),
             previous: 0,
             remaining: budget,
         })
+    }
+
+    /// Prior observation deltas only. No adjudication, ROM id or derived hints.
+    pub fn remember(&mut self, episodes: &[Vec<(u8, Vec<[usize; 2]>)>]) -> Result<(), String> {
+        if episodes.len() > 7 || episodes.iter().any(|ep| ep.len()!=16 ||
+            ep.iter().any(|(mask, changes)| !legal(*mask) || changes.len()>32 ||
+                changes.iter().any(|[offset, byte]| *offset>=RAM_BYTES || *byte>255))) {
+            return Err("invalid diagnostic history".into());
+        }
+        self.prior=episodes.iter().map(|ep|json!(ep)).collect();
+        Ok(())
     }
 
     fn payload(&self, view: &Observation, png: Option<&[u8]>) -> Value {
@@ -66,16 +79,22 @@ impl Chat {
             .filter(|(_, v)| **v != 0)
             .map(|(i, b)| [i, usize::from(*b)])
             .collect();
-        let state = json!({
+        let mut state = json!({
             "remaining":self.remaining,"ram_bytes":RAM_BYTES,
             "history":self.history, "boundary":view.boundary,
             "previous_buttons":self.previous, "ram":nonzero
         });
+        if !self.prior.is_empty() {
+            state["prior_episodes"] = json!(&self.prior);
+        }
         let mut request = json!({
             "model": self.model, "stream": false,
             "messages":[{"role":"system","content":SYSTEM},
                         {"role":"user","content":state.to_string()}]
         });
+        if !self.prior.is_empty() {
+            request["messages"][0]["content"] = json!(format!("{SYSTEM} prior_episodes contains previous attempts, each a sequence of [applied buttons, list of [changed offset, new value]] from the same game. Use the observations to improve your next attempt."));
+        }
         if let Some(bytes) = png {
             request["messages"][1]["images"] = json!([STANDARD.encode(bytes)]);
         }
@@ -129,6 +148,11 @@ impl Chat {
 impl arena_model::Policy for Chat {
     fn decide(&mut self, view: &Observation) -> Result<u8, String> {
         self.request(view, None)
+    }
+
+    fn decide_applied(&mut self, view: &Observation, png: Option<&[u8]>, previous:u8) -> Result<u8, String> {
+        self.previous=previous;
+        self.request(view,png)
     }
 
     fn decide_with_frame(&mut self, view: &Observation, png: Option<&[u8]>) -> Result<u8, String> {

@@ -8,3 +8,6 @@ pub mod worker {}
 
 /// 控制观察、动作、计量和终止，不读取隐藏判据。
 pub mod runner;
+
+/// Monotonic control clock with at most one outstanding decision.
+pub mod clock;

@@ -6,7 +6,7 @@
 pub mod rules {}
 
 /// 区分实时截止、逐步等待与研究分支。
-pub mod pacing {}
+pub mod pacing;
 
 /// 规定推理、时间、并发、尝试和工具调用上限。
 pub mod budget {}

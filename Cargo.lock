@@ -64,6 +64,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "arena-league"
+version = "0.1.0"
+dependencies = [
+ "arena-agent",
+ "arena-benchmark",
+ "arena-competition",
+ "arena-local-model",
+ "arena-model",
+ "arena-online-model",
+ "arena-protocol",
+ "arena-referee",
+ "arena-replay",
+ "arena-results",
+ "arena-runtime",
+ "arena-rust-emulator",
+ "arena-training",
+ "serde_json",
+]
+
+[[package]]
 name = "arena-local-model"
 version = "0.1.0"
 dependencies = [
@@ -150,6 +170,7 @@ version = "0.1.0"
 dependencies = [
  "arena-environment",
  "arena-protocol",
+ "png",
 ]
 
 [[package]]
@@ -186,6 +207,7 @@ name = "arena-watch"
 version = "0.1.0"
 dependencies = [
  "arena-agent",
+ "arena-competition",
  "arena-local-model",
  "arena-model",
  "arena-online-model",
@@ -194,7 +216,6 @@ dependencies = [
  "arena-runtime",
  "arena-rust-emulator",
  "base64 0.22.1",
- "png",
  "serde_json",
 ]
 

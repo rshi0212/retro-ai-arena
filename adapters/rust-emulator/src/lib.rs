@@ -1,5 +1,7 @@
 //! RAE/1 diagnostic stdio client. Only launch a trusted local rae-host binary.
 
+pub mod display;
+
 use arena_environment::Environment;
 use arena_protocol::{legal, Observation, LIMIT, RAM_BYTES};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -20,8 +22,21 @@ pub struct Host {
 
 impl Host {
     pub fn demo(path: &Path) -> Result<Self, String> {
-        let mut child = Command::new(path)
-            .arg("--demo")
+        Self::start(path, None)
+    }
+
+    pub fn challenge(path: &Path, id: u8) -> Result<Self, String> {
+        Self::start(path, Some(id))
+    }
+
+    fn start(path: &Path, challenge: Option<u8>) -> Result<Self, String> {
+        let mut command = Command::new(path);
+        if let Some(id) = challenge {
+            command.arg("--challenge").arg(id.to_string());
+        } else {
+            command.arg("--demo");
+        }
+        let mut child = command
             .env_remove("OLLAMA_API_KEY")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -47,6 +62,9 @@ impl Host {
             replies,
             boundary: 0,
         };
+        if let Some(id) = challenge {
+            host.expect(&format!("CHALLENGE/1 {id}"))?;
+        }
         host.expect(HELLO)?;
         Ok(host)
     }

@@ -1,5 +1,7 @@
 use arena_agent::{Constant, Probe};
 use arena_model::Policy;
+use arena_competition::pacing::Pace;
+use arena_runtime::clock::Clock;
 use arena_referee::diagnostic;
 use arena_results::Verdict;
 use arena_runtime::runner::capture_observed;
@@ -14,13 +16,14 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 const BUDGET: u32 = 16;
-const USAGE: &str = "arena-watch HOST [--probe | --idle | --right | --local MODEL | --cloud MODEL] [--vision] [--ollama-port PORT] [--port PORT | --export NEW.html] [--trace NEW.rae]";
+const USAGE: &str = "arena-watch HOST [--probe | --idle | --right | --local MODEL | --cloud MODEL] [--vision] [--fps 1..60] [--ollama-port PORT] [--port PORT | --export NEW.html] [--trace NEW.rae]";
 
 struct Options {
     host: PathBuf,
     mode: String,
     model: String,
     vision: bool,
+    pace: Pace,
     port: u16,
     local_port: u16,
     export: Option<PathBuf>,
@@ -35,6 +38,7 @@ fn options() -> Result<Options, String> {
         mode: "probe".into(),
         model: String::new(),
         vision: false,
+        pace: Pace::Step,
         port: 8787,
         local_port: 11434,
         export: None,
@@ -55,6 +59,7 @@ fn options() -> Result<Options, String> {
                     opts.model = value()?;
                 }
             }
+            "--fps" => opts.pace=Pace::realtime(value()?.parse().map_err(|_| USAGE)?)?,
             "--vision" => opts.vision = true,
             "--port" => opts.port = value()?.parse().map_err(|_| USAGE)?,
             "--ollama-port" => opts.local_port = value()?.parse().map_err(|_| USAGE)?,
@@ -72,7 +77,7 @@ fn options() -> Result<Options, String> {
     Ok(opts)
 }
 
-fn player(o: &Options) -> Result<Box<dyn Policy>, String> {
+fn player(o: &Options) -> Result<Box<dyn Policy + Send>, String> {
     Ok(match o.mode.as_str() {
         "probe" => Box::new(Probe::default()),
         "right" => Box::new(Constant(128)),
@@ -83,12 +88,13 @@ fn player(o: &Options) -> Result<Box<dyn Policy>, String> {
     })
 }
 
-fn run(o: &Options, feed: &web::Feed, mut player: Box<dyn Policy>) -> Result<(), String> {
+fn run(o: &Options, feed: &web::Feed, mut player: Box<dyn Policy + Send>) -> Result<(), String> {
+    let mut clock=Clock::new(o.pace, move |view, png, last|player.decide_applied(view,png,last));
     let mut pictures = Vec::new();
     let trace = capture_observed(
         Host::demo(&o.host)?,
         BUDGET,
-        |view, prev| player.decide_with_frame(view, prev),
+        |view, prev| clock.act(view, prev),
         |host, before, row| {
             let png = display::encode(&host.video()?)?;
             let changed: Vec<_> = before
@@ -135,6 +141,8 @@ fn run(o: &Options, feed: &web::Feed, mut player: Box<dyn Policy>) -> Result<(),
     }
     let mut state = feed.lock().unwrap();
     state["status"] = json!("verified");
+    state["misses"]=json!(clock.metrics().misses);
+    state["requests"]=json!(clock.metrics().requests);
     state["finish"] = json!(completion);
     println!("verified_frames={BUDGET} finish={}", state["finish"]);
     Ok(())
@@ -149,7 +157,7 @@ fn main() -> Result<(), String> {
         return Err("choose new, distinct output paths".into());
     }
     let player = player(&o)?;
-    let state: Value = json!({"mode":o.mode,"model":o.model,"vision":o.vision,"status":"running",
+    let state: Value = json!({"fps":o.pace.fps(),"mode":o.mode,"model":o.model,"vision":o.vision,"status":"running",
         "budget":BUDGET,"frames":[],"finish":null});
     let feed = Arc::new(Mutex::new(state));
     if let Some(path) = &o.export {

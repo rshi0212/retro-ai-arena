@@ -10,3 +10,4 @@ publish.workspace = true
 [dependencies]
 arena-environment.workspace = true
 arena-protocol.workspace = true
+png = "0.18"

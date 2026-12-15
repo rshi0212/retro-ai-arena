@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 arena-agent.workspace = true
+arena-competition.workspace = true
 arena-local-model.workspace = true
 arena-model.workspace = true
 arena-online-model.workspace = true
@@ -17,5 +18,4 @@ arena-results.workspace = true
 arena-runtime.workspace = true
 arena-rust-emulator.workspace = true
 base64 = "0.22"
-png = "0.18"
 serde_json.workspace = true

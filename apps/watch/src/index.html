@@ -138,6 +138,7 @@ function draw(){
   $('status').className='';
   $('status').textContent=done?(offline?'离线回放 · 已复核':'回放已复核'):status==='verifying'?'独立复核中':'比赛进行中';
   $('model').textContent=label+(model?' · '+model:'')+' · '+(model||mode==='probe'?(vision?'RAM + 画面':'仅 RAM'):'固定动作');
+  $('model').textContent+=data.fps?' · 实时 '+data.fps+' 帧/秒'+(done?' · 超时 '+data.misses+' 帧':''):' · 逐步';
   $('result').textContent=done?(finish?'第 '+finish+' 帧':'未达标'):'待复核';
   $('legend').textContent=finish?'◆ 第 '+finish+' 帧首次达标':'点击帧号查看';
   $('live').hidden=done||follow;
@@ -165,7 +166,7 @@ function draw(){
     for(const v of [hex(offset,4),hex(before),hex(after)])tr.insertCell().textContent=v;
   }
   $('elapsed').textContent='采集累计耗时 '+(f.us/1000).toFixed(2)+' ms';
-  $('hint').textContent=mode==='probe'?
+  $('hint').textContent=mode==='probe'&&!data.fps?
     (f.id===1?'先等待一帧，记录不按键也会变化的地址。':f.id<9?'逐一试键。到这一帧为止，只有计时字节在变化。':f.id===9?'第一次按下右键，额外一个字节发生变化，飞船向右移动。':f.id===finish?'飞船到达终点。裁判在全局结束后才标记这一帧。':done&&finish&&f.id>finish?'飞船已到达终点。策略继续执行，直到用完 16 帧预算。':'重复有效的按键，检查飞船能否继续前进。'):
     '每行对应一个变化的 RAM 字节。输入前后的数值均以十六进制显示。';
 }

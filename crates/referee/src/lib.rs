@@ -20,3 +20,10 @@ pub fn judge(run: &Verified<'_>, goal: impl Fn(&[u8]) -> bool) -> Verdict {
 pub fn diagnostic(run: &Verified<'_>) -> Verdict {
     judge(run, |ram| ram[0x42] >= 6)
 }
+
+/// Only valid for the public CHALLENGE/1 profile in the pinned NES host.
+/// The runner binds the host identity before either pass.
+pub fn challenge(run: &Verified<'_>, id: u8) -> Verdict {
+    let offset = 0x80 + 3 * usize::from(id >> 3);
+    judge(run, |ram| ram[offset] >= 6)
+}
