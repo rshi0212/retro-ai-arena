@@ -4,15 +4,17 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · 第四轮开发 · 并发观赛与跨局经验**
+> **项目阶段 · 第五轮开发 · 延迟反馈与本地 ROM 探测**
 >
-> 新增本机观赛台、并发比赛、画面与 RAM 匹配、音画复核和可选的跨次运行经验。当前测试使用内置策略和本机模拟端点，尚未发布真实模型成绩。
+> 新增基于 RAM 的按键响应模型、本地 ROM 探测、独立推理端口和观赛台分组榜单。已在原创样本上运行本地小模型，多节点接入使用模拟端点测试，尚未发布大模型成绩。
 
-**[打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --locked` 可单独构建本项目。
 
 ## 已验证的诊断样例
+
+**延迟反馈实验**把最新的按键与此前的按键分开检验。在 ECHO 37 中，模型从 5 局输入和未标注 RAM 中找出延迟 2 帧的响应，随后在第 8 帧达标。可以查看[实验过程和限制](docs/fifth-round.md)，或只用本地探测命令检查自己有权使用的 NES 样本。
 
 **观赛台**使用带可见计数器的原创样本。37 号样本的画面探索策略首次在第 11 帧达标。重启后复核上局记录并复用按键，第 6 帧达标。[按步骤复现](docs/fourth-round.md)可以查看飞船坐标、生命、得分和关卡如何与 RAM 对齐。
 

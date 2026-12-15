@@ -52,9 +52,9 @@ jobs:
         run: python3 tests/watch_smoke.py
       - name: Play challenge trials, test slow models and check cohort isolation
         run: python3 tests/league_smoke.py
-      - name: Check independent LAB observations and stored evidence
-        run: DEMO_SAMPLE=1 python3 tests/studio_smoke.py
-      - name: Check all 256 variants with the RAM learner and visual tracker
+      - name: Verify Studio, local cartridge probes and concurrent model endpoints
+        run: python3 tests/studio_smoke.py
+      - name: Verify all 256 variants of CHALLENGE, LAB and ECHO
         run: sh tests/paired.sh
       - name: Verify formatting
         if: always()

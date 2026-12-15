@@ -1,7 +1,6 @@
 """Paired LAB/1, persisted experience and trusted dashboard tests."""
 import base64
 import json
-import zlib
 import os
 from pathlib import Path
 import re
@@ -175,7 +174,8 @@ def live(root, split=False):
             server.shutdown()
             if split:
                 peer.shutdown()
-    print("Studio live passed: overlapping requests, separate histories, stale starts and match cap")
+    scenario = "same model on two ports" if split else "two models on one port"
+    print("Studio live passed:", scenario, "overlapping requests, separate histories, stale starts and match cap")
 
 
 def inspect_rom(root):
@@ -211,12 +211,6 @@ def experiment(root):
     assert all(w["lag"] == 2 for w in study["weights"])
     assert {t["group"] for t in data["tables"]} == {"Baseline", "Research"}
     print("Impulse passed: ECHO 37 reached frame 8 after five reset trials", study)
-    if os.environ.get("DEMO_SAMPLE"):
-        raw = base64.b64encode(zlib.compress(json.dumps(data).encode(),9)).decode()
-        print("SAMPLE_START")
-        for i in range(0,len(raw),100):
-            print(raw[i:i+100])
-        print("SAMPLE_STOP")
 
 
 if __name__ == "__main__":
