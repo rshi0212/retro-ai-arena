@@ -6,9 +6,12 @@ host=$(cd "${1:-target/rae}" && pwd)
 test -f "$host/platforms/nes/Cargo.toml"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/src"
-cp tests/paired.rs "$tmp/src/main.rs"
-cat > "$tmp/Cargo.toml" <<TOML
+# Cargo can otherwise resolve the nested CI checkout against the arena root.
+mkdir -p "$tmp/emulator" "$tmp/experiment/src"
+cp -R "$host/Cargo.toml" "$host/crates" "$host/platforms" "$tmp/emulator/"
+host="$tmp/emulator"
+cp tests/paired.rs "$tmp/experiment/src/main.rs"
+cat > "$tmp/experiment/Cargo.toml" <<TOML
 [workspace]
 
 [package]
@@ -26,4 +29,4 @@ arena-results = { path = '$root/crates/results' }
 arena-runtime = { path = '$root/crates/runtime' }
 arena-training = { path = '$root/crates/training' }
 TOML
-cargo run --offline --release --manifest-path "$tmp/Cargo.toml"
+cargo run --offline --release --manifest-path "$tmp/experiment/Cargo.toml"

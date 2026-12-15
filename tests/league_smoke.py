@@ -1,6 +1,5 @@
 """Offline checks for the real challenge host, match loop and inference routes."""
 
-import base64
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,7 +8,6 @@ import subprocess
 from tempfile import TemporaryDirectory
 import threading
 import time
-import zlib
 
 HOST = "target/rae/target/debug/rae-host"
 LEAGUE = ["target/debug/arena-league", HOST]
@@ -27,6 +25,14 @@ def baselines(root):
     report = run("--out", folder)
     assert report == json.loads((folder / "report.json").read_text())
     assert len(list(folder.glob("*.rae"))) == 9
+    page = folder / "report.html"
+    embedded = page.read_text().split('id="data" type="application/json">', 1)[1].split('</script>', 1)[0]
+    assert json.loads(embedded) == report
+    trace = folder / "entry-1-round-3.rae"
+    assert run("--challenge", "37", "--verify", trace) == {
+        "verified_frames": 16, "challenge": 37, "finish": 6}
+    assert "diverged" in run("--challenge", "255", "--verify", trace, fails=True)
+    subprocess.run(["python3", "tests/browser_smoke.py", str(page), "league"], check=True, timeout=35)
     assert "new output directory" in run("--out", folder, fails=True)
     assert report["challenge"] == 37 and report["fps"] is None
     player, probe, idle = report["players"]
@@ -121,7 +127,5 @@ def models():
 
 if __name__ == "__main__":
     with TemporaryDirectory() as directory:
-        report = baselines(Path(directory))
-        if os.getenv("PRINT_DIAGNOSTIC") == "1":
-            print("TRIAL_SAMPLE " + base64.b64encode(zlib.compress(json.dumps(report).encode())).decode())
+        baselines(Path(directory))
         models()

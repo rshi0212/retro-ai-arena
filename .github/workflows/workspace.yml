@@ -51,7 +51,7 @@ jobs:
       - name: Verify offline export, loopback model and spectator HTTP
         run: python3 tests/watch_smoke.py
       - name: Play challenge trials, test slow models and check cohort isolation
-        run: PRINT_DIAGNOSTIC=1 python3 tests/league_smoke.py
+        run: python3 tests/league_smoke.py
       - name: Run all 256 ROM variants against the matched RAM learner
         run: sh tests/paired.sh
       - name: Verify formatting

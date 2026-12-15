@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>探索赛成绩单 · Retro AI Arena</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#eff6ff;--sub:#a7bad2;--mint:#64ebce;--gold:#ffd48b;--line:#2b3f58;--blue:#9ebfff;--mono:ui-monospace,Consolas,monospace}
+body{margin:0;background:radial-gradient(ellipse at 12% 0,#172f50,transparent 59%),#080f1f;color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;min-height:100vh}
+main{width:min(1080px,96%);margin:auto;padding:0 16px 28px}
+nav,header,.row,.options,footer,.summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+nav{padding:20px 0;border-bottom:1px solid var(--line)}
+nav b{font:700 15px var(--mono);letter-spacing:1.4px}
+nav b:before{display:inline-block;content:"";height:10px;width:10px;background:var(--mint);box-shadow:7px 0 0 #318c97;transform:skewX(-20deg);margin-right:18px}
+nav span{font-size:13px;color:var(--mint)}
+header{padding:24px 0}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,34px);letter-spacing:1px}h2{font-size:17px}
+small,.muted,footer{font-size:13px;color:var(--sub)}
+.kicker{font:12px var(--mono);letter-spacing:1px;color:var(--blue);margin-bottom:5px}
+.panel{background:#101d32;border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:16px}
+button,select{color:var(--ink);font:inherit;font-size:14px;border:1px solid #38516d;background:#1a2e47;border-radius:8px;cursor:pointer;padding:6px 12px;max-width:100%;overflow-wrap:anywhere}
+button:hover,select:hover{border-color:var(--mint)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button[aria-pressed=true]{color:var(--mint);background:#153b41;border-color:#48988e}
+#group{max-width:240px}
+table{border-collapse:collapse;width:100%;margin:10px 0 8px;table-layout:fixed}
+th,td{border-bottom:1px solid var(--line);padding:11px 4px;text-align:right}
+th{font-size:13px;color:var(--sub);font-weight:500}
+td{font:14px var(--mono);overflow-wrap:anywhere}
+th:first-child,td:first-child{text-align:left;width:27%}
+td button{padding:5px 10px;font-family:system-ui}
+td strong{color:var(--gold)}
+td span{color:var(--sub);font-size:12px;margin-left:8px}
+.options{gap:8px;justify-content:flex-start}
+#races{margin:16px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px}
+#races button{text-align:left;padding:11px 14px;border-radius:11px}
+#races span{display:block;color:var(--sub);font-size:12px}
+#races b{display:block;font-weight:600;margin:3px 0}
+#races i{font:13px var(--mono);font-style:normal}
+.summary{gap:10px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+#status{color:var(--gold);font-weight:700}
+#matrix{display:grid;grid-template-columns:88px repeat(16,minmax(0,1fr));gap:4px;align-items:stretch;font:13px var(--mono)}
+#matrix>*{display:flex;align-items:center;justify-content:center;padding:10px 0;border:1px solid transparent;border-radius:6px;min-width:0}
+#matrix .label{justify-content:flex-start;color:var(--sub)}
+#matrix .v{color:#738ba6;background:#172841}
+#matrix .changed{color:var(--ink);background:#274765}
+#matrix .hit{color:#91ffe7;background:#1e5656}
+#matrix .picked{border-color:var(--gold)}
+#matrix button{font:13px var(--mono);color:#c3d4f0;background:#20334e}
+#matrix button.finish{color:var(--gold)}
+#matrix .pressed{color:var(--mint);background:#112c37;font-size:14px}
+#matrix .wait{color:#748ba9}
+#detail{margin-top:16px;border-left:3px solid var(--mint);padding:6px 14px;background:#13283a;overflow-wrap:anywhere;font-size:14px}
+#explain{margin-top:15px;line-height:1.7;color:#bfd1e4;font-size:14px}
+#chosen{overflow-wrap:anywhere;color:var(--mint);font-size:14px}
+footer{line-height:1.8}
+@media(max-width:800px){main{padding:0 6px 22px}.panel{padding:16px}#matrix{grid-template-columns:72px repeat(8,minmax(0,1fr));gap:3px}#matrix .part{grid-column:1/-1;justify-content:flex-start;font-size:12px;padding:8px 0;color:var(--blue)}}
+@media(max-width:560px){nav{gap:5px;padding:16px 0}nav b{font-size:12px}header{padding:18px 0}.panel{padding:13px}th,td{padding:9px 2px;font-size:12px}td span{display:block;margin:3px 0 0}td button{font-size:12px;padding:5px 6px}#races{grid-template-columns:repeat(2,1fr);gap:5px}#races button{padding:9px}#matrix{font-size:11px;grid-template-columns:55px repeat(8,minmax(0,1fr));gap:2px}#matrix button{font-size:11px}#matrix .pressed{font-size:11px}.muted,small,footer{font-size:12px}#matrix>*{padding:8px 0}#races i{font-size:12px}}
+</style>
+<main>
+<nav><b>RETRO AI ARENA</b><span>● 离线成绩单</span></nav>
+<header><div><div id="tag" class="kicker"></div><h1>轨道试飞 · 探索赛</h1><p class="muted" id="settings"></p></div>
+<select id="group" aria-label="选择分组"></select></header>
+<section class="panel">
+<div class="row"><h2>分组成绩</h2><small>点选选手查看每局操作</small></div>
+<table><thead><tr><th>选手</th><th>达标局数</th><th>首次达标耗时</th><th>最短路线</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="muted">首次达标耗时从第一局首次观察开始，包含前面各局及局间复核。最短路线单独按游戏帧数排名。</p>
+</section>
+<section class="panel">
+<div class="row"><h2>按键与内存</h2><b id="chosen"></b></div>
+<div id="races"></div>
+<div class="summary"><span id="status"></span><span id="stats"></span></div>
+<div id="matrix"></div>
+<div id="detail" aria-live="polite"></div>
+<p id="explain"></p>
+</section>
+<footer><span>表内按十六进制展示变化地址的帧末值，金框标记所选帧。点击帧号或用 ← → 切帧。</span><span>公开诊断样本 · 本机未签名记录</span></footer>
+</main>
+<script id="data" type="application/json">__REPORT__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const data=JSON.parse($('data').textContent);
+const names={Baseline:'内置策略',Local:'本地模型',Cloud:'在线模型'};
+const display=p=>p.group!=='Baseline'?p.name:({learner:'多局学习',probe:'单局试键',idle:'空输入'}[p.name]||p.name);
+const hex=(n,w=2)=>n.toString(16).toUpperCase().padStart(w,'0');
+const mask=n=>n===0?'等待':(n&(n-1))?'0x'+hex(n):['A','B','选择','开始','↑','↓','←','→'][Math.log2(n)];
+const time=us=>us>=1000000?(us/1000000).toFixed(2)+' s':(us/1000).toFixed(1)+' ms';
+const narrow=matchMedia('(max-width:800px)');
+let entry=data.players[0],attempt,step=0;
+function node(parent,tag,txt,cls=''){
+ const el=document.createElement(tag);el.className=cls;el.textContent=txt;parent.append(el);return el;
+}
+function button(parent,txt,active,action){
+ const b=node(parent,'button',txt);b.setAttribute('aria-pressed',String(active));b.onclick=action;return b;
+}
+for(const g of new Set(data.players.map(p=>p.group)))node($('group'),'option',names[g]).value=g;
+$('tag').textContent='NES / CHALLENGE '+String(data.challenge).padStart(3,'0');
+function leaderboard(){
+ const g=entry.group;
+ $('group').value=g;
+ $('settings').textContent=[data.fps?'实时 '+data.fps+' 帧/秒':'逐步模式',g==='Baseline'?'内置对照实验':data.model_vision?'RAM + 画面':'仅 RAM',data.rounds+' 局 × '+data.frames+' 帧'].join(' · ');
+ $('rows').replaceChildren();
+ const tables=data.tables.filter(t=>t.group===g);
+ for(const row of tables[1].rows){
+  const p=data.players.find(v=>v.group===g&&v.name===row.name);
+  const tr=$('rows').insertRow();
+  button(tr.insertCell(),display(p),entry===p,()=>choose(p));
+  tr.insertCell().textContent=p.attempts.filter(a=>a.finish).length+' / '+data.rounds;
+  for(const t of tables){
+   const score=t.rows.find(v=>v.name===p.name);
+   const cell=tr.insertCell();
+   if(score.place===null){cell.textContent='未达标';continue}
+   node(cell,score.place===1?'strong':'b',t.metric==='first_clear_us'?time(score.value):score.value+' 帧');
+   node(cell,'span','#'+score.place);
+  }
+ }
+}
+function choose(p){
+ entry=p;leaderboard();
+ $('chosen').textContent=display(p);
+ round(p.attempts.find(a=>a.finish)||p.attempts[p.attempts.length-1]);
+}
+function round(a){
+ attempt=a;step=(a.finish||1)-1;
+ $('races').replaceChildren();
+ for(const r of entry.attempts){
+  const b=button($('races'),'',a===r,()=>round(r));
+  node(b,'span','第 '+r.round+' 局');
+  node(b,'b',r.plan==='Baseline'?'空输入对照':r.plan==='Scan'?'正反序试键':r.plan?'重复有效键':entry.group==='Baseline'?display(entry):'模型决策');
+  node(b,'i',r.finish?'第 '+r.finish+' 帧达标':'未达标');
+ }
+ $('status').textContent=a.finish?'第 '+a.finish+' 帧首次达标':'本局未达标';
+ $('stats').textContent='复核 '+a.verified_frames+' 帧 · 决策请求 '+a.requests+' 次 · 超时 '+a.misses+' 帧';
+ const e=a.effects[0];
+ $('explain').textContent=a.plan==='Baseline'?'观察不按键时哪些字节仍会变化，为后续逐帧对照提供基线。':
+ a.effects.length===1?'试键局中，两次按 '+mask(e.button)+' 均使 0x'+hex(e.offset,4)+' 相对空输入多变化 '+e.increment+'。青绿色标出这个地址在当前局发生变化的帧。':
+ a.plan?'尚未找到唯一且重复出现的变化。':'表格只列出本局发生过变化的内存地址。按键和 RAM 取自同一帧，选手没有收到裁判信息。';
+ draw();
+}
+function draw(){
+ const a=attempt, grid=$('matrix'), snapshots=[],bytes=new Map(), offsets=new Set();
+ for(const [,changes] of a.history){
+  for(const [addr,v] of changes){bytes.set(addr,v);offsets.add(addr)}
+  snapshots.push(new Map(bytes));
+ }
+ grid.replaceChildren();
+ const len=narrow.matches?8:16;
+ for(let start=0;start<16;start+=len){
+  if(len===8)node(grid,'span','帧 '+(start+1)+' – '+(start+len),'part');
+  node(grid,'span','帧号','label');
+  for(let i=start;i<start+len;i++){
+   const b=button(grid,String(i+1).padStart(2,'0'),i===step,()=>{step=i;draw()});
+   if(i===step)b.classList.add('picked');
+   if(i+1===a.finish)b.classList.add('finish');
+  }
+  node(grid,'span','按键','label');
+  for(let i=start;i<start+len;i++){
+   const key=a.history[i][0];
+   node(grid,'span',key?mask(key):'·',(key?'pressed':'wait')+(i===step?' picked':''));
+  }
+  for(const addr of [...offsets].sort((a,b)=>a-b)){
+   node(grid,'span','0x'+hex(addr,4),'label');
+   for(let i=start;i<start+len;i++){
+    const changed=a.history[i][1].some(([o])=>o===addr);
+    const hit=changed&&a.effects.some(e=>e.offset===addr);
+    node(grid,'span',hex(snapshots[i].get(addr)||0),'v '+(hit?'hit':changed?'changed':'')+(i===step?' picked':''));
+   }
+  }
+ }
+ const [key,diff]=a.history[step];
+ const changes=diff.map(([addr,v])=>'0x'+hex(addr,4)+'  '+hex(snapshots[step-1]?.get(addr)||0)+' → '+hex(v));
+ $('detail').textContent=['第 '+(step+1)+' 帧',mask(key),...changes].join('　·　');
+}
+$('group').onchange=()=>choose(data.players.find(p=>p.group===$('group').value));
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+ e.preventDefault();step=Math.max(0,Math.min(15,step+(e.key==='ArrowLeft'?-1:1)));draw();
+});
+narrow.addEventListener('change',draw);
+choose(entry);
+</script>
+</html>

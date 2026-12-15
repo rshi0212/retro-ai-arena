@@ -24,6 +24,19 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (doc.getElementById('matrix')) {
+        check(get('rows').rows.length === 3, 'standings');
+        check(get('status').textContent.includes('第 6 帧'), 'fastest route');
+        get('races').children[1].click();
+        get('matrix').querySelectorAll('button')[4].click();
+        check(get('detail').textContent.includes('0x008C'), 'selected memory change');
+        check(get('detail').textContent.includes('↑'), 'effective key');
+        get('rows').querySelectorAll('button')[1].click();
+        check(get('status').textContent === '本局未达标', 'idle result');
+        check(doc.documentElement.scrollWidth <= width, 'table overflow ' + width);
+        frame.remove();
+        continue;
+      }
       check(doc.querySelector('.pad').scrollWidth <= doc.querySelector('.pad').clientWidth + 1,
             'pad overflow ' + width);
       check(get('picture').naturalWidth === 256, 'missing frame');
@@ -63,4 +76,7 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    print("Chrome passed: 7 viewports, actual PNG, frame seeking, keyboard, play and pause")
+    if len(sys.argv) > 2:
+        print("League UI passed: seven viewports, group results, round selection and RAM changes")
+    else:
+        print("Chrome passed: 7 viewports, actual PNG, frame seeking, keyboard, play and pause")

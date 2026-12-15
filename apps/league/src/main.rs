@@ -10,7 +10,7 @@ use arena_referee::challenge;
 use arena_replay::Trace;
 use arena_results::Verdict;
 use arena_runtime::clock::Clock;
-use arena_runtime::runner::capture_observed;
+use arena_runtime::runner::{capture_observed, verify};
 use arena_rust_emulator::{display, Host};
 use arena_training::{Lab, Plan, FRAMES};
 use options::Options;
@@ -173,8 +173,46 @@ fn compete(o: &Options, index: usize, board: &mut Board) -> Result<Value, String
     Ok(json!({"group":format!("{group:?}"),"name":name,"attempts":attempts}))
 }
 
+fn recheck(host: &str, id: u8, file: &str) -> Result<(), String> {
+    let trace = Trace::read(std::io::BufReader::new(
+        File::open(file).map_err(|e| e.to_string())?,
+    ))
+    .map_err(|e| e.to_string())?;
+    if trace.frames().len() != FRAMES {
+        return Err("challenge budget mismatch".into());
+    }
+    let checked = verify(Host::challenge(host.as_ref(), id)?, &trace)?;
+    let finish = match challenge(&checked, id) {
+        Verdict::Cleared { boundary, .. } => Some(boundary),
+        Verdict::Unfinished => None,
+        _ => return Err("unranked challenge".into()),
+    };
+    println!(
+        "{}",
+        json!({"verified_frames":FRAMES,"challenge":id,"finish":finish})
+    );
+    Ok(())
+}
+
+fn report_html(report: &Value) -> String {
+    let safe = report.to_string().replace('<', "\\u003c");
+    include_str!("report.html").replacen("__REPORT__", &safe, 1)
+}
+
+#[test]
+fn a_model_name_cannot_close_the_payload() {
+    let page = report_html(&json!({"name":"</script><script>alert(0)</script>"}));
+    assert!(!page.contains("<script>alert(0)"));
+}
+
 fn main() -> Result<(), String> {
-    let o = options::parse(std::env::args().skip(1))?;
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if let [host, flag, id, check, file] = args.as_slice() {
+        if flag == "--challenge" && check == "--verify" {
+            return recheck(host, id.parse().map_err(|_| "invalid challenge id")?, file);
+        }
+    }
+    let o = options::parse(args.into_iter())?;
     if let Some(dir) = &o.out {
         std::fs::create_dir(dir).map_err(|e| format!("choose a new output directory: {e}"))?;
     }
@@ -207,6 +245,9 @@ fn main() -> Result<(), String> {
     if let Some(dir) = &o.out {
         let mut file = File::create_new(dir.join("report.json")).map_err(|e| e.to_string())?;
         writeln!(file, "{report}").map_err(|e| e.to_string())?;
+        let mut page = File::create_new(dir.join("report.html")).map_err(|e| e.to_string())?;
+        page.write_all(report_html(&report).as_bytes())
+            .map_err(|e| e.to_string())?;
     }
     println!("{report}");
     Ok(())
