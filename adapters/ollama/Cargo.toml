@@ -1,0 +1,14 @@
+[package]
+name = "arena-ollama"
+description = "Bounded Ollama chat protocol and transport"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-protocol.workspace = true
+base64 = "0.22"
+serde_json.workspace = true
+ureq = { version = "3", default-features = false, features = ["rustls"] }

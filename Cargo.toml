@@ -2,9 +2,11 @@
 resolver = "2"
 members = [
     "adapters/local-model",
+    "adapters/ollama",
     "adapters/online-model",
     "adapters/rust-emulator",
     "apps/demo",
+    "apps/watch",
     "crates/agent",
     "crates/api",
     "crates/benchmark",
@@ -46,3 +48,7 @@ arena-runtime = { path = "crates/runtime" }
 arena-rust-emulator = { path = "adapters/rust-emulator" }
 arena-scoring = { path = "crates/scoring" }
 arena-security = { path = "crates/security" }
+arena-local-model = { path = "adapters/local-model" }
+arena-online-model = { path = "adapters/online-model" }
+arena-ollama = { path = "adapters/ollama" }
+serde_json = "1"
