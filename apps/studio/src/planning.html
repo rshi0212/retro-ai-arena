@@ -1,1 +1,176 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>规划赛 · Retro AI Arena</title>
+<style>
+*{box-sizing:border-box}body{margin:0;--base:#0b1420;--card:#142231;--line:#32445a;--ink:#f4f7fb;--muted:#adbed1;--blue:#8bbcff;--green:#72ebc6;--gold:#ffc178;--mono:ui-monospace,Consolas,monospace;background:linear-gradient(160deg,#172f48 0,transparent 400px),var(--base);color:var(--ink);font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1160px;padding:0 24px 26px;margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,4vw,37px);letter-spacing:1px;margin:3px 0}h2{font-size:17px}h3{font-size:14px}
+p,footer,small{font-size:13px;color:var(--muted)}
+.row,.flow,header,nav,#games,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.row,header,nav,footer{justify-content:space-between}
+nav{padding:15px 0;border-bottom:1px solid var(--line)}nav b{display:flex;align-items:center;gap:10px;letter-spacing:.7px}
+nav small{color:var(--green)}header{padding:22px 0}
+.tag,code{font:600 13px var(--mono);color:var(--gold);letter-spacing:1px}
+button,select{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:9px;background:#1b3045;color:inherit;padding:7px 13px}
+button:hover:enabled,select:hover{border-color:var(--blue)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}button[aria-pressed=true]{background:#274964;border-color:#82b1fa}
+#games{gap:5px;padding:4px;background:#0c1b29;border-radius:12px}
+#games button{border:0;background:transparent;font-weight:650;color:var(--muted)}
+#games button[aria-pressed=true],#play{background:var(--green);color:#09241f;font-weight:700}
+section{border-radius:15px;background:var(--card);border:1px solid var(--line);padding:17px 19px;min-width:0}
+#board{margin:12px 0;display:grid;gap:6px}
+#board button,.head{display:grid;gap:9px;grid-template-columns:minmax(180px,2.35fr) repeat(5,minmax(0,1fr));align-items:center;text-align:right;padding:10px 14px}
+#board button{background:#102031}#board [aria-pressed=true]{background:#123c3d;border-color:#56c7a9}
+.head{padding:0 14px 2px;color:var(--muted);font-size:12px}
+#board span:first-child{text-align:left;overflow-wrap:anywhere}
+#board b{display:block;font-size:14px}#board em{font:12px var(--mono);font-style:normal;color:var(--muted)}
+#board button span:not(:first-child){font:600 15px var(--mono);white-space:nowrap}
+#board button span:nth-child(2){color:var(--gold)}#board button span:last-child{color:var(--green)}
+#board button small{display:none}
+#who{overflow-wrap:anywhere;color:var(--blue)}
+#rounds,#keys,#winning{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#rounds button,#winning button,#keys button{font:600 14px var(--mono);padding:8px;min-width:40px;flex:1}
+#rounds .hit{box-shadow:inset 0 -3px var(--gold)}
+#rounds button[aria-pressed=true]{color:#071925;background:var(--blue)}
+.grid{display:grid;gap:14px;grid-template-columns:minmax(0,.96fr) minmax(0,1.14fr)}
+.grid,.timeline,#runbox{margin-top:14px}
+.stage{background:#080e20;border-radius:10px;display:grid;place-items:center;margin:12px 0;min-height:214px}
+#screen{image-rendering:pixelated;width:min(100%,360px);height:auto;aspect-ratio:256/240}
+#preview{color:var(--green)}#path{font:600 15px/1.7 var(--mono);color:var(--gold);overflow-wrap:anywhere}
+#choices{display:grid;gap:6px;margin:11px 0}
+#choices button{display:grid;align-items:center;gap:10px;grid-template-columns:48px minmax(0,1fr) auto;text-align:left;position:relative;isolation:isolate;overflow:hidden;font-size:13px}
+#choices button i{position:absolute;left:0;bottom:0;height:3px;background:var(--blue);z-index:-1}
+#choices button.chosen{border-color:var(--green);color:var(--green)}
+#choices b,#keys b{font:600 14px var(--mono)}
+#choices span{overflow-wrap:anywhere;color:#c7d6ea}
+#choices strong{font-size:13px;text-align:right}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+#keys{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+#keys button{padding:9px 0;min-width:0}#keys small{display:block;font:12px var(--mono);margin-top:7px}
+#keys .move{border-color:#50977f;color:var(--green)}
+#notice{margin-top:9px}
+#winning button{flex:none;min-width:48px}
+footer{padding:16px 0 0;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:910px){.grid{grid-template-columns:1fr}#board button,.head{grid-template-columns:minmax(135px,1.8fr) repeat(5,minmax(0,1fr));padding:9px}#board button span:not(:first-child){font-size:13px}}
+@media(max-width:720px){main{padding:0 12px 20px}section{padding:14px}.head{display:none}#board button{grid-template-columns:repeat(3,minmax(0,1fr));text-align:left;gap:8px;padding:10px 12px}#board button span:first-child{grid-column:span 3}#board button span:not(:first-child){white-space:normal;font-size:14px}#board button small{display:block;font:12px system-ui;margin-bottom:4px}#rounds{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}#rounds button{min-width:0;padding:9px 0}#keys{grid-template-columns:repeat(3,1fr)}#keys small{display:inline;margin-left:7px}#choices button{grid-template-columns:37px minmax(0,1fr) auto;padding:8px;gap:6px}nav b{font-size:12px;gap:5px}nav small{font-size:11px}header{padding:16px 0}#winning button{min-width:38px}#choices b{font-size:12px}.grid{gap:12px}}
+</style>
+<main>
+<nav><b><svg viewBox="0 0 40 30" width="35" aria-hidden="true"><rect x="2" y="4" width="36" height="22" rx="7" fill="#72ebc6"/><path fill="#102436" d="M7 13h4V9h4v4h4v4h-4v4h-4v-4H7z"/><circle cx="26" cy="17" r="2.7" fill="#102436"/><circle cx="32" cy="12" r="2.7" fill="#102436"/></svg>RETRO AI ARENA</b><small>NES　/　离线复盘</small></nav>
+<header><div><div class="tag" id="tag"></div><h1>下一步，探索哪里？</h1><p>规划器挑选一个状态，控制器从冷启动分别试用九种输入。点击任意选手查看每轮选择。</p></div><div id="games" aria-label="选择卡带"></div></header>
+<section><div class="row"><h2>本场成绩</h2><select id="metric" aria-label="排序"><option value="frames">按最短路线排序</option><option value="time_us">按首次达标耗时排序</option></select></div>
+<div id="board"></div><p id="rules"></p>
+<p hidden id="bias" style="margin-top:10px;color:var(--gold)"></p></section>
+<div id="content">
+<section class="timeline"><div class="row"><h2 id="who"></h2><small id="total"></small></div>
+<div id="rounds"></div><p id="notice"></p></section>
+<div class="grid">
+<section><div class="row"><h2>状态预览</h2><code id="preview"></code></div>
+<div class="stage"><img width="256" height="240" id="screen" alt="首次发现这一状态时的模拟器画面"></div>
+<small id="caption"></small><div id="path"></div></section>
+<section><div class="row"><h2 id="decision"></h2><small id="latency"></small></div>
+<div id="choices"></div><p id="explain"></p>
+<hr><div class="row"><h3>九次独立试验</h3><small id="discovered"></small></div>
+<div id="keys"></div><p style="margin-top:10px">上排是按键，下排是到达的状态。绿色表示状态改变，点击可预览。</p></section>
+</div>
+<section id="runbox"><div class="row"><h2 id="routeTitle"></h2><button id="play">播放路线</button></div><div id="winning"></div><p id="evidence"></p></section>
+</div><p id="error"></p>
+<footer><span>逐步研究组 · 本地、在线与固定策略分榜</span><span id="hash"></span></footer>
+</main>
 <script type="application/json" id="plans">__PLANS__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),input=JSON.parse($('plans').textContent),sets=input.sets||[input];
+const node=(p,tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;p.append(e);return e};
+const btn=(p,text,fn)=>{const b=node(p,'button',text);b.onclick=fn;return b};
+const fmt=n=>String(n).padStart(2,'0'),id=n=>'S'+fmt(n),groups={Local:'本地模型',Cloud:'在线模型',Baseline:'固定策略'};
+const title=p=>p.group==='Baseline'?({FIFO:'先发现先探索',Recent:'最近发现优先',Second:'固定选第二项'}[p.name]||p.name):p.name;
+const us=n=>n==null?'—':n<1000000?(n/1000).toFixed(1)+' ms':(n/1e6).toFixed(2)+' s';
+const key=n=>['等待','A','B','SEL','STA','↑','↓','←','→'][d.actions.indexOf(n)];
+let d,p,round=0,timer=0,active=0;
+const mark=(el,val)=>el.setAttribute('aria-pressed',String(val));
+function stop(){clearInterval(timer);timer=0;$('play').textContent='播放路线'}
+function board(){
+ const area=$('board');area.replaceChildren();
+ const cols=['选手与组内名次','最短帧数','首次达标耗时','首次达标试验','模型请求','发现状态'];
+ const head=node(area,'div','','head');cols.forEach(c=>node(head,'span',c));
+ const rank=x=>d.tables.find(t=>t.group===x.group&&t.metric===$('metric').value)?.rows.find(r=>r.name===x.label)?.place;
+ const players=[...d.players].sort((a,b)=>Object.keys(groups).indexOf(a.group)-Object.keys(groups).indexOf(b.group)||(rank(a)??999)-(rank(b)??999));
+ players.forEach(x=>{
+  const b=btn(area,'',()=>choose(x));mark(b,x===p);b.dataset.name=x.name;
+  const name=node(b,'span','');node(name,'b',title(x));node(name,'em',groups[x.group]+(rank(x)?' · 第 '+rank(x)+' 名':' · 未排名')+(x.group==='Local'&&d.players.filter(v=>v.name===x.name).length>1?' · '+x.label.split(' / ')[0]:''));
+  const result=x.status==='failed'?'失败':!d.profile?'未判分':x.finish??'未达标';
+  [result,us(x.clear_us),x.first_probe?'第 '+x.first_probe+' 次':'—',x.requests,x.states??'—'].forEach((v,i)=>{const cell=node(b,'span','');node(cell,'small',cols[i+1]);cell.append(String(v))});
+ });
+}
+function preview(n){
+ const s=p.nodes[n];$('screen').src='data:image/png;base64,'+s.png;
+ $('preview').textContent=id(n);$('path').textContent=s.route.map(key).join('  ')||'起点';
+ $('caption').textContent='稳定非零 RAM '+s.ram+' 字节 · 与起点相差 '+s.pixels+' 像素';
+}
+function show(t){
+ stop();round=t;const v=p.turns[t];preview(v.selected);
+ Array.from($('rounds').children).forEach((b,i)=>mark(b,i===t));
+ Array.from($('winning').children).forEach(b=>mark(b,false));
+ const cpu=d.cpu&&p===d.players[0]&&d.cpu.calls.find(c=>c.turn===v.turn);
+ const weights=cpu?cpu.logits.map(l=>Math.exp(l-Math.max(...cpu.logits))):[];
+ const sum=weights.reduce((a,b)=>a+b,0);
+ $('decision').textContent='第 '+v.turn+' 轮 · '+id(v.selected);
+ $('latency').textContent=v.menu.length===1?'唯一选项 · 自动执行':cpu?'CPU 前向 '+us(cpu.us):p.group==='Baseline'?'固定顺序':'请求 '+us(v.us);
+ $('choices').replaceChildren();
+ v.menu.forEach((n,i)=>{
+  const selected=i===v.choice, item=p.nodes[n],b=btn($('choices'),'',()=>{stop();preview(n)});
+  b.className=selected?'chosen':'';node(b,'b',id(n));
+  node(b,'span',item.route.map(key).join(' ')||'起点');
+  const percent=cpu?(100*weights[i]/sum).toFixed(1)+'%':'';
+  node(b,'strong',(selected?'选中 ':'')+percent);
+  if(cpu)node(b,'i','').style.width=percent;
+ });
+ $('explain').textContent=cpu?'柱形为候选数字分数归一化后的权重，不能表示通关概率。模型只收到文字化的观察。':v.menu.length===1?'只有一个待测状态，这一轮无需调用模型。':(d.reverse?'候选按发现顺序倒排。':'候选按发现顺序排列。')+'可点击任意一行对比画面。';
+ $('keys').replaceChildren();
+ v.targets.forEach((n,j)=>{const b=btn($('keys'),'',()=>{stop();preview(n)});if(n!==v.selected)b.className='move';node(b,'b',key(d.actions[j]));node(b,'small',id(n))});
+ $('discovered').textContent='新增 '+v.new+' 个状态';
+}
+function choose(x){
+ stop();p=x;board();const valid=x.status==='verified';
+ $('content').hidden=!valid;$('error').textContent=valid?'':'该选手未通过复核。'+(x.error||'');if(!valid)return;
+ $('who').textContent=title(p);
+ $('total').textContent=p.probes+' 次试验 · '+p.frames+' 个游戏帧 · 探索 '+us(p.elapsed_us)+' · 等待模型 '+us(p.wait_us);
+ $('rounds').replaceChildren();
+ const hit=p.first_probe?Math.floor((p.first_probe-1)/9):-1;
+ p.turns.forEach((v,j)=>{const b=btn($('rounds'),fmt(v.turn),()=>show(j));if(hit===j)b.className='hit'});
+ $('notice').textContent=hit<0?'本局没有已确认的达标记录。':'橙线标记首次达标所在轮次。裁判在整场探索结束后统一复核。';
+ $('winning').replaceChildren();$('play').hidden=!p.route;
+ $('routeTitle').textContent=p.route?'复核路线 · '+p.finish+' 帧':'无计分路线';
+ $('evidence').textContent=!d.profile?'当前卡带缺少独立判据，记录观察但不排名。':p.route?'探索成本包含多次冷启动。路线长度只计从起点达到目标所需的手柄帧。':'在本次试验预算内没有达标。';
+ if(p.route)p.route.forEach((k,i)=>btn($('winning'),key(k),()=>{stop();routeFrame(i)}));
+ show(Math.max(0,p.turns.findIndex(v=>v.menu.length>1)));
+}
+function routeFrame(i){
+ let n=0;
+ for(const k of p.route.slice(d.boot,i+1)){
+  const t=p.turns.find(r=>r.selected===n);if(!t)break;
+  n=t.targets[d.actions.indexOf(k)];
+ }
+ preview(n);Array.from($('winning').children).forEach((b,j)=>mark(b,i===j));
+}
+function pick(i){
+ d=sets[i];Array.from($('games').children).forEach((b,j)=>mark(b,i===j));
+ $('tag').textContent=(d.profile||'本地文件')+(d.reverse?' · 倒序':' · 正序')+'　/　最多 '+d.budget+' 轮';
+ $('rules').textContent='每轮九次冷启动，'+(d.vision?'可附画面。':'模型输入为 RAM、按键路线和画面变化像素数。')+' 首次达标耗时包含推理和前序试验，不含赛后复核。';
+ $('bias').hidden=!d.cpu;
+ if(d.cpu){
+  const c=d.cpu.calls,base=d.players.find(x=>x.name==='Second'&&x.group==='Baseline'),m=d.players[0];
+  const same=base&&m.turns.length===base.turns.length&&m.turns.every((v,k)=>v.selected===base.turns[k].selected&&String(v.targets)===String(base.turns[k].targets));
+  $('bias').textContent='位置偏好检查　模型在 '+c.length+' 次推理中有 '+c.filter(x=>x.choice===1).length+' 次选择第二项。'+(same?'探索过程和固定选第二项完全一致。':'探索顺序与固定选第二项存在差异。');
+ }
+ $('hash').textContent='ROM 指纹　'+d.sha256.slice(0,16)+'…';choose(d.players.find(x=>x.status==='verified')||d.players[0]);
+}
+$('metric').onchange=board;
+$('play').onclick=()=>{if(timer){stop();return}active=0;routeFrame(0);if(p.route.length===1)return;$('play').textContent='暂停';timer=setInterval(()=>{routeFrame(++active);if(active===p.route.length-1)stop()},560)};
+sets.forEach((s,i)=>btn($('games'),(s.profile||'本地文件')+(s.reverse?' 倒序':' 正序'),()=>pick(i)));$('games').hidden=sets.length<2;pick(0);
+</script></html>

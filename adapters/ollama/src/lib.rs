@@ -277,21 +277,22 @@ fn parse_pick(bytes: &[u8], limit: usize) -> Result<usize, String> {
 }
 
 impl arena_model::Planner for Chat {
-    fn choose(
-        &mut self,
-        turn: usize,
-        options: &[arena_model::Candidate],
-    ) -> Result<usize, String> {
+    fn choose(&mut self, turn: usize, options: &[arena_model::Candidate]) -> Result<usize, String> {
         if !(2..=8).contains(&options.len()) || turn == 0 || turn > 16 {
             return Err("invalid planning menu".into());
         }
         let mut entries = Vec::new();
         let mut pictures = Vec::new();
         for (i, choice) in options.iter().enumerate() {
-            if choice.route.len() > 48 || choice.ram.len() > RAM_BYTES || !choice.route.iter().copied().all(legal) {
+            if choice.route.len() > 48
+                || choice.ram.len() > RAM_BYTES
+                || !choice.route.iter().copied().all(legal)
+            {
                 return Err("invalid planning observation".into());
             }
-            entries.push(json!({"index":i,"route":choice.route,"ram":choice.ram,"pixels":choice.pixels}));
+            entries.push(
+                json!({"index":i,"route":choice.route,"ram":choice.ram,"pixels":choice.pixels}),
+            );
             if let Some(img) = &choice.image {
                 pictures.push(STANDARD.encode(img));
             }
@@ -300,22 +301,35 @@ impl arena_model::Planner for Chat {
         let state = json!({"turn":turn,"options":entries});
         let mut user = json!({"role":"user","content":state.to_string()});
         if !pictures.is_empty() {
-            if pictures.len()!=options.len() {
+            if pictures.len() != options.len() {
                 return Err("inconsistent planning images".into());
             }
             user["images"] = json!(pictures);
         }
         let payload = json!({"model":self.model,"stream":false,
             "messages":[{"role":"system","content":system},user]});
-        parse_pick(&self.send(payload)?,options.len())
+        parse_pick(&self.send(payload)?, options.len())
     }
 }
 
 #[test]
 fn choices_are_strict_and_cannot_inject_an_input() {
-    let pick = |s: &str| parse_pick(&json!({"done":true,"message":{"content":s}}).to_string().into_bytes(),2);
-    assert_eq!(pick(r#"{"choice":1}"#),Ok(1));
-    for s in [r#"{"choice":2}"#, r#"{"choice":0,"buttons":4}"#,r#"{"choice":-1}"#,r#"{"choice":1,"choice":0}"#,"[0]"] {
+    let pick = |s: &str| {
+        parse_pick(
+            &json!({"done":true,"message":{"content":s}})
+                .to_string()
+                .into_bytes(),
+            2,
+        )
+    };
+    assert_eq!(pick(r#"{"choice":1}"#), Ok(1));
+    for s in [
+        r#"{"choice":2}"#,
+        r#"{"choice":0,"buttons":4}"#,
+        r#"{"choice":-1}"#,
+        r#"{"choice":1,"choice":0}"#,
+        "[0]",
+    ] {
         assert!(pick(s).is_err());
     }
 }

@@ -41,7 +41,12 @@ pub(crate) struct Trial {
     hash: Vec<u8>,
 }
 
-pub(crate) fn trial(host: &Path, cart: &Path, buttons: &[u8], first: usize) -> Result<Trial, String> {
+pub(crate) fn trial(
+    host: &Path,
+    cart: &Path,
+    buttons: &[u8],
+    first: usize,
+) -> Result<Trial, String> {
     let mut samples = vec![];
     let trace = capture_observed(
         Host::rom(host, cart)?,

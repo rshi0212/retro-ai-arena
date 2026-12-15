@@ -70,6 +70,7 @@ fn learns_an_unrelated_bit_and_address() {
 pub enum Priority {
     Oldest,
     Newest,
+    Second,
 }
 
 impl arena_model::Planner for Priority {
@@ -84,6 +85,7 @@ impl arena_model::Planner for Priority {
         Ok(match self {
             Self::Oldest => 0,
             Self::Newest => options.len() - 1,
+            Self::Second => 1.min(options.len() - 1),
         })
     }
 }

@@ -55,14 +55,15 @@ def run(args):
         server.decoder = Decoder(args.weights)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
-            for game in ("dock","pulse"):
+            for game, reverse in [("dock",False),("pulse",False),("dock",True),("pulse",True)]:
+                stem = game + ("-reverse" if reverse else "")
                 server.calls = []
-                cart = Path(folder) / (game+".nes")
+                cart = Path(folder) / (stem+".nes")
                 subprocess.run([args.host,"--make-rom",game,"37",cart],check=True)
-                page = args.output / (game+".html")
-                proc = subprocess.run([args.studio,args.host,"--plan-rom",cart,
-                    "--node",str(server.server_port),NAME,"--export",page],check=True,
-                    timeout=280,capture_output=True,text=True,env={**os.environ,"OLLAMA_API_KEY":""})
+                page = args.output / (stem+".html")
+                subprocess.run([args.studio,args.host,"--plan-rom",cart,
+                    "--node",str(server.server_port),NAME,"--export",page]+(["--reverse"] if reverse else []),check=True,
+                    timeout=280,stdout=subprocess.DEVNULL,text=True,env={**os.environ,"OLLAMA_API_KEY":""})
                 html = page.read_text()
                 match = re.search(r'id="plans">(.+?)</script>',html)
                 report = json.loads(match[1])
@@ -77,7 +78,7 @@ def run(args):
                 embedded = json.dumps(report,separators=(",",":")).replace("<",chr(92)+"u003c")
                 page.write_text(html[:match.start(1)]+embedded+html[match.end(1):])
                 page.with_suffix(".json").write_text(json.dumps(report["cpu"],indent=2))
-                print("Planning CPU passed:",game,[(p["name"],p["finish"],p["first_probe"],
+                print("Planning CPU passed:",stem,[(p["name"],p["finish"],p["first_probe"],
                       p["states"],p["requests"]) for p in report["players"]],flush=True)
         finally:
             server.shutdown()

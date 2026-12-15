@@ -49,10 +49,12 @@ pub fn field_marker(sha: &str, pixels: &[u8]) -> Option<bool> {
     if pixels.len() != 256 * 240 {
         return None;
     }
-    Some((0..8).all(|y| (0..8).all(|x| {
-        let white = x == 0 || x == 7 || y == 0 || y == 7 || x == y || x + y == 7;
-        pixels[(29 + y) * 256 + 200 + x] == if white { 48 } else { 42 }
-    })))
+    Some((0..8).all(|y| {
+        (0..8).all(|x| {
+            let white = x == 0 || x == 7 || y == 0 || y == 7 || x == y || x + y == 7;
+            pixels[(29 + y) * 256 + 200 + x] == if white { 48 } else { 42 }
+        })
+    }))
 }
 
 #[test]

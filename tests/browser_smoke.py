@@ -24,6 +24,31 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('plans')) {
+        const report = JSON.parse(get('plans').textContent);
+        const sets = report.sets || [report];
+        for(const [i, game] of sets.entries()){
+          get('games').children[i].click();
+          check(get('board').querySelectorAll('button').length===game.players.length,'planner standings');
+          check(get('keys').children.length===9,'planned batches');
+          check(get('choices').children.length>=2,'pending states');
+          check(get('choices').querySelectorAll('.chosen').length===1,'selected state');
+          get('rounds').children[0].click();
+          check(get('choices').children.length===1,'forced root');
+          get('keys').children[6].click();
+          check(get('preview').textContent.startsWith('S'),'target preview');
+          get('metric').value='time_us';
+          get('metric').dispatchEvent(new Event('change'));
+          get('board').querySelector('[data-name="FIFO"]').click();
+          check(get('winning').children.length===(game.profile==='Dock 37'?7:3),'verified route');
+          get('play').click();
+          check(get('play').textContent==='暂停','playback');
+          get('play').click();
+          check(doc.documentElement.scrollWidth<=width,'planner overflow '+width);
+        }
+        frame.remove();
+        continue;
+      }
       if (get('survey')) {
         const input = JSON.parse(get('survey').textContent);
         const sets = input.sets || [input];
@@ -177,7 +202,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["survey"]:
+    if sys.argv[2:] == ["plans"]:
+        assert 'id="plans"' in Path(sys.argv[1]).read_text()
+        print("Planning UI passed: seven widths, ranking, menus, key targets, route replay")
+    elif sys.argv[2:] == ["survey"]:
         assert 'id="survey"' in Path(sys.argv[1]).read_text()
         print("Survey UI passed: seven widths, interactive transitions, graph and playback")
     elif sys.argv[2:] == ["quest"]:
