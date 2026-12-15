@@ -4,6 +4,7 @@ members = [
     "adapters/local-model",
     "adapters/online-model",
     "adapters/rust-emulator",
+    "apps/demo",
     "crates/agent",
     "crates/api",
     "crates/benchmark",
@@ -31,13 +32,17 @@ repository = "https://github.com/rshi0212/retro-ai-arena"
 publish = false
 
 [workspace.dependencies]
+arena-agent = { path = "crates/agent" }
 arena-competition = { path = "crates/competition" }
 arena-environment = { path = "crates/environment" }
 arena-metering = { path = "crates/metering" }
 arena-model = { path = "crates/model" }
 arena-plugins = { path = "crates/plugins" }
 arena-protocol = { path = "crates/protocol" }
+arena-referee = { path = "crates/referee" }
 arena-replay = { path = "crates/replay" }
 arena-results = { path = "crates/results" }
+arena-runtime = { path = "crates/runtime" }
+arena-rust-emulator = { path = "adapters/rust-emulator" }
 arena-scoring = { path = "crates/scoring" }
 arena-security = { path = "crates/security" }

@@ -1,15 +1,22 @@
-//! 约定选手可见的匿名身份、观察、动作和回执。
-//!
-//! 当前仅声明模块边界。
+//! Player-facing diagnostic data. No goal, cartridge identity or scoring fields.
 
-/// 分离匿名任务、尝试、分支与观察边界。
-pub mod identity {}
+pub const RAM_BYTES: usize = 2048;
+pub const LIMIT: u32 = 3600;
 
-/// 暴露授权的 RAM、差异和可选画面，不携带裁判字段。
-pub mod observation {}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Observation {
+    pub boundary: u32,
+    pub ram: Box<[u8; RAM_BYTES]>,
+}
 
-/// 描述端口、完整按键、依据边界、目标边界和持续帧数。
-pub mod action {}
+/// NES controller bit order. Reject simultaneous opposing directions.
+pub fn legal(buttons: u8) -> bool {
+    buttons & 0x30 != 0x30 && buttons & 0xc0 != 0xc0
+}
 
-/// 区分提交、拒绝、实际生效和预算提示。
-pub mod receipt {}
+#[test]
+fn valid_combinations() {
+    assert!(legal(0x81));
+    assert!(!legal(0xc1));
+    assert!(!legal(0x34));
+}

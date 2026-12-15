@@ -1,12 +1,7 @@
-//! 统一模型能力、请求和错误的边界。
-//!
-//! 当前仅声明模块边界。
+//! A synchronous, one-pad decision interface for step mode.
 
-/// 描述视觉、工具、结构化响应、推理位置和版本。
-pub mod capabilities {}
+use arena_protocol::Observation;
 
-/// 约定允许发送的观察、笔记和工具说明。
-pub mod request {}
-
-/// 区分动作建议、工具请求、失败与计量信息。
-pub mod response {}
+pub trait Policy {
+    fn decide(&mut self, view: &Observation) -> Result<u8, String>;
+}

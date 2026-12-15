@@ -1,12 +1,9 @@
-//! 独立定义可核验的裁决事实和计量摘要。
-//!
-//! 当前仅声明模块边界。
+//! Only adjudicated facts cross into the scoring package.
 
-/// 区分通过、未完成、待审、违规和基础设施故障。
-pub mod verdict {}
-
-/// 区分原始单调时钟下的现实耗时和连续有效帧数。
-pub mod timing {}
-
-/// 表达用量、费用、来源和缺失值，不将未知记为零。
-pub mod usage {}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Cleared { boundary: u32, elapsed_us: u64 },
+    Unfinished,
+    PendingReview,
+    Invalid,
+}

@@ -1,9 +1,131 @@
-//! 预留原创 Rust 模拟器的独立环境适配层。
-//!
-//! 当前仅声明模块边界。
+//! RAE/1 diagnostic stdio client. Only launch a trusted local rae-host binary.
 
-/// 对应上游环境协议修订、平台能力与必需区域。
-pub mod negotiation {}
+use arena_environment::Environment;
+use arena_protocol::{legal, Observation, LIMIT, RAM_BYTES};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::Path;
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{sync_channel, Receiver};
+use std::time::Duration;
 
-/// 约定边界编号、输入生效区间和观察引用的映射。
-pub mod translation {}
+const HELLO: &str = "RAE/1 STEP RAM 2048";
+const MAX_LINE: u64 = 4200;
+
+pub struct Host {
+    child: Child,
+    input: ChildStdin,
+    replies: Receiver<String>,
+    boundary: u32,
+}
+
+impl Host {
+    pub fn demo(path: &Path) -> Result<Self, String> {
+        let mut child = Command::new(path)
+            .arg("--demo")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("start {}: {e}", path.display()))?;
+        let input = child.stdin.take().expect("piped stdin");
+        let mut reader = BufReader::new(child.stdout.take().expect("piped stdout"));
+        let (send, replies) = sync_channel(1);
+        std::thread::spawn(move || loop {
+            let mut line = String::new();
+            if reader.by_ref().take(MAX_LINE).read_line(&mut line).is_err()
+                || !line.ends_with('\n')
+            {
+                break;
+            }
+            line.pop();
+            if send.send(line).is_err() {
+                break;
+            }
+        });
+        let host = Self {
+            child,
+            input,
+            replies,
+            boundary: 0,
+        };
+        host.expect(HELLO)?;
+        Ok(host)
+    }
+
+    fn send(&mut self, command: &str) -> Result<(), String> {
+        writeln!(self.input, "{command}")
+            .and_then(|_| self.input.flush())
+            .map_err(|e| e.to_string())
+    }
+
+    fn line(&self) -> Result<String, String> {
+        self.replies
+            .recv_timeout(Duration::from_secs(10))
+            .map_err(|e| format!("host reply unavailable: {e}"))
+    }
+
+    fn expect(&self, expected: &str) -> Result<(), String> {
+        let actual = self.line()?;
+        if actual != expected {
+            return Err(format!("expected {expected}, received {actual}"));
+        }
+        Ok(())
+    }
+}
+
+fn parse_ram(line: &str, boundary: u32) -> Result<Observation, String> {
+    let hex = line
+        .strip_prefix(&format!("RAM {boundary} "))
+        .ok_or("unexpected RAM boundary")?;
+    if hex.len() != 2 * RAM_BYTES || !hex.is_ascii() {
+        return Err("invalid RAM length or encoding".into());
+    }
+    let mut ram = Box::new([0; RAM_BYTES]);
+    for (i, byte) in ram.iter_mut().enumerate() {
+        let pair = &hex[2 * i..2 * i + 2];
+        if !pair.as_bytes().iter().all(u8::is_ascii_hexdigit) {
+            return Err("invalid RAM byte".into());
+        }
+        *byte = u8::from_str_radix(pair, 16).map_err(|e| e.to_string())?;
+    }
+    Ok(Observation { boundary, ram })
+}
+
+impl Environment for Host {
+    fn observe(&mut self) -> Result<Observation, String> {
+        self.send("OBS")?;
+        parse_ram(&self.line()?, self.boundary)
+    }
+
+    fn advance(&mut self, buttons: u8) -> Result<Observation, String> {
+        if !legal(buttons) || self.boundary >= LIMIT {
+            return Err("illegal action or exhausted budget".into());
+        }
+        let n = self.boundary;
+        self.send(&format!("STEP {n} {n} {buttons} 1 1"))?;
+        self.expect(&format!("OK {n} {}", n + 1))?;
+        self.boundary += 1;
+        self.observe()
+    }
+
+    fn seal(mut self) -> Result<(), String> {
+        self.send("SEAL")?;
+        self.expect(&format!("VERIFIED {}", self.boundary))
+    }
+}
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[test]
+fn rejects_wrong_epoch_length_and_invalid_bytes() {
+    let bytes = "7f".repeat(RAM_BYTES);
+    let line = format!("RAM 5 {bytes}");
+    assert_eq!(parse_ram(&line, 5).unwrap().ram[7], 0x7f);
+    assert!(parse_ram(&line, 4).is_err());
+    assert!(parse_ram("RAM 5 00", 5).is_err());
+    assert!(parse_ram(&line.replacen("7f", "+1", 1), 5).is_err());
+}

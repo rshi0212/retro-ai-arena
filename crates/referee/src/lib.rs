@@ -1,12 +1,22 @@
-//! 从封存证据产生事实与复核意见。
-//!
-//! 当前仅声明模块边界。
+//! Offline judge. No IPC or access to the player while a run is active.
 
-/// 核对合法起点、实际输入、未申报辅助与回放一致性。
-pub mod integrity {}
+use arena_replay::Verified;
+use arena_results::Verdict;
 
-/// 约定隐藏通关判据和最早有效边界。
-pub mod completion {}
+/// Return the earliest matching post-input frame, even when play continued.
+pub fn judge(run: &Verified<'_>, goal: impl Fn(&[u8]) -> bool) -> Verdict {
+    for row in run.frames() {
+        if goal(row.after.ram.as_slice()) {
+            return Verdict::Cleared {
+                boundary: row.after.boundary,
+                elapsed_us: row.elapsed_us,
+            };
+        }
+    }
+    Verdict::Unfinished
+}
 
-/// 处理证据冲突、人工复核和裁决修订。
-pub mod review {}
+/// This rule belongs exclusively to the original RAE diagnostic program.
+pub fn diagnostic(run: &Verified<'_>) -> Verdict {
+    judge(run, |ram| ram[0x42] >= 6)
+}

@@ -35,6 +35,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "arena-demo"
+version = "0.1.0"
+dependencies = [
+ "arena-agent",
+ "arena-environment",
+ "arena-model",
+ "arena-protocol",
+ "arena-referee",
+ "arena-replay",
+ "arena-results",
+ "arena-runtime",
+ "arena-rust-emulator",
+ "arena-scoring",
+]
+
+[[package]]
 name = "arena-environment"
 version = "0.1.0"
 dependencies = [

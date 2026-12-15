@@ -1,15 +1,9 @@
-//! 将模拟器能力收窄成比赛许可的观察与操作。
-//!
-//! 当前仅声明模块边界。
+//! A diagnostic episode starts once and progresses by one input frame at a time.
 
-/// 将受控的游戏介质和配置映射到匿名任务。
-pub mod catalog {}
+use arena_protocol::Observation;
 
-/// 定义环境能力协商和开局边界，隔离具体模拟器。
-pub mod adapter {}
-
-/// 检查区域、布局、时点与观察额度。
-pub mod observation {}
-
-/// 核验按键有效期和互斥规则，区分请求与实际生效。
-pub mod action {}
+pub trait Environment: Sized {
+    fn observe(&mut self) -> Result<Observation, String>;
+    fn advance(&mut self, buttons: u8) -> Result<Observation, String>;
+    fn seal(self) -> Result<(), String>;
+}
