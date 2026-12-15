@@ -54,7 +54,7 @@ jobs:
         run: python3 tests/league_smoke.py
       - name: Check independent LAB observations and stored evidence
         run: python3 tests/studio_smoke.py
-      - name: Run all 256 ROM variants against the matched RAM learner
+      - name: Check all 256 variants with the RAM learner and visual tracker
         run: sh tests/paired.sh
       - name: Verify formatting
         if: always()

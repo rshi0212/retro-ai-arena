@@ -6,7 +6,9 @@ use arena_referee::challenge;
 use arena_results::Verdict;
 use arena_runtime::runner::{capture, verify};
 use arena_training::{Lab, Plan, FRAMES};
-use rae_nes::{challenge_image, load, Nes};
+use arena_training::tracker::Tracker;
+use arena_training::vision::{align, measure};
+use rae_nes::{challenge_image, lab_image, load, Nes};
 
 struct Console(Nes, u32);
 
@@ -28,6 +30,41 @@ impl Environment for Console {
         assert_eq!(self.1, FRAMES as u32);
         Ok(())
     }
+}
+
+/// Drive the same visual baseline that Studio uses, without a preselected key.
+/// The oracle below checks the resulting bindings only after the episode ends.
+fn check_lab(id: u8, learned_key: u8) {
+    let cart = load(&lab_image(id)).unwrap();
+    let cold = || Console(Nes::cold(cart.clone()), 0);
+    let mut tracker = Tracker::default();
+    let mut host = cold();
+    let mut readings = Vec::new();
+    let mut ram = Vec::new();
+    let mut pixels: Option<Vec<u8>> = None;
+    let mut last = 0;
+    for _ in 0..FRAMES {
+        last = tracker.act(pixels.as_deref(), last);
+        ram.push(host.advance(last).unwrap());
+        let image = host.0.video();
+        readings.push(measure(&image));
+        pixels = Some(image);
+    }
+    let views: Vec<_> = ram.iter().collect();
+    for (field, candidates) in align(&readings, &views).iter().enumerate() {
+        let base = 0x40 + 6 * usize::from(id % 10);
+        let expected = base + (usize::from(id) + field) % 5;
+        assert_eq!(candidates.as_slice(), &[expected], "LAB {id}, field {field}");
+    }
+    tracker.reset_position();
+    let key = tracker.act(None, 0);
+    assert_eq!(key, learned_key, "LAB {id}");
+    let trace = capture(cold(), FRAMES as u32, |_| Ok(key)).unwrap();
+    let verified = verify(cold(), &trace).unwrap();
+    assert!(matches!(
+        challenge(&verified, id),
+        Verdict::Cleared { boundary: 6, .. }
+    ));
 }
 
 fn main() {
@@ -62,8 +99,10 @@ fn main() {
         };
         assert_eq!(learner.plan(), Plan::Repeat(effect.button));
         discovered.insert((effect.offset, effect.button));
+        check_lab(id, effect.button);
     }
     assert_eq!(completions, [0, 0, 256]);
     assert_eq!(discovered.len(), 256);
+    println!("LAB matrix passed: 256 visual trials, 1280 matched fields, 256 warm clears on frame 6");
     println!("Matrix passed: 256 variants, clears by round {completions:?}, all clears on frame 6");
 }

@@ -196,5 +196,7 @@ mod tests {
     }
 }
 
+/// Explore single buttons using the calibrated LAB/1 reader.
+pub mod tracker;
 /// Screen measurements and exact temporal matches. No cartridge identifiers.
 pub mod vision;

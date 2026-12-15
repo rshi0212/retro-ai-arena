@@ -10,7 +10,8 @@ use arena_runtime::{clock::Clock, runner::capture_observed};
 use arena_rust_emulator::{display, Host};
 use arena_storage::records::Archive;
 use arena_training::{
-    vision::{align, measure, Reading, FIELDS},
+    tracker::Tracker,
+    vision::{align, measure, FIELDS},
     FRAMES,
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -46,37 +47,6 @@ fn delta(before: &Observation, after: &Observation) -> Vec<[usize; 2]> {
         .collect()
 }
 
-#[derive(Default)]
-struct Tracker {
-    x: Option<u8>,
-    learned: Option<u8>,
-    next: u8,
-}
-impl Tracker {
-    fn learn(&mut self, reading: &Reading, action: u8) {
-        if let (Some(a), Some(b)) = (self.x, reading.0[0]) {
-            if b > a && action.count_ones() == 1 {
-                self.learned = Some(action);
-            }
-        }
-        self.x = reading.0[0];
-    }
-    fn act(&mut self, pixels: Option<&[u8]>, last: u8) -> u8 {
-        if let Some(pixels) = pixels {
-            self.learn(&measure(pixels), last);
-        }
-        if let Some(key) = self.learned {
-            return key;
-        }
-        if self.x.is_none() {
-            return 0;
-        }
-        let key = 1 << self.next;
-        self.next = (self.next + 1) % 8;
-        key
-    }
-}
-
 fn history(
     o: &Options,
     entry: &Player,
@@ -109,7 +79,7 @@ fn history(
             return Err("wrong archive length".into());
         }
         let mut episode = vec![];
-        tracker.x = None;
+        tracker.reset_position();
         let copy = capture_observed(
             Host::lab(&o.host, o.id)?,
             FRAMES as u32,
@@ -127,7 +97,7 @@ fn history(
             .map_err(|_| "archive replay diverged")?;
         episodes.push(episode);
     }
-    tracker.x = None;
+    tracker.reset_position();
     Ok((Some(vault), episodes, tracker))
 }
 

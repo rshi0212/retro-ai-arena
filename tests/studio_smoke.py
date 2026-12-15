@@ -49,11 +49,18 @@ def memory_test(root):
     directory = root / "store"
     opts = ["--memory", directory]
     a = export(root / "first.html", *opts)
+    first = next(f for f in directory.rglob("*.rae") if "tracker".encode().hex() in f.parts)
     b = export(root / "second.html", *opts)
     assert [(p["memory"], p["finish"]) for p in [a["players"][0], b["players"][0]]] == [(0,11),(1,6)]
     c = export(root / "other.html", "--challenge", "255", *opts)
     assert c["players"][0]["memory"] == 0 and c["players"][0]["finish"] == 13
     assert c["players"][0]["bindings"] != a["players"][0]["bindings"]
+    # A decodable archive with modified input must fail independent replay.
+    changed = bytearray(first.read_bytes())
+    changed[2060] ^= 16
+    first.write_bytes(changed)
+    mixed = export(root / "modified.html", *opts, fail=True)
+    assert [p["status"] for p in mixed["players"]] == ["failed", "verified", "verified"]
     for file in directory.rglob("*.rae"):
         file.write_bytes(b"corrupt")
     bad = export(root / "rejected.html", *opts, fail=True)

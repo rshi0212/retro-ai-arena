@@ -4,15 +4,17 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · 第三轮开发 · 多局探索与分组排名**
+> **项目阶段 · 第四轮开发 · 并发观赛与跨局经验**
 >
-> 新增实时截止与逐步等待、跨局 RAM 对照、本地和在线模型分榜，以及离线交互成绩单。当前测试使用内置策略和本机模拟端点，尚未发布真实模型成绩。
+> 新增本机观赛台、并发比赛、画面与 RAM 匹配、音画复核和可选的跨次运行经验。当前测试使用内置策略和本机模拟端点，尚未发布真实模型成绩。
 
-**[运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --locked` 可单独构建本项目。
 
 ## 已验证的诊断样例
+
+**观赛台**使用带可见计数器的原创样本。37 号样本的画面探索策略首次在第 11 帧达标。重启后复核上局记录并复用按键，第 6 帧达标。[按步骤复现](docs/fourth-round.md)可以查看飞船坐标、生命、得分和关卡如何与 RAM 对齐。
 
 **探索赛**采用带干扰计数器的 256 种公开变体。默认挑战 37 中，多局策略先用一局建立空输入对照，再用一局试键。它自己找到了有效按键和进度字节，第三局第 6 帧达标。[查看学习过程](crates/training/src/lib.rs)与[复核方法](docs/third-round.md)。
 
