@@ -1,6 +1,5 @@
-//! 预留本机和局域网推理服务适配层。
-//!
-//! 当前仅声明模块边界。
+//! Connect to a local Ollama daemon. This adapter never reads cloud credentials.
 
-/// 区分原生推理与局域网服务，登记模型版本和硬件口径。
-pub mod endpoint {}
+pub fn ollama(model: &str, port: u16, budget: u32) -> Result<arena_ollama::Chat, String> {
+    arena_ollama::Chat::local(model, port, budget)
+}

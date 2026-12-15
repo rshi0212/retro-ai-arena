@@ -1,6 +1,6 @@
-//! 预留在线模型服务适配层。
-//!
-//! 当前仅声明模块边界。
+//! Explicit cloud mode. The key is read at startup and never enters observations.
 
-/// 划分服务商请求格式、调用限制和凭据引用的责任。
-pub mod provider {}
+pub fn ollama(model: &str, budget: u32) -> Result<arena_ollama::Chat, String> {
+    let key = std::env::var("OLLAMA_API_KEY").map_err(|_| "set OLLAMA_API_KEY for cloud mode")?;
+    arena_ollama::Chat::cloud(model, key, budget)
+}

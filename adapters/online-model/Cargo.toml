@@ -1,6 +1,6 @@
 [package]
 name = "arena-online-model"
-description = "预留在线模型服务适配层"
+description = "Ollama Cloud 在线模型服务适配层"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

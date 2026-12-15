@@ -9,7 +9,7 @@ use std::sync::mpsc::{sync_channel, Receiver};
 use std::time::Duration;
 
 const HELLO: &str = "RAE/1 STEP RAM 2048";
-const MAX_LINE: u64 = 4200;
+const MAX_LINE: u64 = 61504;
 
 pub struct Host {
     child: Child,
@@ -22,6 +22,7 @@ impl Host {
     pub fn demo(path: &Path) -> Result<Self, String> {
         let mut child = Command::new(path)
             .arg("--demo")
+            .env_remove("OLLAMA_API_KEY")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -48,6 +49,28 @@ impl Host {
         };
         host.expect(HELLO)?;
         Ok(host)
+    }
+
+    /// Snapshot of the current boundary. No controller state or time advances.
+    pub fn video(&mut self) -> Result<Vec<u8>, String> {
+        if self.boundary == 0 {
+            return Err("no completed frame".into());
+        }
+        self.send("VIDEO")?;
+        let line = self.line()?;
+        let raw = line.strip_prefix(&format!("VIDEO {} 256 240 ", self.boundary))
+            .ok_or("unexpected video boundary or dimensions")?;
+        if raw.len() != 256 * 240 {
+            return Err("wrong video length".into());
+        }
+        raw.bytes().map(|c| match c {
+            b'A'..=b'Z' => Ok(c - b'A'),
+            b'a'..=b'z' => Ok(c - b'a' + 26),
+            b'0'..=b'9' => Ok(c - b'0' + 52),
+            b'+' => Ok(62),
+            b'/' => Ok(63),
+            _ => Err("bad palette index".into()),
+        }).collect()
     }
 
     fn send(&mut self, command: &str) -> Result<(), String> {
