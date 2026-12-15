@@ -196,6 +196,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "arena-studio"
+version = "0.1.0"
+dependencies = [
+ "arena-agent",
+ "arena-competition",
+ "arena-local-model",
+ "arena-model",
+ "arena-online-model",
+ "arena-protocol",
+ "arena-referee",
+ "arena-replay",
+ "arena-results",
+ "arena-runtime",
+ "arena-rust-emulator",
+ "arena-storage",
+ "arena-training",
+ "base64 0.22.1",
+ "serde_json",
+]
+
+[[package]]
 name = "arena-training"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,25 @@
+[package]
+name = "arena-studio"
+description = "Local supervision, visual diagnostics and concurrent LAB/1 matches"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-agent.workspace = true
+arena-competition.workspace = true
+arena-local-model.workspace = true
+arena-model.workspace = true
+arena-online-model.workspace = true
+arena-protocol.workspace = true
+arena-referee.workspace = true
+arena-replay.workspace = true
+arena-results.workspace = true
+arena-runtime.workspace = true
+arena-rust-emulator.workspace = true
+arena-storage.workspace = true
+arena-training.workspace = true
+base64 = "0.22"
+serde_json.workspace = true

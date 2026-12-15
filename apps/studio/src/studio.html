@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Retro AI Arena · Studio</title>
+<main><h1>轨道试飞</h1><button id="start">开始比赛</button><section id="entries"></section></main>
+<script type="application/json" id="match">__MATCH__</script>
+<script>
+const get=id=>document.getElementById(id);let data=JSON.parse(get('match').textContent);const live=data===null;
+async function show(){
+ if(live)data=await (await fetch('/state')).json();
+ get('start').hidden=!live;
+ get('start').disabled=data.status==='running'||data.match>=data.limit;
+ get('entries').replaceChildren();
+ for(const p of data.players){
+   const block=document.createElement('article'),title=document.createElement('h2');
+   title.textContent=p.name+' · '+p.status;block.append(title);
+   if(p.frames.length){const img=document.createElement('img');img.src='data:image/png;base64,'+p.frames.at(-1).png;block.append(img)}
+   get('entries').append(block)
+ }
+ if(live)setTimeout(show,300)
+}
+get('start').onclick=()=>fetch('/start',{method:'POST',headers:{'X-Studio-Match':String(data.match+1)}});
+show();
+</script></html>

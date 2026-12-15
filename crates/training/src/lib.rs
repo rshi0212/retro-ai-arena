@@ -195,3 +195,6 @@ mod tests {
         assert_eq!(lab.plan(), Plan::Scan);
     }
 }
+
+/// Screen measurements and exact temporal matches. No cartridge identifiers.
+pub mod vision;

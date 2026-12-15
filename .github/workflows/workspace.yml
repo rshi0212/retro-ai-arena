@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: rshi0212/rust-ai-emulator
-          ref: 20ed5b0f06958219cb945baba7df93513d5c8a0d
+          ref: f4688b47840a8c4b2f563d443f77d35a12596bf8
           path: target/rae
           persist-credentials: false
       - name: Exercise real subprocess, save, replay and reject modified evidence
@@ -52,6 +52,8 @@ jobs:
         run: python3 tests/watch_smoke.py
       - name: Play challenge trials, test slow models and check cohort isolation
         run: python3 tests/league_smoke.py
+      - name: Check independent LAB observations and stored evidence
+        run: LAB_SAMPLE=1 python3 tests/studio_smoke.py
       - name: Run all 256 ROM variants against the matched RAM learner
         run: sh tests/paired.sh
       - name: Verify formatting
