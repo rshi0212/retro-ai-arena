@@ -13,6 +13,14 @@ p,footer,small{font-size:13px;color:var(--muted)}
 .row,header,nav,footer{justify-content:space-between}
 nav{padding:15px 0;border-bottom:1px solid var(--line)}nav b{display:flex;align-items:center;gap:10px;letter-spacing:.7px}
 nav small{color:var(--green)}header{padding:22px 0}
+#overview{margin-bottom:14px}
+#overview h2{margin-bottom:6px}
+#overview .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;margin:12px 0}
+#overview article{background:#102031;border:1px solid var(--line);border-radius:10px;padding:12px;overflow-wrap:anywhere}
+#overview strong{font:600 24px var(--mono);color:var(--green)}
+#overview progress{display:block;width:100%;margin:8px 0;height:8px;accent-color:var(--green)}
+#overview p,#overview small{line-height:1.65}
+#games{max-width:100%}#games button{flex:auto;font-size:13px}
 .tag,code{font:600 13px var(--mono);color:var(--gold);letter-spacing:1px}
 button,select{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:9px;background:#1b3045;color:inherit;padding:7px 13px}
 button:hover:enabled,select:hover{border-color:var(--blue)}
@@ -62,6 +70,9 @@ footer{padding:16px 0 0;overflow-wrap:anywhere}
 <main>
 <nav><b><svg viewBox="0 0 40 30" width="35" aria-hidden="true"><rect x="2" y="4" width="36" height="22" rx="7" fill="#72ebc6"/><path fill="#102436" d="M7 13h4V9h4v4h4v4h-4v4h-4v-4H7z"/><circle cx="26" cy="17" r="2.7" fill="#102436"/><circle cx="32" cy="12" r="2.7" fill="#102436"/></svg>RETRO AI ARENA</b><small>NES　/　离线复盘</small></nav>
 <header><div><div class="tag" id="tag"></div><h1>下一步，探索哪里？</h1><p>规划器挑选一个状态，控制器从冷启动分别试用九种输入。点击任意选手查看每轮选择。</p></div><div id="games" aria-label="选择卡带"></div></header>
+<section id="overview" hidden><h2>打乱候选顺序后，模型还选第二项吗？</h2>
+<p>以下统计只包含首次探索时的真实模型请求。只有一个候选时由控制器自动选择。</p>
+<div class="pair" id="summary"></div><p id="method"></p></section>
 <section><div class="row"><h2>本场成绩</h2><select id="metric" aria-label="排序"><option value="frames">按最短路线排序</option><option value="time_us">按首次达标耗时排序</option></select></div>
 <div id="board"></div><p id="rules"></p>
 <p hidden id="bias" style="margin-top:10px;color:var(--gold)"></p></section>
@@ -74,8 +85,8 @@ footer{padding:16px 0 0;overflow-wrap:anywhere}
 <small id="caption"></small><div id="path"></div></section>
 <section><div class="row"><h2 id="decision"></h2><small id="latency"></small></div>
 <div id="choices"></div><p id="explain"></p>
-<hr><div class="row"><h3>九次独立试验</h3><small id="discovered"></small></div>
-<div id="keys"></div><p style="margin-top:10px">上排是按键，下排是到达的状态。绿色表示状态改变，点击可预览。</p></section>
+<div id="probePanel"><hr><div class="row"><h3>九次独立试验</h3><small id="discovered"></small></div>
+<div id="keys"></div><p style="margin-top:10px">上排是按键，下排是到达的状态。绿色表示状态改变，点击可预览。</p></div></section>
 </div>
 <section id="runbox"><div class="row"><h2 id="routeTitle"></h2><button id="play">播放路线</button></div><div id="winning"></div><p id="evidence"></p></section>
 </div><p id="error"></p>
@@ -85,6 +96,7 @@ footer{padding:16px 0 0;overflow-wrap:anywhere}
 <script>
 'use strict';
 const $=id=>document.getElementById(id),input=JSON.parse($('plans').textContent),sets=input.sets||[input];
+const pngData=x=>'data:image/png;base64,'+(typeof x==='number'?input.images[x]:x);
 const node=(p,tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;p.append(e);return e};
 const btn=(p,text,fn)=>{const b=node(p,'button',text);b.onclick=fn;return b};
 const fmt=n=>String(n).padStart(2,'0'),id=n=>'S'+fmt(n),groups={Local:'本地模型',Cloud:'在线模型',Baseline:'固定策略'};
@@ -98,17 +110,17 @@ function board(){
  const area=$('board');area.replaceChildren();
  const cols=['选手与组内名次','最短帧数','首次达标耗时','首次达标试验','模型请求','发现状态'];
  const head=node(area,'div','','head');cols.forEach(c=>node(head,'span',c));
- const rank=x=>d.tables.find(t=>t.group===x.group&&t.metric===$('metric').value)?.rows.find(r=>r.name===x.label)?.place;
+ const rank=x=>d.tables.find(t=>t.group===x.group&&t.memory===x.memory&&t.metric===$('metric').value)?.rows.find(r=>r.name===x.label)?.place;
  const players=[...d.players].sort((a,b)=>Object.keys(groups).indexOf(a.group)-Object.keys(groups).indexOf(b.group)||(rank(a)??999)-(rank(b)??999));
  players.forEach(x=>{
   const b=btn(area,'',()=>choose(x));mark(b,x===p);b.dataset.name=x.name;
-  const name=node(b,'span','');node(name,'b',title(x));node(name,'em',groups[x.group]+(rank(x)?' · 第 '+rank(x)+' 名':' · 未排名')+(x.group==='Local'&&d.players.filter(v=>v.name===x.name).length>1?' · '+x.label.split(' / ')[0]:''));
+  const name=node(b,'span','');node(name,'b',title(x));node(name,'em',groups[x.group]+(x.memory?' · 复用':d.phase==='retry'?' · 重新探索':' · 首次探索')+(rank(x)?' · 第 '+rank(x)+' 名':' · 未排名')+(x.group==='Local'&&d.players.filter(v=>v.name===x.name).length>1?' · '+x.label.split(' / ')[0]:''));
   const result=x.status==='failed'?'失败':!d.profile?'未判分':x.finish??'未达标';
   [result,us(x.clear_us),x.first_probe?'第 '+x.first_probe+' 次':'—',x.requests,x.states??'—'].forEach((v,i)=>{const cell=node(b,'span','');node(cell,'small',cols[i+1]);cell.append(String(v))});
  });
 }
 function preview(n){
- const s=p.nodes[n];$('screen').src='data:image/png;base64,'+s.png;
+ const s=p.nodes[n];$('screen').src=pngData(s.png);
  $('preview').textContent=id(n);$('path').textContent=s.route.map(key).join('  ')||'起点';
  $('caption').textContent='稳定非零 RAM '+s.ram+' 字节 · 与起点相差 '+s.pixels+' 像素';
 }
@@ -116,7 +128,7 @@ function show(t){
  stop();round=t;const v=p.turns[t];preview(v.selected);
  Array.from($('rounds').children).forEach((b,i)=>mark(b,i===t));
  Array.from($('winning').children).forEach(b=>mark(b,false));
- const cpu=d.cpu&&p===d.players[0]&&d.cpu.calls.find(c=>c.turn===v.turn);
+ const cpu=(p.cpu||(p===d.players[0]&&d.cpu))?.calls?.find(c=>c.turn===v.turn);
  const weights=cpu?cpu.logits.map(l=>Math.exp(l-Math.max(...cpu.logits))):[];
  const sum=weights.reduce((a,b)=>a+b,0);
  $('decision').textContent='第 '+v.turn+' 轮 · '+id(v.selected);
@@ -130,7 +142,7 @@ function show(t){
   node(b,'strong',(selected?'选中 ':'')+percent);
   if(cpu)node(b,'i','').style.width=percent;
  });
- $('explain').textContent=cpu?'柱形为候选数字分数归一化后的权重，不能表示通关概率。模型只收到文字化的观察。':v.menu.length===1?'只有一个待测状态，这一轮无需调用模型。':(d.reverse?'候选按发现顺序倒排。':'候选按发现顺序排列。')+'可点击任意一行对比画面。';
+ $('explain').textContent=cpu?'柱形为候选数字分数归一化后的权重，不能表示通关概率。模型只收到文字化的观察。':v.menu.length===1?'只有一个待测状态，这一轮无需调用模型。':(d.seed!=null?'按种子 '+d.seed+' 打乱候选。':d.reverse?'候选按发现顺序倒排。':'候选按发现顺序排列。')+'可点击任意一行对比画面。';
  $('keys').replaceChildren();
  v.targets.forEach((n,j)=>{const b=btn($('keys'),'',()=>{stop();preview(n)});if(n!==v.selected)b.className='move';node(b,'b',key(d.actions[j]));node(b,'small',id(n))});
  $('discovered').textContent='新增 '+v.new+' 个状态';
@@ -148,9 +160,26 @@ function choose(x){
  $('routeTitle').textContent=p.route?'复核路线 · '+p.finish+' 帧':'无计分路线';
  $('evidence').textContent=!d.profile?'当前卡带缺少独立判据，记录观察但不排名。':p.route?'探索成本包含多次冷启动。路线长度只计从起点达到目标所需的手柄帧。':'在本次试验预算内没有达标。';
  if(p.route)p.route.forEach((k,i)=>btn($('winning'),key(k),()=>{stop();routeFrame(i)}));
+ $('probePanel').hidden=!!p.memory;
+ if(p.memory){
+  $('decision').textContent='跨局复用';$('latency').textContent='零模型请求';
+  $('explain').textContent='控制器重新输入该选手上一局通过复核的路线，随后由裁判独立重放。复用组单独排名。';
+  $('notice').textContent='本局只做一次冷启动试验。可点击下面的按键，逐帧查看实际重放结果。';
+  $('choices').replaceChildren();$('keys').replaceChildren();$('discovered').textContent='';
+  routeFrame(0);return
+ }
  show(Math.max(0,p.turns.findIndex(v=>v.menu.length>1)));
 }
 function routeFrame(i){
+ if(p.film){
+  $('screen').src=pngData(p.film[i]);
+  $('preview').textContent='第 '+(i+1)+' 帧';
+  $('path').textContent=p.route.slice(0,i+1).map(key).join('  ');
+  const [b,v,a]=p.events[i];
+  $('caption').textContent='变化 '+b+' 字节 · '+v+' 像素 · 非零音频采样 '+a;
+  Array.from($('winning').children).forEach((b,j)=>mark(b,i===j));
+  return
+ }
  let n=0;
  for(const k of p.route.slice(d.boot,i+1)){
   const t=p.turns.find(r=>r.selected===n);if(!t)break;
@@ -160,8 +189,8 @@ function routeFrame(i){
 }
 function pick(i){
  d=sets[i];Array.from($('games').children).forEach((b,j)=>mark(b,i===j));
- $('tag').textContent=(d.profile||'本地文件')+(d.reverse?' · 倒序':' · 正序')+'　/　最多 '+d.budget+' 轮';
- $('rules').textContent='每轮九次冷启动，'+(d.vision?'可附画面。':'模型输入为 RAM、按键路线和画面变化像素数。')+' 首次达标耗时包含推理和前序试验，不含赛后复核。';
+ $('tag').textContent=(d.profile||'本地文件')+(d.seed!=null?' · 种子 '+d.seed:d.reverse?' · 倒序':' · 正序')+'　/　最多 '+d.budget+' 轮';
+ $('rules').textContent='首次探索每轮九次冷启动，'+(d.vision?'可附画面。':'模型输入为 RAM、按键路线和画面变化像素数。')+' 首次达标耗时包含推理和前序试验，不含赛后复核。复用路线与首次探索分榜。';
  $('bias').hidden=!d.cpu;
  if(d.cpu){
   const c=d.cpu.calls,base=d.players.find(x=>x.name==='Second'&&x.group==='Baseline'),m=d.players[0];
@@ -172,5 +201,26 @@ function pick(i){
 }
 $('metric').onchange=board;
 $('play').onclick=()=>{if(timer){stop();return}active=0;routeFrame(0);if(p.route.length===1)return;$('play').textContent='暂停';timer=setInterval(()=>{routeFrame(++active);if(active===p.route.length-1)stop()},560)};
-sets.forEach((s,i)=>btn($('games'),(s.profile||'本地文件')+(s.reverse?' 倒序':' 正序'),()=>pick(i)));$('games').hidden=sets.length<2;pick(0);
+function overview(){
+ const cold=sets.filter(d=>d.phase==='cold'),retry=sets.filter(d=>d.phase==='retry');
+ if(!cold.length)return;
+ $('overview').hidden=false;
+ const players=cold.flatMap(d=>d.players.filter(p=>p.cpu));
+ const fixed=(d,p)=>{const other=d.players.find(x=>x.group==='Baseline'&&x.name==='Second');
+  return other&&other.turns.length===p.turns.length&&p.turns.every((t,j)=>t.selected===other.turns[j].selected&&String(t.targets)===String(other.turns[j].targets))};
+ for(const name of new Set(players.map(p=>p.name))){
+  const group=players.filter(p=>p.name===name),calls=group.flatMap(p=>p.cpu.calls),hits=calls.filter(c=>c.choice===1).length;
+  const same=cold.filter(d=>fixed(d,d.players.find(p=>p.name===name))).length;
+  const first=calls.filter(c=>c.choice===0).length;
+  const card=node($('summary'),'article','');node(card,'b',name);node(card,'p','选择第二项的次数');
+  node(card,'strong',hits+' / '+calls.length);const bar=node(card,'progress','');bar.max=calls.length;bar.value=hits;
+  node(card,'p','第一项 '+first+' 次　·　第二项 '+hits+' 次　·　其他 '+(calls.length-first-hits)+' 次');
+  node(card,'p',group.filter(p=>p.finish!=null).length+' / '+group.length+' 局达标　·　'+same+' 局与固定选第二项的探索过程相同');
+ }
+ const fifo=cold.filter(d=>d.players.some(p=>p.name==='FIFO'&&p.group==='Baseline'&&p.finish!=null)).length;
+ const warm=retry.flatMap(d=>d.players.filter(p=>p.cpu&&p.memory));
+ $('method').textContent='两款原创 NES 样本，各用三个种子。选手按同一规则看到打乱后的候选，控制器负责试键。按发现顺序探索的 FIFO 在 '+cold.length+' 局中达标 '+fifo+' 局。'+warm.length+' 次模型组路线复用共请求模型 '+warm.reduce((s,p)=>s+p.requests,0)+' 次。首局未达标的选手会重新探索。计时来自本次 CPU 运行。';
+}
+overview();
+sets.forEach((s,i)=>btn($('games'),(s.profile||'本地文件')+(s.seed!=null?' / '+s.seed:s.reverse?' 倒序':' 正序')+(s.phase==='retry'?' · 再跑':s.phase==='cold'?' · 首局':''),()=>pick(i)));$('games').hidden=sets.length<2;pick(0);
 </script></html>

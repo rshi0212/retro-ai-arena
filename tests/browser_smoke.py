@@ -27,9 +27,23 @@ checks = """
       if (get('plans')) {
         const report = JSON.parse(get('plans').textContent);
         const sets = report.sets || [report];
+        if(report.images){
+          check(get('summary').children.length===2,'two CPU histories');
+          check(get('screen').src.startsWith('data:image/png;base64,iVBOR'),'interned screenshot');
+        }
         for(const [i, game] of sets.entries()){
           get('games').children[i].click();
           check(get('board').querySelectorAll('button').length===game.players.length,'planner standings');
+          if (game.players[0].memory) {
+            check(get('probePanel').hidden,'no new probes');
+            check(get('choices').children.length===0,'no new decisions');
+            check(get('preview').textContent.includes('第 1 帧'),'actual replay');
+            get('winning').lastElementChild.click();
+            check(get('caption').textContent.includes('采样'),'timeline units');
+            check(get('preview').textContent.includes('第 '+game.players[0].finish+' 帧'),'final frame');
+            check(doc.documentElement.scrollWidth<=width,'memory overflow '+width);
+            continue;
+          }
           check(get('keys').children.length===9,'planned batches');
           check(get('choices').children.length>=2,'pending states');
           check(get('choices').querySelectorAll('.chosen').length===1,'selected state');

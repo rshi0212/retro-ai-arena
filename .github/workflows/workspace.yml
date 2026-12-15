@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       cpu_trial:
-        description: Run optional SmolLM2 CPU matches (ECHO, Dock, Pulse and reversed menus)
+        description: Run CPU trials for ECHO, Dock and Pulse, including two seeded SmolLM2 models
         type: boolean
         default: false
   pull_request:
@@ -55,11 +55,11 @@ jobs:
           fi
           grep -F 'replay diverged at boundary 1' target/altered.err
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        if: github.ref == 'refs/heads/dev/ninth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         with:
           python-version: '3.12'
       - name: Compare seeded policies and replay verified routes
-        if: github.ref == 'refs/heads/dev/ninth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         run: |
           python3 -m venv target/cpu
           target/cpu/bin/python -m pip install --only-binary=:all: -r examples/cpu-requirements.txt
@@ -67,27 +67,21 @@ jobs:
           sh examples/fetch-360.sh target/large
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
           target/cpu/bin/python examples/seed_cpu.py target/debug/arena-studio target/rae/target/release/rae-host target/smollm target/large target/seeded.json
-          python3 - <<'PYTHON'
-          import base64,zlib
-          from pathlib import Path
-          s=base64.b64encode(zlib.compress(Path('target/seeded.json').read_bytes(),9)).decode()
-          print("NINE_START")
-          for i in range(0,len(s),100):print(s[i:i+100])
-          print("NINE_STOP")
-          PYTHON
-      - name: Optional CPU language model trial
+          python3 examples/seed_report.py target/seeded.json target/seeded.html
+          python3 tests/browser_smoke.py target/seeded.html plans
+      - name: Original CPU language model trials
         if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         run: |
-          python3 -m venv target/cpu
-          target/cpu/bin/python -m pip install --only-binary=:all: -r examples/cpu-requirements.txt
-          sh examples/fetch-smollm.sh
-          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
           target/cpu/bin/python examples/plan_cpu.py target/debug/arena-studio target/rae/target/release/rae-host target/smollm target/planning
           for page in target/planning/*.html; do
             python3 tests/browser_smoke.py "$page" plans
           done
           target/cpu/bin/python examples/cpu_trial.py target/debug/arena-studio target/rae/target/debug/rae-host target/smollm target/real.html --echo
           python3 tests/browser_smoke.py target/real.html cpu
+      - name: Recheck recorded decoder choices and render both cold and warm runs
+        run: |
+          python3 examples/seed_report.py tests/fixtures/seeded-37.json target/recorded-seed.html
+          python3 tests/browser_smoke.py target/recorded-seed.html plans
       - name: Survey anonymous cartridges across cold starts and both observation channels
         run: |
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen

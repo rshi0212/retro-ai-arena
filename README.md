@@ -4,15 +4,17 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · 第八轮开发 · 模型规划与手柄执行**
+> **项目阶段 · 第九轮开发 · 打乱候选顺序与跨局复用**
 >
-> 模型可以决定下一轮探索哪个状态。控制器自动执行九次手柄试验，裁判赛后重新运行每条路线。本地、在线和固定策略分别计分。
+> 规划赛支持按种子打乱候选，赛后按实际输入复核获胜路线。再次运行时可选用该选手自己的记录。首次探索和路线复用分别计分。
 
-**[复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[复现第九轮双模型对照](docs/ninth-round.md) · [复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --locked` 可单独构建本项目。
 
 ## 已验证的诊断样例
+
+**双模型 CPU 对照**在两款原创样本上分别使用三个种子。SmolLM2-135M 有 60 次选择，全部选第二项，6 局中通过 4 局。360M 通过 5 局，61 次选择仍都落在前两项。按发现顺序探索的 FIFO 通过 6 局。九次成功的模型组路线再次执行时均无需模型请求。[用标准库生成离线复盘页](docs/ninth-round.md)。
 
 **规划赛**同时记录探索成本、首通耗时和最短路线。三个对照策略分别按发现时间先后或固定的菜单位置选择。在两款样本的正序和倒序试验中，SmolLM2 在全部 41 次选择中都选第二项，完整复现了固定选第二项的策略。[查看 CPU 实验与复核方法](docs/eighth-round.md)。
 

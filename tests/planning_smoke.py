@@ -1,5 +1,6 @@
 """Planner isolation, menu validation, independent awards and unknown-ROM behavior."""
 import base64
+import hashlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
@@ -113,10 +114,73 @@ with tempfile.TemporaryDirectory() as tmp, HTTPServer(("127.0.0.1", 0), Replies)
     assert run(rom,"--node",port,"old","--node",port,"old",fail=True) is None
     no_key = run(rom,"--cloud","none","--rounds","1",fail=True)
     assert no_key["players"][0]["status"]=="failed"
+    assert run(rom, "--seed", "0", "--reverse", fail=True) is None
+    assert run(rom, "--seed", "4294967296", fail=True) is None
+    assert run(rom, "--seed", "8", "--seed", "9", fail=True) is None
+    memory = root / "cache"
+    options = ["--seed", "37", "--memory", memory, "--node", port, "old", "--vision"]
+    first = run(rom, *options)
+    local, by_age, newest, fixed = first["players"]
+    assert first["seed"] == 37 and all(p["memory"] == 0 for p in first["players"])
+    assert shape(by_age) == shape(fifo) and shape(newest) == shape(recent)
+    assert all(t["choice"] == int(len(t["menu"]) > 1) for t in fixed["turns"])
+    for player in first["players"]:
+        assert len(player["events"]) == player["finish"]
+        for t in player["turns"]:
+            def order(i):
+                return hashlib.sha256(f"planning-v1/37/{t['turn']}/{i}".encode()).digest()
+            ids = sorted(t["menu"])
+            assert t["menu"] == [ids[j] for j in sorted(range(len(ids)), key=order)]
+    repeat = run(rom, "--seed", "37")
+    for a, b in zip(repeat["players"], first["players"][1:]):
+        assert shape(a) == shape(b)
+        assert [t["menu"] for t in a["turns"]] == [t["menu"] for t in b["turns"]]
+    prior_calls = server.calls.copy()
+    warm = root / "warm.html"
+    another = root / "anonymous.nes"
+    another.write_bytes(rom.read_bytes())
+    retry = run(another, *options, "--export", warm)
+    assert prior_calls == server.calls
+    assert all(t["memory"] == 1 for t in retry["tables"])
+    for old, new in zip(first["players"], retry["players"]):
+        assert new["memory"] == new["probes"] == 1 and new["requests"] == 0
+        assert old["route"] == new["route"] and old["events"] == new["events"]
+        assert not new["turns"] and new["frames"] == old["finish"]
+    subprocess.run(["python3", "tests/browser_smoke.py", warm, "plans"], check=True, timeout=40)
+    files = list(memory.rglob("*.rae"))
+    assert len(files) == 4
+    local_path = next(f for f in files if json.loads(f.read_bytes())["identity"][2] == "Local")
+    original = local_path.read_bytes()
+    local_path.unlink()
+    mixed = run(rom, *options)
+    assert mixed["players"][0]["memory"] == 0
+    assert all(p["memory"] == 1 for p in mixed["players"][1:])
+    assert server.calls["old"] > prior_calls["old"]
+    new_path = next(local_path.parent.glob("*.rae"))
+    assert new_path.read_bytes() == original
+    for corrupt in ("digest", "control", "other"):
+        record = json.loads(original)
+        if corrupt == "digest":
+            record["route"]["digest"][0] ^= 1
+        elif corrupt == "control":
+            record["route"]["keys"][0] = 192
+        else:
+            record["identity"][3] = "recent"
+        new_path.write_text(json.dumps(record))
+        rejected = run(rom, *options, fail=True)
+        assert rejected["players"][0]["status"] == "failed"
+        assert rejected["players"][0]["finish"] is None
+        assert all(t["group"] == "Baseline" for t in rejected["tables"])
+    new_path.write_bytes(original)
+    isolated = run(rom, "--seed", "7", "--memory", memory)
+    assert all(p["memory"] == 0 for p in isolated["players"])
+    print("Seeded passed: permutation, replay, per-player memory, tamper detection, cohort isolation")
     changed = bytearray(rom.read_bytes())
     changed[16+0x2fff] ^= 1
     rom.write_bytes(changed)
-    unknown = run(rom)
+    before = set(memory.rglob("*.rae"))
+    unknown = run(rom, "--seed", "37", "--memory", memory)
+    assert before == set(memory.rglob("*.rae"))
     assert not unknown["tables"] and unknown["profile"] is None
     assert all(p["finish"] is None and p["states"] == 8 for p in unknown["players"])
     print("Planner passed: isolated menus, nine-action batches, order effects, unknown hash, invalid pick, no key")

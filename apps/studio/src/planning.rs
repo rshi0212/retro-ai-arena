@@ -307,9 +307,11 @@ fn review(
         report["clear_us"] = json!(us);
         report["events"] = json!(Host::rom(r.host, r.cart)?.timeline(&best.keys)?);
         if r.export.is_some() {
-            let frames = a.samples.iter().map(|s| {
-                display::encode(&s[RAM_BYTES..]).map(|b| STANDARD.encode(b))
-            }).collect::<Result<Vec<_>, _>>()?;
+            let frames = a
+                .samples
+                .iter()
+                .map(|s| display::encode(&s[RAM_BYTES..]).map(|b| STANDARD.encode(b)))
+                .collect::<Result<Vec<_>, _>>()?;
             report["film"] = json!(frames);
         }
         return Ok(Some(json!({"keys":best.keys,"digest":a.hash})));
@@ -331,6 +333,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
         if let Err(error) = result {
             failed = true;
+            for field in ["finish", "first_probe", "route", "clear_us"] {
+                p[field] = Value::Null;
+            }
+            p["film"] = Value::Null;
+            p["events"] = Value::Null;
             p["status"] = json!("failed");
             p["error"] = json!(error);
         } else {
@@ -391,8 +398,8 @@ fn compete(r: &Rules, entry: &Entry, sha: &str, p: &mut Value) -> Result<(), Str
         if record["identity"] != json!(labels) {
             return Err("route belongs to a different experiment".into());
         }
-        let keys: Vec<u8> = serde_json::from_value(record["route"]["keys"].clone())
-            .map_err(|e| e.to_string())?;
+        let keys: Vec<u8> =
+            serde_json::from_value(record["route"]["keys"].clone()).map_err(|e| e.to_string())?;
         if !(r.boot + 1..=r.boot + r.rounds).contains(&keys.len())
             || keys[..r.boot].iter().any(|&k| k != 0)
             || !keys.iter().all(|k| ACTIONS.contains(k))
@@ -405,7 +412,11 @@ fn compete(r: &Rules, entry: &Entry, sha: &str, p: &mut Value) -> Result<(), Str
         p["probes"] = json!(1);
         p["frames"] = json!(keys.len());
         p["elapsed_us"] = json!(elapsed);
-        vec![Attempt { keys, endpoint, elapsed }]
+        vec![Attempt {
+            keys,
+            endpoint,
+            elapsed,
+        }]
     } else {
         explore(r, entry, p)?
     };
@@ -419,7 +430,9 @@ fn compete(r: &Rules, entry: &Entry, sha: &str, p: &mut Value) -> Result<(), Str
             (Some(_), _) => return Err("recalled route did not verify".into()),
             (None, Some(route)) => {
                 let bytes = json!({"identity":labels,"route":route}).to_string();
-                archive.append(bytes.as_bytes()).map_err(|e| e.to_string())?;
+                archive
+                    .append(bytes.as_bytes())
+                    .map_err(|e| e.to_string())?;
             }
             (None, None) => {}
         }
