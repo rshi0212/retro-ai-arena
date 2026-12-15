@@ -1,9 +1,9 @@
 use arena_agent::{Constant, Probe};
-use arena_model::Policy;
 use arena_competition::pacing::Pace;
-use arena_runtime::clock::Clock;
+use arena_model::Policy;
 use arena_referee::diagnostic;
 use arena_results::Verdict;
+use arena_runtime::clock::Clock;
 use arena_runtime::runner::capture_observed;
 use arena_rust_emulator::Host;
 use arena_watch::{display, web};
@@ -59,7 +59,7 @@ fn options() -> Result<Options, String> {
                     opts.model = value()?;
                 }
             }
-            "--fps" => opts.pace=Pace::realtime(value()?.parse().map_err(|_| USAGE)?)?,
+            "--fps" => opts.pace = Pace::realtime(value()?.parse().map_err(|_| USAGE)?)?,
             "--vision" => opts.vision = true,
             "--port" => opts.port = value()?.parse().map_err(|_| USAGE)?,
             "--ollama-port" => opts.local_port = value()?.parse().map_err(|_| USAGE)?,
@@ -89,7 +89,9 @@ fn player(o: &Options) -> Result<Box<dyn Policy + Send>, String> {
 }
 
 fn run(o: &Options, feed: &web::Feed, mut player: Box<dyn Policy + Send>) -> Result<(), String> {
-    let mut clock=Clock::new(o.pace, move |view, png, last|player.decide_applied(view,png,last));
+    let mut clock = Clock::new(o.pace, move |view, png, last| {
+        player.decide_applied(view, png, last)
+    });
     let mut pictures = Vec::new();
     let trace = capture_observed(
         Host::demo(&o.host)?,
@@ -141,8 +143,8 @@ fn run(o: &Options, feed: &web::Feed, mut player: Box<dyn Policy + Send>) -> Res
     }
     let mut state = feed.lock().unwrap();
     state["status"] = json!("verified");
-    state["misses"]=json!(clock.metrics().misses);
-    state["requests"]=json!(clock.metrics().requests);
+    state["misses"] = json!(clock.metrics().misses);
+    state["requests"] = json!(clock.metrics().requests);
     state["finish"] = json!(completion);
     println!("verified_frames={BUDGET} finish={}", state["finish"]);
     Ok(())

@@ -26,18 +26,17 @@ impl Pace {
     }
 
     pub fn deadline(self, boundary: u32) -> Option<Duration> {
-        self.fps().map(|hz| Duration::from_nanos(
-            1_000_000_000 * u64::from(boundary) / u64::from(hz)
-        ))
+        self.fps()
+            .map(|hz| Duration::from_nanos(1_000_000_000 * u64::from(boundary) / u64::from(hz)))
     }
 }
 
 #[test]
 fn absolute_schedule_never_accumulates_rounding() {
-    assert_eq!(Pace::Step.deadline(2),None);
+    assert_eq!(Pace::Step.deadline(2), None);
     assert!(Pace::realtime(0).is_err());
     assert!(Pace::realtime(61).is_err());
-    let clock=Pace::realtime(60).unwrap();
-    assert_eq!(clock.deadline(60),Some(Duration::from_secs(1)));
-    assert_eq!(clock.deadline(3600),Some(Duration::from_secs(60)));
+    let clock = Pace::realtime(60).unwrap();
+    assert_eq!(clock.deadline(60), Some(Duration::from_secs(1)));
+    assert_eq!(clock.deadline(3600), Some(Duration::from_secs(60)));
 }

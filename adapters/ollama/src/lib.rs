@@ -62,12 +62,21 @@ impl Chat {
 
     /// Prior observation deltas only. No adjudication, ROM id or derived hints.
     pub fn remember(&mut self, episodes: &[Vec<(u8, Vec<[usize; 2]>)>]) -> Result<(), String> {
-        if episodes.len() > 7 || episodes.iter().any(|ep| ep.len()!=16 ||
-            ep.iter().any(|(mask, changes)| !legal(*mask) || changes.len()>32 ||
-                changes.iter().any(|[offset, byte]| *offset>=RAM_BYTES || *byte>255))) {
+        if episodes.len() > 7
+            || episodes.iter().any(|ep| {
+                ep.len() != 16
+                    || ep.iter().any(|(mask, changes)| {
+                        !legal(*mask)
+                            || changes.len() > 32
+                            || changes
+                                .iter()
+                                .any(|[offset, byte]| *offset >= RAM_BYTES || *byte > 255)
+                    })
+            })
+        {
             return Err("invalid diagnostic history".into());
         }
-        self.prior=episodes.iter().map(|ep|json!(ep)).collect();
+        self.prior = episodes.iter().map(|ep| json!(ep)).collect();
         Ok(())
     }
 
@@ -150,9 +159,14 @@ impl arena_model::Policy for Chat {
         self.request(view, None)
     }
 
-    fn decide_applied(&mut self, view: &Observation, png: Option<&[u8]>, previous:u8) -> Result<u8, String> {
-        self.previous=previous;
-        self.request(view,png)
+    fn decide_applied(
+        &mut self,
+        view: &Observation,
+        png: Option<&[u8]>,
+        previous: u8,
+    ) -> Result<u8, String> {
+        self.previous = previous;
+        self.request(view, png)
     }
 
     fn decide_with_frame(&mut self, view: &Observation, png: Option<&[u8]>) -> Result<u8, String> {
