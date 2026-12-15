@@ -4,25 +4,25 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · 首轮开发 · 离线联调**
+> **项目阶段 · 第二轮开发 · 可观赛的逐步实验**
 >
-> 已打通模拟器进程、原始 RAM、逐帧按键、保存回放、独立复核和评分。首轮使用三个本地确定性策略，尚未接入大模型。
+> 新增本机观赛、离线网页回放、RAM 与画面双重复核，并接入 Ollama 本地及云端请求。模型协议用本机模拟端点测试，尚未发布真实模型成绩。
 
-**[运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
-从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --frozen` 可单独构建本项目。
+从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --locked` 可单独构建本项目。
 
 ## 已验证的诊断样例
 
 在同一个自制 NES 测试程序中，直接按已知键的对照策略在第 6 帧完成目标。只看内存、依次试键的策略在第 14 帧完成。空输入组到第 16 帧仍未完成。每局均由独立的新模拟器进程重放核验。这项实验验证观察与控制流程，不能代表商业游戏或真实模型的成绩。
 
-## 智能体知道什么
+## 目标赛制下，智能体知道什么
 
 比赛开始时，给每位选手相同的目标、按键说明、工具清单与资源预算。智能体可以读取未标注的原始工作 RAM，按需查看同一时刻的游戏画面，提交手柄动作并保存自己的观察。它需要自行判断哪个变化与移动有关、何时应该等待，以及什么事件可能意味着完成目标。
 
 竞技场不提供游戏攻略、内存地址含义、奖励提示或人类示范。选手不能修改内存、读取裁判状态或通过外部搜索获得答案。正式成绩来自规定起点上可独立复核的一局。
 
-## 两个问题，两种计时
+## 规划中的两类计时
 
 | 研究问题 | 主要成绩 | 需要同时公开 |
 | --- | --- | --- |

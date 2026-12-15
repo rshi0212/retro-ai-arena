@@ -2,15 +2,16 @@
 
 [项目首页](../README.md) · [工作区清单](../Cargo.toml) · [模块设计](modules.md) · [比赛规则](rules.md)
 
-工作区包含 17 个通用库包、3 个适配器包和 1 个离线实验程序。已实现的部分见[首轮实验](first-round.md)，其他包仍保留设计边界。以下按编译依赖说明边界，箭头从使用方指向依赖项。运行时的数据流见[系统架构](architecture.md)。
+工作区包含 17 个通用库包、4 个适配器包和 2 个应用。已实现的部分见[首轮实验](first-round.md)及[第二轮观赛](second-round.md)，其他包仍保留设计边界。以下按编译依赖说明边界，箭头从使用方指向依赖项。运行时的数据流见[系统架构](architecture.md)。
 
 ## 选手与环境
 
 ```mermaid
 flowchart TD
     A["arena-agent"] --> M["arena-model"]
-    L["arena-local-model"] --> M
-    O["arena-online-model"] --> M
+    L["arena-local-model"] --> C["arena-ollama"]
+    O["arena-online-model"] --> C
+    C --> P
     M --> P["arena-protocol"]
     A --> P
     E["arena-environment"] --> P
@@ -36,7 +37,7 @@ flowchart TD
 
 ## 包目录
 
-点击包名可打开对应的模块声明与职责说明。表中列出直接依赖，完整关系以各包的 Cargo 清单为准。
+点击包名可打开对应的模块声明与职责说明。表中列出仓库内直接依赖，完整关系以各包的 Cargo 清单为准。
 
 | 包 | 职责 | 直接依赖 |
 | --- | --- | --- |
@@ -47,8 +48,9 @@ flowchart TD
 | [`arena-environment`](../crates/environment/src/lib.rs) | 将模拟器能力收窄成比赛许可的观察与操作 | `arena-protocol` |
 | [`arena-rust-emulator`](../adapters/rust-emulator/src/lib.rs) | 接入原创 Rust 模拟器的逐步诊断接口 | `arena-environment`、`arena-protocol` |
 | [`arena-model`](../crates/model/src/lib.rs) | 统一模型能力、请求和错误的边界 | `arena-protocol` |
-| [`arena-local-model`](../adapters/local-model/src/lib.rs) | 预留本机和局域网推理服务适配层 | `arena-model` |
-| [`arena-online-model`](../adapters/online-model/src/lib.rs) | 预留在线模型服务适配层 | `arena-model` |
+| [`arena-local-model`](../adapters/local-model/src/lib.rs) | 连接本机 Ollama | `arena-ollama` |
+| [`arena-online-model`](../adapters/online-model/src/lib.rs) | 加载云端凭据并选择托管服务 | `arena-ollama` |
+| [`arena-ollama`](../adapters/ollama/src/lib.rs) | 管理聊天协议、可选画面、预算及合法按键 | `arena-protocol` |
 | [`arena-agent`](../crates/agent/src/lib.rs) | 组织选手决策、实验与隔离的任务记忆 | `arena-model`、`arena-protocol` |
 | [`arena-training`](../crates/training/src/lib.rs) | 隔离获准的经验积累与权重更新 | `arena-protocol` |
 | [`arena-competition`](../crates/competition/src/lib.rs) | 冻结赛制、运行节奏与预算清单 | `arena-plugins`、`arena-protocol` |
@@ -61,7 +63,7 @@ flowchart TD
 | [`arena-runtime`](../crates/runtime/src/lib.rs) | 组织任务调度与比赛实例生命周期 | `arena-competition`、`arena-environment`、`arena-metering`、`arena-plugins`、`arena-protocol`、`arena-replay`、`arena-security` |
 | [`arena-api`](../crates/api/src/lib.rs) | 定义管理接口和只读客户端视图 | `arena-protocol`、`arena-results` |
 
-[arena-demo](../apps/demo/src/main.rs) 只负责装配实验并调用各阶段。依赖清单见[应用包](../apps/demo/Cargo.toml)。通用库包不依赖此应用。
+[arena-demo](../apps/demo/src/main.rs) 只负责装配实验并调用各阶段。依赖清单见[应用包](../apps/demo/Cargo.toml)。[arena-watch](../apps/watch/src/main.rs) 装配观赛、PNG、只读服务与模型。依赖清单见[观赛包](../apps/watch/Cargo.toml)。通用库包不依赖这两个应用。
 
 ## 新增模块时从哪里开始
 
@@ -74,12 +76,12 @@ flowchart TD
 
 ## 构建和查看依赖
 
-在本仓库根目录使用近期稳定版 Rust 和 Cargo 运行下列命令。两个工作区各自带有锁文件，均只依赖仓库内的路径包。构建无需下载第三方 Rust 包、运行模型、加载 ROM 或配置服务密钥。
+在本仓库根目录使用近期稳定版 Rust 和 Cargo 运行下列命令。模拟器只使用仓库内的路径包。竞技场还使用 JSON、HTTP、TLS、Base64 和 PNG 相关外部包，首次构建需下载锁文件中指定的依赖。构建不需要模型、ROM 或服务密钥。
 
 ```sh
+cargo build --workspace --locked
 cargo tree --workspace --frozen
 cargo fmt --all -- --check
-cargo build --workspace --frozen
 cargo doc --workspace --no-deps --frozen
 ```
 
@@ -87,4 +89,4 @@ cargo doc --workspace --no-deps --frozen
 
 ## 上游协议
 
-原创模拟器适配器对齐 [Rust AI Emulator 环境协议](https://github.com/rshi0212/rust-ai-emulator/blob/main/docs/protocol.md)。模拟器宿主测试覆盖边界 120 按右 3 帧、推进 5 帧的例子。竞技场当前使用 RAE/1 的单帧子集，逐帧保存完整输入和 RAM。
+原创模拟器适配器对齐 [Rust AI Emulator 环境协议](https://github.com/rshi0212/rust-ai-emulator/blob/main/docs/protocol.md)。模拟器宿主测试覆盖边界 120 按右 3 帧、推进 5 帧的例子。竞技场当前使用 RAE/1 的单帧子集，逐帧保存完整输入和 RAM。[观赛模式](second-round.md)另用 VIDEO 获取同一边界的画面。

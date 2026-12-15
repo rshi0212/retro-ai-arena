@@ -15,13 +15,14 @@ git clone https://github.com/rshi0212/rust-ai-emulator.git
 git clone https://github.com/rshi0212/retro-ai-arena.git
 cargo build --manifest-path rust-ai-emulator/Cargo.toml -p rae-host --frozen
 cd retro-ai-arena
+cargo build --workspace --locked
 cargo test --workspace --frozen
 cargo build -p arena-demo --frozen
 host=../rust-ai-emulator/target/debug/rae-host
 ./target/debug/arena-demo "$host"
 ```
 
-自动联调锁定[模拟器修订 60e06bf](https://github.com/rshi0212/rust-ai-emulator/commit/60e06bf697ce9060a453aae9df7e3d813ca1956c)。若需要复现同一修订，请在独立检出目录中使用该版本。竞技场可独立构建和单元测试，仅运行这场实验需要模拟器宿主。
+首轮自动联调锁定[模拟器修订 60e06bf](https://github.com/rshi0212/rust-ai-emulator/commit/60e06bf697ce9060a453aae9df7e3d813ca1956c)。若需要复现同一修订，请在独立检出目录中使用该版本。竞技场可独立构建和单元测试，仅运行这场实验需要模拟器宿主。
 
 ## 怎么读结果
 
@@ -65,6 +66,6 @@ host=../rust-ai-emulator/target/debug/rae-host
 ## 明确限制
 
 - 探测策略只用一帧建立空输入对照。动画、随机数和延迟响应都可能导致误判。它没有学会通用的游戏规则。
-- 首轮只有本机单手柄、逐帧模式、内存输入和固定诊断样本。尚无图像传输、实时调度、存档分支或在线推理。
+- 首轮只有本机单手柄、逐帧模式、内存输入和固定诊断样本。图像传输与模型适配器见[第二轮](second-round.md)。
 - 宿主独立运行，策略和裁判仍在同一受信演示进程中。不可用它承载不受信任的插件。正式盲测需要独立权限、保密判据和外部证据链。
 - `RAEDIAG1` 记录是未签名的原始二进制数据，包含完整 RAM。仅用于本地诊断。复核能发现输入与结果不一致，不能证明记录作者、时间真实性或检测不影响可见 RAM 的所有输入改动。导入记录不参加耗时排名。
