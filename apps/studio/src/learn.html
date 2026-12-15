@@ -59,7 +59,7 @@ section{margin-top:14px}section p{margin-top:9px}#metrics,.grid{display:grid;gap
 <p>首局最多探索 4 轮，续局复核旧记录后再探索最多 4 轮。连续实验从零开始，预算为 8 轮。模型负责选择待探索的状态，控制器负责试键。未达标表示预算内没有找到经裁判核验的解。</p></section>
 <footer id="foot"></footer>
 </main>
-<script id="learn" type="application/json">__LEARN__</script>
+<script type="application/json" id="learn">__LEARN__</script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),input=JSON.parse($('learn').textContent),sets=input.sets||[input];

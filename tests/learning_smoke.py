@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import subprocess
+import runpy
 
 HOST = "target/rae/target/release/rae-host"
 STUDIO = "target/debug/arena-studio"
@@ -74,6 +75,11 @@ with TemporaryDirectory() as tmp:
     copy.write_bytes(rom.read_bytes())
     page = root / "resume.html"
     second = run(copy, *flags, "--export", page)
+    read_page = runpy.run_path("examples/learn_trial.py")["read_page"]
+    assert read_page(page)["turns"] == second["turns"]
+    reordered = root / "reordered.html"
+    reordered.write_text(page.read_text().replace('type="application/json" id="learn"', 'id="learn" type="application/json"'))
+    assert read_page(reordered) == read_page(page)
     assert second["restored_probes"] == 36 and second["new_probes"] == 36
     assert second["result"]["finish"] == 6 and second["result"]["measured_frames"] == 11
     assert all(t["restored"] == (i < 4) for i, t in enumerate(second["turns"]))

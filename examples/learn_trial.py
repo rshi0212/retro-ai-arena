@@ -9,6 +9,13 @@ import threading
 from http.server import HTTPServer
 
 
+def read_page(page):
+    match = re.search(r'<script\b[^>]*\bid="learn"[^>]*>(.*?)</script>', page.read_text(), re.S)
+    if not match:
+        raise ValueError("missing embedded learning report")
+    return json.loads(match[1])
+
+
 def play(args, rom, policy, label, budget, flags=(), server=None):
     page = args.output / (rom.stem + "-" + policy + "-" + label + ".html")
     command = [args.studio, args.host, "--learn-rom", rom, "--rounds", str(budget),
@@ -20,7 +27,7 @@ def play(args, rom, policy, label, budget, flags=(), server=None):
         command += ["--policy", policy]
     proc = subprocess.run(command, check=True, timeout=150, text=True, stdout=subprocess.PIPE,
                           env={**os.environ, "OLLAMA_API_KEY": ""})
-    state = json.loads(re.search(r'id="learn">(.+?)</script>', page.read_text())[1])
+    state = read_page(page)
     assert state["result"]["finish"] == json.loads(proc.stdout)["result"]["finish"]
     state["label"] = label
     if server:
