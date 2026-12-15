@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: rshi0212/rust-ai-emulator
-          ref: f4688b47840a8c4b2f563d443f77d35a12596bf8
+          ref: 03752394b4feef6b7e2e7f101855fc20bf6d5fa2
           path: target/rae
           persist-credentials: false
       - name: Exercise real subprocess, save, replay and reject modified evidence

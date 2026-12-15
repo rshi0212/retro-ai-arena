@@ -22,23 +22,31 @@ pub struct Host {
 
 impl Host {
     pub fn demo(path: &Path) -> Result<Self, String> {
-        Self::start(path, None, false)
+        Self::start(path, None, None)
     }
 
     pub fn challenge(path: &Path, id: u8) -> Result<Self, String> {
-        Self::start(path, Some(id), false)
+        Self::start(path, Some(("CHALLENGE", id)), None)
     }
 
     pub fn lab(path: &Path, id: u8) -> Result<Self, String> {
-        Self::start(path, Some(id), true)
+        Self::start(path, Some(("LAB", id)), None)
     }
 
-    fn start(path: &Path, challenge: Option<u8>, lab: bool) -> Result<Self, String> {
+    pub fn echo(path: &Path, id: u8) -> Result<Self, String> {
+        Self::start(path, Some(("ECHO", id)), None)
+    }
+
+    pub fn rom(path: &Path, file: &Path) -> Result<Self, String> {
+        Self::start(path, None, Some(file))
+    }
+
+    fn start(path: &Path, profile: Option<(&str, u8)>, file: Option<&Path>) -> Result<Self, String> {
         let mut command = Command::new(path);
-        if let Some(id) = challenge {
-            command
-                .arg(if lab { "--lab" } else { "--challenge" })
-                .arg(id.to_string());
+        if let Some((name, id)) = profile {
+            command.arg(format!("--{}", name.to_ascii_lowercase())).arg(id.to_string());
+        } else if let Some(rom) = file {
+            command.arg("--rom").arg(rom);
         } else {
             command.arg("--demo");
         }
@@ -68,8 +76,8 @@ impl Host {
             replies,
             boundary: 0,
         };
-        if let Some(id) = challenge {
-            host.expect(&format!("{}/1 {id}", if lab { "LAB" } else { "CHALLENGE" }))?;
+        if let Some((name, id)) = profile {
+            host.expect(&format!("{name}/1 {id}"))?;
         }
         host.expect(HELLO)?;
         Ok(host)

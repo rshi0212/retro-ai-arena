@@ -1,5 +1,5 @@
 //! Independent cold instances. Only verified inputs and observations can be reused.
-use crate::options::{Options, Player};
+use crate::{options::{Options, Player}, standings, study};
 use arena_agent::{Constant, Probe};
 use arena_model::Policy;
 use arena_protocol::Observation;
@@ -24,16 +24,23 @@ use std::sync::{
 pub type Feed = Arc<Mutex<Value>>;
 type Episode = Vec<(u8, Vec<[usize; 2]>)>;
 
+fn open(o: &Options) -> Result<Host, String> {
+    if o.echo { Host::echo(&o.host,o.id) } else { Host::lab(&o.host,o.id) }
+}
+
 pub fn initial(o: &Options) -> Value {
     let players: Vec<_> = o
         .players
         .iter()
         .map(|p| {
-            json!({"name":p.name,"group":p.group,"status":"queued",
+            let label = if p.group == "Local" {
+                format!("{} / {}",p.node.unwrap_or(o.local),p.name)
+            } else { p.name.clone() };
+            json!({"label":label,"name":p.name,"group":p.group,"status":"queued",
         "frames":[],"memory":0,"finish":null,"bindings":{}})
         })
         .collect();
-    json!({"format":"studio/1","challenge":o.id,"status":"ready","fps":o.pace.fps(),"vision":o.vision,
+    json!({"format":"studio/1","tables":[],"profile":if o.echo {"ECHO"} else {"LAB"},"challenge":o.id,"status":"ready","fps":o.pace.fps(),"vision":o.vision,
         "jobs":o.jobs,"players":players,"match":0,"limit":o.matches,"persistent":o.memory.is_some()})
 }
 
@@ -53,18 +60,21 @@ fn history(
 ) -> Result<(Option<Archive>, Vec<Episode>, Tracker), String> {
     let mut episodes = Vec::new();
     let mut tracker = Tracker::default();
+    if entry.group == "Research" {
+        return Ok((None, episodes, tracker));
+    }
     let Some(root) = &o.memory else {
         return Ok((None, episodes, tracker));
     };
     let endpoint = if entry.group == "Local" {
-        o.local.to_string()
+        entry.node.unwrap_or(o.local).to_string()
     } else {
         "default".into()
     };
     let vault = Archive::open(
         root,
         &[
-            &o.id.to_string(),
+            &if o.echo { format!("echo-{}",o.id) } else { o.id.to_string() },
             entry.group,
             &entry.name,
             &endpoint,
@@ -81,7 +91,7 @@ fn history(
         let mut episode = vec![];
         tracker.reset_position();
         let copy = capture_observed(
-            Host::lab(&o.host, o.id)?,
+            open(o)?,
             FRAMES as u32,
             |view, _| Ok(trace.frames()[view.boundary as usize].buttons),
             |host, before, row| {
@@ -110,7 +120,8 @@ fn player(o: &Options, p: &Player, prior: &[Episode]) -> Result<Box<dyn Policy +
                 Box::new(Constant(0))
             })
         }
-        "Local" => arena_local_model::ollama(&p.name, o.local, FRAMES as u32)?,
+        "Research" => return Ok(Box::new(Constant(0))),
+        "Local" => arena_local_model::ollama(&p.name, p.node.unwrap_or(o.local), FRAMES as u32)?,
         "Cloud" => arena_online_model::ollama(&p.name, FRAMES as u32)?,
         _ => return Err("unknown group".into()),
     };
@@ -123,10 +134,19 @@ fn run_player(o: &Options, index: usize, feed: &Feed) -> Result<(), String> {
     feed.lock().unwrap()["players"][index]["status"] = json!("loading");
     let (archive, prior, mut tracker) = history(o, entry)?;
     let visual = entry.group == "Baseline" && entry.name == "tracker";
-    let pictures = o.vision && entry.group != "Baseline";
+    let pictures = o.vision && matches!(entry.group,"Local"|"Cloud");
+    let mut learned = None;
+    if entry.group == "Research" {
+        feed.lock().unwrap()["players"][index]["status"] = json!("training");
+        let model = study::inspect(|| open(o))?;
+        feed.lock().unwrap()["players"][index]["study"] = study::describe(&model);
+        learned = Some(model);
+    }
     let mut policy = player(o, entry, &prior)?;
     let mut clock = Clock::new(o.pace, move |view, frame, last| {
-        if visual {
+        if let Some(ref model) = learned {
+            Ok(model.unique_action().unwrap_or(0))
+        } else if visual {
             Ok(tracker.act(frame, last))
         } else {
             policy.decide_applied(view, frame, last)
@@ -142,7 +162,7 @@ fn run_player(o: &Options, index: usize, feed: &Feed) -> Result<(), String> {
     let mut pcm = Vec::new();
     let mut readings = Vec::new();
     let trace = capture_observed(
-        Host::lab(&o.host, o.id)?,
+        open(o)?,
         FRAMES as u32,
         |view, frame| clock.act(view, frame),
         |host, before, row| {
@@ -172,7 +192,7 @@ fn run_player(o: &Options, index: usize, feed: &Feed) -> Result<(), String> {
     )?;
     feed.lock().unwrap()["players"][index]["status"] = json!("verifying");
     let replay = capture_observed(
-        Host::lab(&o.host, o.id)?,
+        open(o)?,
         FRAMES as u32,
         |view, _| Ok(trace.frames()[view.boundary as usize].buttons),
         |host, _, row| {
@@ -186,9 +206,9 @@ fn run_player(o: &Options, index: usize, feed: &Feed) -> Result<(), String> {
     let verified = trace
         .compare(&replay)
         .map_err(|n| format!("RAM divergence at {n}"))?;
-    let finish = match challenge(&verified, o.id) {
-        Verdict::Cleared { boundary, .. } => Some(boundary),
-        Verdict::Unfinished => None,
+    let (finish,clear_us) = match challenge(&verified, o.id) {
+        Verdict::Cleared { boundary, elapsed_us } => (Some(boundary),Some(elapsed_us)),
+        Verdict::Unfinished => (None,None),
         _ => return Err("unranked verdict".into()),
     };
     let views: Vec<_> = trace.frames().iter().map(|r| &r.after).collect();
@@ -206,8 +226,10 @@ fn run_player(o: &Options, index: usize, feed: &Feed) -> Result<(), String> {
     result["bindings"] = bindings;
     result["status"] = json!("verified");
     result["finish"] = json!(finish);
+    result["clear_us"] = json!(clear_us);
     result["misses"] = json!(clock.metrics().misses);
     result["requests"] = json!(clock.metrics().requests);
+    standings::update(&mut state);
     Ok(())
 }
 

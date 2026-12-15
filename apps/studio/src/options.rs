@@ -2,16 +2,18 @@ use arena_competition::pacing::Pace;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-const HELP:&str="arena-studio HOST [--challenge 0..255] [--jobs 1..8] [--matches 1..8] [--fps 1..60] [--local MODEL]... [--cloud MODEL]... [--ollama-port PORT] [--vision] [--baselines] [--memory DIR] [--port PORT | --export NEW.html]";
+const HELP:&str="arena-studio HOST [--echo] [--learn] [--node PORT MODEL]... [--challenge 0..255] [--jobs 1..8] [--matches 1..8] [--fps 1..60] [--local MODEL]... [--cloud MODEL]... [--ollama-port PORT] [--vision] [--baselines] [--memory DIR] [--port PORT | --export NEW.html] OR arena-studio HOST --inspect-rom FILE";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Player {
     pub group: &'static str,
     pub name: String,
+    pub node: Option<u16>,
 }
 pub struct Options {
     pub host: PathBuf,
     pub id: u8,
+    pub echo: bool,
     pub port: u16,
     pub local: u16,
     pub jobs: usize,
@@ -27,6 +29,7 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> 
     let mut o = Options {
         host: host.into(),
         id: 37,
+        echo: false,
         port: 8790,
         local: 11434,
         jobs: 2,
@@ -39,7 +42,7 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> 
     };
     let mut seen = BTreeSet::new();
     while let Some(flag) = args.next() {
-        if !matches!(flag.as_str(), "--local" | "--cloud") && !seen.insert(flag.clone()) {
+        if !matches!(flag.as_str(), "--local" | "--cloud" | "--node") && !seen.insert(flag.clone()) {
             return Err(HELP.into());
         }
         let mut arg = || {
@@ -57,10 +60,17 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> 
             "--matches" => o.matches = arg()?.parse().map_err(|_| HELP)?,
             "--memory" => o.memory = Some(arg()?.into()),
             "--export" => o.export = Some(arg()?.into()),
-            "--baselines" => {}
-            "--local" | "--cloud" => {
+            "--echo" => o.echo = true,
+            "--baselines" | "--learn" => {}
+            "--local" | "--cloud" | "--node" => {
+                let node = if flag == "--node" {
+                    let port = arg()?.parse::<u16>().map_err(|_| HELP)?;
+                    if port == 0 { return Err(HELP.into()); }
+                    Some(port)
+                } else { None };
                 let player = Player {
-                    group: if flag == "--local" { "Local" } else { "Cloud" },
+                    node,
+                    group: if flag == "--cloud" { "Cloud" } else { "Local" },
                     name: arg()?,
                 };
                 if player.name.len() > 160
@@ -80,15 +90,23 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> 
         || !(1..=8).contains(&o.matches)
         || o.local == 0
         || (o.vision && o.players.is_empty())
-        || (seen.contains("--ollama-port") && !o.players.iter().any(|p| p.group == "Local"))
+        || (seen.contains("--ollama-port") && !o.players.iter().any(|p| p.group == "Local" && p.node.is_none()))
         || (o.export.is_some() && (o.matches != 1 || seen.contains("--port")))
     {
         return Err(HELP.into());
+    }
+    let mut local = BTreeSet::new();
+    if o.players.iter().any(|p| p.group == "Local" && !local.insert((p.node.unwrap_or(o.local), p.name.clone()))) {
+        return Err(HELP.into());
+    }
+    if seen.contains("--learn") {
+        o.players.push(Player {group: "Research", name: "impulse".into(), node: None});
     }
     if o.players.is_empty() || seen.contains("--baselines") {
         for name in ["tracker", "probe", "idle"] {
             o.players.push(Player {
                 group: "Baseline",
+                node: None,
                 name: name.into(),
             });
         }
@@ -103,6 +121,9 @@ fn no_cloud_or_repeated_starts_by_default() {
     assert_eq!(o.matches, 1);
     assert!(o.players.iter().all(|p| p.group == "Baseline"));
     for bad in [
+        "host --node 0 a",
+        "host --local a --node 11434 a",
+        "host --node 9000 a --local a --ollama-port 9000",
         "host --jobs 0",
         "host --matches 9",
         "host --export x --matches 3",

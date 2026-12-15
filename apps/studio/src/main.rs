@@ -1,5 +1,7 @@
 mod competition;
 mod options;
+mod study;
+mod standings;
 mod web;
 
 use std::fs::File;

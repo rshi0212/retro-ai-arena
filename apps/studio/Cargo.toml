@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 arena-agent.workspace = true
+arena-benchmark.workspace = true
 arena-competition.workspace = true
 arena-local-model.workspace = true
 arena-model.workspace = true

@@ -200,6 +200,7 @@ name = "arena-studio"
 version = "0.1.0"
 dependencies = [
  "arena-agent",
+ "arena-benchmark",
  "arena-competition",
  "arena-local-model",
  "arena-model",

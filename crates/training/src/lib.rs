@@ -4,6 +4,7 @@
 use arena_protocol::{legal, Observation, RAM_BYTES};
 
 pub mod dataset {}
+pub mod impulse;
 pub mod policy_version {}
 
 pub const FRAMES: usize = 16;
