@@ -49,7 +49,7 @@ jobs:
           fi
           grep -F 'replay diverged at boundary 1' target/altered.err
       - name: Verify offline export, loopback model and spectator HTTP
-        run: EXPORT_TEST_FIXTURE=1 python3 tests/watch_smoke.py
+        run: python3 tests/watch_smoke.py
       - name: Verify formatting
         if: always()
         run: |

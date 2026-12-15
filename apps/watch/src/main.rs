@@ -1,7 +1,5 @@
 use arena_agent::{Constant, Probe};
 use arena_model::Policy;
-use arena_ollama::Chat;
-use arena_protocol::Observation;
 use arena_referee::diagnostic;
 use arena_results::Verdict;
 use arena_runtime::runner::capture_observed;
@@ -16,7 +14,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 const BUDGET: u32 = 16;
-const USAGE:&str="arena-watch HOST [--probe | --idle | --right | --local MODEL | --cloud MODEL] [--vision] [--ollama-port PORT] [--port PORT | --export NEW.html] [--trace NEW.rae]";
+const USAGE: &str = "arena-watch HOST [--probe | --idle | --right | --local MODEL | --cloud MODEL] [--vision] [--ollama-port PORT] [--port PORT | --export NEW.html] [--trace NEW.rae]";
 
 struct Options {
     host: PathBuf,
@@ -74,40 +72,23 @@ fn options() -> Result<Options, String> {
     Ok(opts)
 }
 
-enum Player {
-    Rules(Box<dyn Policy>),
-    Ollama(Box<Chat>),
+fn player(o: &Options) -> Result<Box<dyn Policy>, String> {
+    Ok(match o.mode.as_str() {
+        "probe" => Box::new(Probe::default()),
+        "right" => Box::new(Constant(128)),
+        "idle" => Box::new(Constant(0)),
+        "local" => Box::new(arena_local_model::ollama(&o.model, o.local_port, BUDGET)?),
+        "cloud" => Box::new(arena_online_model::ollama(&o.model, BUDGET)?),
+        _ => return Err(USAGE.into()),
+    })
 }
 
-impl Player {
-    fn new(o: &Options) -> Result<Self, String> {
-        Ok(match o.mode.as_str() {
-            "probe" => Self::Rules(Box::new(Probe::default())),
-            "right" => Self::Rules(Box::new(Constant(128))),
-            "idle" => Self::Rules(Box::new(Constant(0))),
-            "local" => Self::Ollama(Box::new(arena_local_model::ollama(
-                &o.model,
-                o.local_port,
-                BUDGET,
-            )?)),
-            "cloud" => Self::Ollama(Box::new(arena_online_model::ollama(&o.model, BUDGET)?)),
-            _ => return Err(USAGE.into()),
-        })
-    }
-    fn act(&mut self, view: &Observation, png: Option<&[u8]>) -> Result<u8, String> {
-        match self {
-            Self::Rules(p) => p.decide(view),
-            Self::Ollama(c) => c.decide(view, png),
-        }
-    }
-}
-
-fn run(o: &Options, feed: &web::Feed, mut player: Player) -> Result<(), String> {
+fn run(o: &Options, feed: &web::Feed, mut player: Box<dyn Policy>) -> Result<(), String> {
     let mut pictures = Vec::new();
     let trace = capture_observed(
         Host::demo(&o.host)?,
         BUDGET,
-        |view, prev| player.act(view, prev),
+        |view, prev| player.decide_with_frame(view, prev),
         |host, before, row| {
             let png = display::encode(&host.video()?)?;
             let changed: Vec<_> = before
@@ -167,7 +148,7 @@ fn main() -> Result<(), String> {
     {
         return Err("choose new, distinct output paths".into());
     }
-    let player = Player::new(&o)?;
+    let player = player(&o)?;
     let state: Value = json!({"mode":o.mode,"model":o.model,"vision":o.vision,"status":"running",
         "budget":BUDGET,"frames":[],"finish":null});
     let feed = Arc::new(Mutex::new(state));

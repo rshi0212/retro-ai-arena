@@ -9,14 +9,10 @@ publish.workspace = true
 
 [dependencies]
 arena-agent.workspace = true
-arena-environment.workspace = true
 arena-local-model.workspace = true
 arena-model.workspace = true
-arena-ollama.workspace = true
 arena-online-model.workspace = true
-arena-protocol.workspace = true
 arena-referee.workspace = true
-arena-replay.workspace = true
 arena-results.workspace = true
 arena-runtime.workspace = true
 arena-rust-emulator.workspace = true

@@ -129,21 +129,13 @@ def test_export(root):
     assert [66, 0, 1] in frames[8]["diff"]
     subprocess.run(["target/debug/arena-demo", HOST, "--verify", trace], check=True, timeout=20)
     print("Offline replay passed: probe finish=14, RAM and video changed together")
-    return data
 
 
 if __name__ == "__main__":
     with TemporaryDirectory() as directory:
         root = Path(directory)
-        data = test_export(root)
-        if os.getenv("EXPORT_TEST_FIXTURE") == "1":
-            import zlib
-            import textwrap
-            pics = data["pics"] = list(dict.fromkeys(f["png"] for f in data["frames"]))
-            for f in data["frames"]:
-                f["png"] = pics.index(f["png"])
-            print("ORBIT_BEGIN")
-            print(textwrap.fill(base64.b64encode(zlib.compress(json.dumps(data).encode(),9)).decode(),76))
-            print("ORBIT_END")
+        test_export(root)
+        subprocess.run(["python3", "tests/browser_smoke.py", str(root / "probe.html")],
+                       check=True, timeout=35)
         test_model(root)
         test_http()

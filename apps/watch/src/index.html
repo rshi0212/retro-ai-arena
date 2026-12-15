@@ -10,10 +10,10 @@
 :root{--ink:#f0f4ff;--dim:#9caec8;--aqua:#55efca;--line:#293851;--panel:#111c30;--gold:#ffc777;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
 body{margin:0;color:var(--ink);font:15px/1.5 system-ui,"Microsoft Yahei",sans-serif;background:radial-gradient(ellipse at 24% 0,#182e4e,transparent 58%),#080f1e;min-height:100vh}
 main{max-width:1080px;margin:auto;padding:0 30px 24px}
-nav,header,.row,.toolbar,.group,footer,.logo{display:flex;align-items:center;gap:12px}
+nav,header,.row,.toolbar,footer,.logo{display:flex;align-items:center;gap:12px}
 nav,header,.row,footer{justify-content:space-between}
 nav{height:66px;border-bottom:1px solid var(--line)}
-.logo{letter-spacing:1.8px;font:700 15px var(--mono);letter-spacing:1.6px}
+.logo{font:700 15px var(--mono);letter-spacing:1.6px}
 svg{color:var(--aqua);width:35px}
 #status{font-size:13px;color:var(--aqua);background:#143332;border:1px solid #28554e;border-radius:20px;padding:5px 12px}
 #status:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:8px}
@@ -166,7 +166,7 @@ function draw(){
   }
   $('elapsed').textContent='采集累计耗时 '+(f.us/1000).toFixed(2)+' ms';
   $('hint').textContent=mode==='probe'?
-    (f.id===1?'先等待一帧，记录不按键也会变化的地址。':f.id<9?'逐一试键。到这一帧为止，只有计时字节在变化。':f.id===9?'第一次按下右键，额外一个字节发生变化，飞船向右移动。':f.id===finish?'飞船到达终点。裁判在全局结束后才标记这一帧。':f.id>finish&&done&&finish?'飞船已到达终点。策略继续执行，直到用完 16 帧预算。':'重复有效的按键，检查飞船能否继续前进。'):
+    (f.id===1?'先等待一帧，记录不按键也会变化的地址。':f.id<9?'逐一试键。到这一帧为止，只有计时字节在变化。':f.id===9?'第一次按下右键，额外一个字节发生变化，飞船向右移动。':f.id===finish?'飞船到达终点。裁判在全局结束后才标记这一帧。':done&&finish&&f.id>finish?'飞船已到达终点。策略继续执行，直到用完 16 帧预算。':'重复有效的按键，检查飞船能否继续前进。'):
     '每行对应一个变化的 RAM 字节。输入前后的数值均以十六进制显示。';
 }
 function stop(){clearInterval(timer);timer=0}
@@ -191,9 +191,10 @@ $('play').onclick=toggle; $('speed').onchange=()=>{if(timer){stop();toggle()}};
 $('live').onclick=()=>{stop();follow=true;cursor=data.frames.length-1;draw()};
 document.addEventListener('keydown',e=>{
   if(e.target.matches('select,input')||e.altKey||e.metaKey||e.ctrlKey)return;
+  if(e.code==='Space'&&e.repeat){e.preventDefault();return}
   if(e.key==='ArrowRight')seek(cursor+1);
   else if(e.key==='ArrowLeft')seek(cursor-1);
-  else if(e.code==='Space'&&!e.target.matches('button'))toggle();
+  else if(e.code==='Space')toggle();
   else return;
   e.preventDefault();
 });

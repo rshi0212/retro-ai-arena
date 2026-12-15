@@ -89,8 +89,10 @@ dependencies = [
 name = "arena-ollama"
 version = "0.1.0"
 dependencies = [
+ "arena-model",
  "arena-protocol",
  "base64 0.22.1",
+ "serde",
  "serde_json",
  "ureq",
 ]
@@ -184,14 +186,10 @@ name = "arena-watch"
 version = "0.1.0"
 dependencies = [
  "arena-agent",
- "arena-environment",
  "arena-local-model",
  "arena-model",
- "arena-ollama",
  "arena-online-model",
- "arena-protocol",
  "arena-referee",
- "arena-replay",
  "arena-results",
  "arena-runtime",
  "arena-rust-emulator",
@@ -518,6 +516,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
+ "serde_derive",
 ]
 
 [[package]]

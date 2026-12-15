@@ -11,6 +11,7 @@ flowchart TD
     A["arena-agent"] --> M["arena-model"]
     L["arena-local-model"] --> C["arena-ollama"]
     O["arena-online-model"] --> C
+    C --> M
     C --> P
     M --> P["arena-protocol"]
     A --> P
@@ -50,7 +51,7 @@ flowchart TD
 | [`arena-model`](../crates/model/src/lib.rs) | 统一模型能力、请求和错误的边界 | `arena-protocol` |
 | [`arena-local-model`](../adapters/local-model/src/lib.rs) | 连接本机 Ollama | `arena-ollama` |
 | [`arena-online-model`](../adapters/online-model/src/lib.rs) | 加载云端凭据并选择托管服务 | `arena-ollama` |
-| [`arena-ollama`](../adapters/ollama/src/lib.rs) | 管理聊天协议、可选画面、预算及合法按键 | `arena-protocol` |
+| [`arena-ollama`](../adapters/ollama/src/lib.rs) | 管理聊天协议、可选画面、预算及合法按键 | `arena-model`、`arena-protocol` |
 | [`arena-agent`](../crates/agent/src/lib.rs) | 组织选手决策、实验与隔离的任务记忆 | `arena-model`、`arena-protocol` |
 | [`arena-training`](../crates/training/src/lib.rs) | 隔离获准的经验积累与权重更新 | `arena-protocol` |
 | [`arena-competition`](../crates/competition/src/lib.rs) | 冻结赛制、运行节奏与预算清单 | `arena-plugins`、`arena-protocol` |

@@ -82,7 +82,7 @@ impl Chat {
         request
     }
 
-    pub fn decide(&mut self, view: &Observation, png: Option<&[u8]>) -> Result<u8, String> {
+    fn request(&mut self, view: &Observation, png: Option<&[u8]>) -> Result<u8, String> {
         if self.remaining == 0 {
             return Err("model request budget exhausted".into());
         }
@@ -126,6 +126,26 @@ impl Chat {
     }
 }
 
+impl arena_model::Policy for Chat {
+    fn decide(&mut self, view: &Observation) -> Result<u8, String> {
+        self.request(view, None)
+    }
+
+    fn decide_with_frame(
+        &mut self,
+        view: &Observation,
+        png: Option<&[u8]>,
+    ) -> Result<u8, String> {
+        self.request(view, png)
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Action {
+    buttons: u8,
+}
+
 fn parse(bytes: &[u8]) -> Result<u8, String> {
     let v: Value = serde_json::from_slice(bytes).map_err(|_| "invalid Ollama response")?;
     if v["done"] != true || !v["error"].is_null() || !v["message"]["tool_calls"].is_null() {
@@ -134,17 +154,14 @@ fn parse(bytes: &[u8]) -> Result<u8, String> {
     let message = v["message"]["content"]
         .as_str()
         .ok_or("missing model content")?;
-    let action: Value =
-        serde_json::from_str(message).map_err(|_| "model must return a JSON action")?;
-    let map = action.as_object().ok_or("action must be an object")?;
-    if map.len() != 1 {
-        return Err("unexpected action fields".into());
+    if !message.trim_start().starts_with('{') {
+        return Err("action must be an object".into());
     }
-    let buttons = action["buttons"]
-        .as_u64()
-        .and_then(|v| u8::try_from(v).ok())
-        .filter(|v| legal(*v))
-        .ok_or("invalid button mask")?;
+    let Action { buttons } =
+        serde_json::from_str(message).map_err(|_| "model must return one JSON action")?;
+    if !legal(buttons) {
+        return Err("invalid button mask".into());
+    }
     Ok(buttons)
 }
 
@@ -164,6 +181,8 @@ mod tests {
         assert_eq!(reply(r#"{"buttons":129}"#), Ok(129));
         for bad in [
             "128",
+            "[128]",
+            r#"{"buttons":1,"buttons":128}"#,
             r#"{"buttons":-1}"#,
             r#"{"buttons":256}"#,
             r#"{"buttons":192}"#,
