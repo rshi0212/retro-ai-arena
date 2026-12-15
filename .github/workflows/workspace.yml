@@ -48,6 +48,10 @@ jobs:
             exit 1
           fi
           grep -F 'replay diverged at boundary 1' target/altered.err
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: github.ref == 'refs/heads/dev/sixth-round' && contains(github.event.head_commit.message, '[cpu-trial]')
+        with:
+          python-version: '3.12'
       - name: Optional CPU language model trial
         if: github.ref == 'refs/heads/dev/sixth-round' && contains(github.event.head_commit.message, '[cpu-trial]')
         run: |
