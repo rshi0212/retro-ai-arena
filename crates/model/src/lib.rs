@@ -7,11 +7,7 @@ pub trait Policy {
 
     /// Optional PNG of the same boundary as the RAM observation. No picture
     /// exists at cold start. RAM-only policies need no changes.
-    fn decide_with_frame(
-        &mut self,
-        view: &Observation,
-        _png: Option<&[u8]>,
-    ) -> Result<u8, String> {
+    fn decide_with_frame(&mut self, view: &Observation, _png: Option<&[u8]>) -> Result<u8, String> {
         self.decide(view)
     }
 }

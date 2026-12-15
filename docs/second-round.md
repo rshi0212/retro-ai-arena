@@ -69,7 +69,7 @@ mkdir -p artifacts
 - **在线路径**只有显式指定 `--cloud` 才使用。每局最多 16 次模型请求，可能消耗额度。发送内容包括任务说明、按键、当前 RAM 的非零字节、历史观察和已执行的按键。开启 `--vision` 后，从第二次请求起还会发送上一帧画面。不会把 ROM、裁判结论或密钥放入模型消息。不要把密钥写入仓库或命令参数。
 - **两条路径**都使用逐步模式。服务器每次接收一份非流式请求。模型须只返回含一个整数的 JSON 对象，如 `{"buttons":1}`。上下、左右不能同时按下，0 表示等待。请求限时 90 秒，响应体上限 64 KiB。错误、超时、非法动作会中止本局，不自动重试或改用对照策略。
 
-[联调测试](../tests/watch_smoke.py)用本机模拟端点检查 RAM、历史、图像和非法输入。它不依赖模型权重、API 密钥或外部推理服务。协议资料见 [Chat](https://docs.ollama.com/api/chat)、[Vision](https://docs.ollama.com/capabilities/vision)、[Cloud](https://docs.ollama.com/cloud) 和 [Authentication](https://docs.ollama.com/api/authentication)。
+[联调测试](../tests/watch_smoke.py)用本机模拟端点检查 RAM、历史、图像和非法输入。测试还会只改动重放第 9 帧的一个像素，要求竞技场准确指出分歧并拒绝导出。[浏览器测试](../tests/browser_smoke.py)在 7 种宽度下检查图像、选帧、按键和播放控制。这些测试不依赖模型权重、API 密钥或外部推理服务。协议资料见 [Chat](https://docs.ollama.com/api/chat)、[Vision](https://docs.ollama.com/capabilities/vision)、[Cloud](https://docs.ollama.com/cloud) 和 [Authentication](https://docs.ollama.com/api/authentication)。
 
 ## 这一轮的边界
 

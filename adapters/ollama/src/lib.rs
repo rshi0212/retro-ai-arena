@@ -131,11 +131,7 @@ impl arena_model::Policy for Chat {
         self.request(view, None)
     }
 
-    fn decide_with_frame(
-        &mut self,
-        view: &Observation,
-        png: Option<&[u8]>,
-    ) -> Result<u8, String> {
+    fn decide_with_frame(&mut self, view: &Observation, png: Option<&[u8]>) -> Result<u8, String> {
         self.request(view, png)
     }
 }

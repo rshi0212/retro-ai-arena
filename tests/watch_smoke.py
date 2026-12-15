@@ -113,6 +113,41 @@ def test_http():
     print("Read-only spectator passed: HTML, verified idle replay, POST denied")
 
 
+def test_video_divergence(root):
+    # Leave inputs and RAM untouched. Only the second host reports one
+    # different palette index, and only at boundary nine.
+    wrapper = root / "video-fixture"
+    wrapper.write_text("""#!/usr/bin/env python3
+from pathlib import Path
+import subprocess
+import sys
+
+marker = Path(__file__).with_suffix('.seen')
+replaying = marker.exists()
+marker.touch()
+with subprocess.Popen(['target/rae/target/debug/rae-host', '--demo'],
+                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as host:
+    print(host.stdout.readline(), end='', flush=True)
+    for command in sys.stdin:
+        host.stdin.write(command)
+        host.stdin.flush()
+        answer = host.stdout.readline()
+        if replaying and answer.startswith('VIDEO 9 '):
+            changed = 'A' if answer[-2] != 'A' else 'B'
+            answer = answer[:-2] + changed + answer[-1:]
+        print(answer, end='', flush=True)
+        if command.strip() == 'SEAL':
+            break
+""")
+    wrapper.chmod(0o700)
+    report, trace = root / "mismatch.html", root / "mismatch.rae"
+    result = subprocess.run([WATCH[0], wrapper, "--export", report, "--trace", trace],
+                            capture_output=True, text=True, timeout=25)
+    assert result.returncode and "video divergence at boundary 9" in result.stderr, result.stderr
+    assert not report.exists() and not trace.exists()
+    print("Video check passed: one altered pixel rejected at boundary 9")
+
+
 def test_export(root):
     out, trace = root / "probe.html", root / "probe.rae"
     result = run("--export", out, "--trace", trace)
@@ -137,5 +172,6 @@ if __name__ == "__main__":
         test_export(root)
         subprocess.run(["python3", "tests/browser_smoke.py", str(root / "probe.html")],
                        check=True, timeout=35)
+        test_video_divergence(root)
         test_model(root)
         test_http()
