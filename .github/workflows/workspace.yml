@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -53,7 +53,7 @@ jobs:
       - name: Play challenge trials, test slow models and check cohort isolation
         run: python3 tests/league_smoke.py
       - name: Check independent LAB observations and stored evidence
-        run: LAB_SAMPLE=1 python3 tests/studio_smoke.py
+        run: python3 tests/studio_smoke.py
       - name: Run all 256 ROM variants against the matched RAM learner
         run: sh tests/paired.sh
       - name: Verify formatting

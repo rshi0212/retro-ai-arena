@@ -29,14 +29,16 @@ impl Host {
         Self::start(path, Some(id), false)
     }
 
-    pub fn lab(path:&Path,id:u8)->Result<Self,String>{
-        Self::start(path,Some(id),true)
+    pub fn lab(path: &Path, id: u8) -> Result<Self, String> {
+        Self::start(path, Some(id), true)
     }
 
-    fn start(path: &Path, challenge: Option<u8>, lab:bool) -> Result<Self, String> {
+    fn start(path: &Path, challenge: Option<u8>, lab: bool) -> Result<Self, String> {
         let mut command = Command::new(path);
         if let Some(id) = challenge {
-            command.arg(if lab{"--lab"}else{"--challenge"}).arg(id.to_string());
+            command
+                .arg(if lab { "--lab" } else { "--challenge" })
+                .arg(id.to_string());
         } else {
             command.arg("--demo");
         }
@@ -67,7 +69,7 @@ impl Host {
             boundary: 0,
         };
         if let Some(id) = challenge {
-            host.expect(&format!("{}/1 {id}",if lab{"LAB"}else{"CHALLENGE"}))?;
+            host.expect(&format!("{}/1 {id}", if lab { "LAB" } else { "CHALLENGE" }))?;
         }
         host.expect(HELLO)?;
         Ok(host)
@@ -99,10 +101,12 @@ impl Host {
     }
 
     /// Signed 48 kHz mono from the same boundary as VIDEO and OBS.
-    pub fn audio(&mut self)->Result<Vec<i16>,String>{
-        if self.boundary==0{return Err("no completed frame".into());}
+    pub fn audio(&mut self) -> Result<Vec<i16>, String> {
+        if self.boundary == 0 {
+            return Err("no completed frame".into());
+        }
         self.send("AUDIO")?;
-        parse_audio(&self.line()?,self.boundary)
+        parse_audio(&self.line()?, self.boundary)
     }
 
     fn send(&mut self, command: &str) -> Result<(), String> {
@@ -126,21 +130,40 @@ impl Host {
     }
 }
 
-fn parse_audio(line:&str,boundary:u32)->Result<Vec<i16>,String>{
-    let body=line.strip_prefix(&format!("AUDIO {boundary} 48000 ")).ok_or("bad audio boundary or rate")?;
-    let (n,hex)=body.split_once(' ').ok_or("missing PCM")?;
-    let count=n.parse::<usize>().map_err(|_|"invalid PCM count")?;
-    if !(1..=1024).contains(&count)||hex.len()!=count*4||!hex.bytes().all(|b|b.is_ascii_hexdigit()){
+fn parse_audio(line: &str, boundary: u32) -> Result<Vec<i16>, String> {
+    let body = line
+        .strip_prefix(&format!("AUDIO {boundary} 48000 "))
+        .ok_or("bad audio boundary or rate")?;
+    let (n, hex) = body.split_once(' ').ok_or("missing PCM")?;
+    let count = n.parse::<usize>().map_err(|_| "invalid PCM count")?;
+    if !(1..=1024).contains(&count)
+        || hex.len() != count * 4
+        || !hex.bytes().all(|b| b.is_ascii_hexdigit())
+    {
         return Err("invalid PCM payload".into());
     }
-    (0..count).map(|i|u16::from_str_radix(&hex[4*i..4*i+4],16).map(|v|v as i16).map_err(|_|"invalid PCM".to_owned())).collect()
+    (0..count)
+        .map(|i| {
+            u16::from_str_radix(&hex[4 * i..4 * i + 4], 16)
+                .map(|v| v as i16)
+                .map_err(|_| "invalid PCM".to_owned())
+        })
+        .collect()
 }
 
 #[test]
-fn validates_signed_audio(){
-    assert_eq!(parse_audio("AUDIO 1 48000 3 8000ffff7fff",1),Ok(vec![-32768,-1,32767]));
-    for bad in ["AUDIO 1 48000 100000 0000","AUDIO 1 48000 1 +abc","AUDIO 1 22050 1 ffff","AUDIO 2 48000 1 0000"]{
-        assert!(parse_audio(bad,1).is_err());
+fn validates_signed_audio() {
+    assert_eq!(
+        parse_audio("AUDIO 1 48000 3 8000ffff7fff", 1),
+        Ok(vec![-32768, -1, 32767])
+    );
+    for bad in [
+        "AUDIO 1 48000 100000 0000",
+        "AUDIO 1 48000 1 +abc",
+        "AUDIO 1 22050 1 ffff",
+        "AUDIO 2 48000 1 0000",
+    ] {
+        assert!(parse_audio(bad, 1).is_err());
     }
 }
 

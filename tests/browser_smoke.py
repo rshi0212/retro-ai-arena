@@ -24,6 +24,27 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('roster')) {
+        check(get('admin').hidden, 'offline controls');
+        check(get('screen').naturalWidth === 256, 'studio PNG');
+        check(get('roster').children.length === 3, 'roster');
+        check(get('counter').textContent === '11 / 16', 'initial goal');
+        check(get('bound').textContent === '5 / 5 唯一匹配', 'RAM matches');
+        check(get('metrics').rows[0].cells[3].textContent === '0x006C', 'discovered x address');
+        get('frames').children[5].click();
+        check(get('key').textContent === '↑', 'observed button');
+        const row = get('metrics').rows[0];
+        check(row.cells[1].textContent === '48' && row.cells[2].textContent === '48', 'x values');
+        check(!get('sound').disabled && frame.contentWindow.samples().length > 12000, 'decoded PCM');
+        get('roster').children[2].click();
+        check(get('bound').textContent.startsWith('1 / 5'), 'no false matches');
+        get('play').click();
+        check(get('play').textContent.includes('暂停'), 'studio play');
+        get('play').click();
+        check(doc.documentElement.scrollWidth <= width, 'studio overflow ' + width);
+        frame.remove();
+        continue;
+      }
       if (doc.getElementById('matrix')) {
         check(get('rows').rows.length === 3, 'standings');
         check(get('status').textContent.includes('第 6 帧'), 'fastest route');
@@ -76,7 +97,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if len(sys.argv) > 2:
+    if sys.argv[2:] == ["studio"]:
+        assert 'id="roster"' in Path(sys.argv[1]).read_text()
+        print("Studio UI passed: seven viewports, frame seeking, observations, switching and PCM")
+    elif len(sys.argv) > 2:
         print("League UI passed: seven viewports, group results, round selection and RAM changes")
     else:
         print("Chrome passed: 7 viewports, actual PNG, frame seeking, keyboard, play and pause")

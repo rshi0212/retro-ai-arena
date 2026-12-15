@@ -6,7 +6,11 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-import zlib
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 STUDIO = ["target/debug/arena-studio", "target/rae/target/debug/rae-host"]
 
@@ -57,15 +61,102 @@ def memory_test(root):
     print("Archive passed: verified cold 11, recalled 6, isolated variant 255, corrupted experience refused")
 
 
+class Chat(BaseHTTPRequestHandler):
+    """Reject sequential inference by holding both first replies at a barrier."""
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        assert self.path == "/api/chat" and not self.headers.get("Authorization")
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        model = request["model"]
+        button = {"alpha": 16, "beta": 1}[model]
+        msg = request["messages"][1]
+        obs = json.loads(msg["content"])
+        assert not {"challenge", "goal", "bindings", "values", "finish", "verdict"} & obs.keys()
+        count = self.server.count[model]
+        step = obs["boundary"]
+        assert step == count % 16 and ("images" in msg) == bool(step)
+        if step:
+            assert base64.b64decode(msg["images"][0]).startswith(b"\x89PNG")
+        if count < 16:
+            assert "prior_episodes" not in obs
+        else:
+            prior = obs["prior_episodes"]
+            assert len(prior) == 1 and [row[0] for row in prior[0]] == [button] * 16
+        if count == 0:
+            self.server.barrier.wait(10)
+            assert self.server.release.wait(10)
+        self.server.count[model] += 1
+        reply = {"done": True, "message": {"content": json.dumps({"buttons": button})}}
+        body = json.dumps(reply).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def live(root):
+    with ThreadingHTTPServer(("127.0.0.1", 0), Chat) as server:
+        server.count = {"alpha": 0, "beta": 0}
+        server.barrier = threading.Barrier(3)
+        server.release = threading.Event()
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        proc = subprocess.Popen(STUDIO + ["--local", "alpha", "--local", "beta", "--vision",
+                                "--jobs", "2", "--matches", "2", "--memory", root / "models",
+                                "--ollama-port", str(server.server_port), "--port", "0"],
+                                text=True, stdout=subprocess.PIPE, env={**os.environ, "OLLAMA_API_KEY": ""})
+        try:
+            url = proc.stdout.readline().strip()
+            assert url.startswith("http://127.0.0.1:")
+            with urlopen(url, timeout=4) as response:
+                assert b'id="match">null</script>' in response.read()
+
+            def snapshot():
+                with urlopen(url + "state", timeout=4) as response:
+                    return json.load(response)
+
+            def start(number, origin=url.rstrip("/")):
+                headers = {"Origin": origin, "X-Studio-Match": str(number)}
+                try:
+                    with urlopen(Request(url + "start", data=b"", headers=headers), timeout=4) as response:
+                        return response.status
+                except HTTPError as err:
+                    return err.code
+
+            assert snapshot()["status"] == "ready"
+            assert start(1, "http://example.invalid") == 403
+            for match in (1, 2):
+                assert start(match) == 202
+                if match == 1:
+                    server.barrier.wait(10)
+                    assert all(p["status"] == "playing" for p in snapshot()["players"])
+                    assert start(2) == 409
+                    server.release.set()
+                deadline = time.monotonic() + 30
+                while (data := snapshot())["status"] == "running":
+                    assert time.monotonic() < deadline
+                    time.sleep(0.05)
+                assert data["match"] == match and data["status"] == "verified"
+                assert [p["finish"] for p in data["players"]] == [6, None]
+                assert all(p["memory"] == match - 1 and p["requests"] == 16 for p in data["players"])
+                assert start(match) == 409
+            assert start(3) == 409
+            assert server.count == {"alpha": 32, "beta": 32}
+        finally:
+            server.release.set()
+            proc.terminate()
+            proc.wait(timeout=4)
+            server.shutdown()
+    print("Studio live passed: overlapping requests, separate histories, stale starts and match cap")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        data = check_cold(root / "studio.html")
-        if os.getenv("LAB_SAMPLE") == "1":
-            # Only the bundled original offline baselines are included.
-            print("SAMPLE_START")
-            sample = base64.b64encode(zlib.compress(json.dumps(data, sort_keys=True).encode(),9)).decode()
-            for at in range(0,len(sample),100):
-                print(sample[at:at+100])
-            print("SAMPLE_STOP")
+        check_cold(root / "studio.html")
+        subprocess.run(["python3", "tests/browser_smoke.py", str(root / "studio.html"), "studio"],
+                       timeout=40, check=True)
         memory_test(root)
+        live(root)
