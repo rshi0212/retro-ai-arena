@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       cpu_trial:
-        description: Run CPU trials for ECHO, Dock and Pulse, including two seeded SmolLM2 models
+        description: Run CPU trials for ECHO, Dock, Pulse and Relay, including two seeded SmolLM2 models
         type: boolean
         default: false
   pull_request:
@@ -55,33 +55,23 @@ jobs:
           fi
           grep -F 'replay diverged at boundary 1' target/altered.err
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        if: github.ref == 'refs/heads/dev/tenth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         with:
           python-version: '3.12'
-      - name: Compare matched interventions on Relay with two CPU planners
-        if: github.ref == 'refs/heads/dev/tenth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+      - name: Compare seeded policies and replay verified routes
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         run: |
           python3 -m venv target/cpu
           target/cpu/bin/python -m pip install --only-binary=:all: -r examples/cpu-requirements.txt
           sh examples/fetch-smollm.sh
           sh examples/fetch-360.sh target/large
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
-          target/cpu/bin/python examples/learn_trial.py target/debug/arena-studio target/rae/target/release/rae-host target/learn --models target/smollm target/large
-          python3 - <<'EXPERIMENT'
-          import base64,zlib,json
-          from pathlib import Path
-          root = Path("target/learn")
-          data = [json.loads((root/"results.json").read_text()), [base64.b64encode((root/f"relay-{id}.nes").read_bytes()).decode() for id in (37,165)]]
-          text=base64.b64encode(zlib.compress(json.dumps(data,separators=(",",":")).encode(),9)).decode()
-          print("TEN_START")
-          for i in range(0,len(text),100):print(text[i:i+100])
-          print("TEN_STOP")
-          EXPERIMENT
-      - name: Verify formatting
-        if: always()
-        run: |
-          cargo fmt --all
-          git diff --exit-code -- '*.rs'
+          target/cpu/bin/python examples/seed_cpu.py target/debug/arena-studio target/rae/target/release/rae-host target/smollm target/large target/seeded.json
+          python3 examples/seed_report.py target/seeded.json target/seeded.html
+          python3 tests/browser_smoke.py target/seeded.html plans
+          target/cpu/bin/python examples/learn_trial.py target/debug/arena-studio target/rae/target/release/rae-host target/relay --models target/smollm target/large
+          python3 examples/learn_report.py target/relay/results.json target/relay.html
+          python3 tests/browser_smoke.py target/relay.html learn
       - name: Original CPU language model trials
         if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         run: |
@@ -95,6 +85,12 @@ jobs:
         run: |
           python3 examples/seed_report.py tests/fixtures/seeded-37.json target/recorded-seed.html
           python3 tests/browser_smoke.py target/recorded-seed.html plans
+      - name: Check matched RAM effects and partial-journal recovery
+        run: |
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          python3 examples/learn_report.py tests/fixtures/relay.json target/recorded-relay.html
+          python3 tests/browser_smoke.py target/recorded-relay.html learn
+          python3 tests/learning_smoke.py
       - name: Survey anonymous cartridges across cold starts and both observation channels
         run: |
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
@@ -111,5 +107,10 @@ jobs:
         run: python3 tests/league_smoke.py
       - name: Verify Studio, local cartridge probes and concurrent model endpoints
         run: python3 tests/studio_smoke.py
-      - name: Verify all 256 variants of CHALLENGE, LAB, ECHO and QUEST
+      - name: Verify all 256 variants of CHALLENGE, LAB, ECHO, QUEST and Relay
         run: sh tests/paired.sh
+      - name: Verify formatting
+        if: always()
+        run: |
+          cargo fmt --all
+          git diff --exit-code -- '*.rs'

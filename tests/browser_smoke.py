@@ -24,6 +24,36 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('learn')) {
+        const data=JSON.parse(get('learn').textContent);
+        for(let i=0;i<get('cart').options.length;i++){
+          get('cart').selectedIndex=i;
+          get('cart').dispatchEvent(new Event('change'));
+          for(let k=0;k<get('case').options.length;k++){
+            get('case').selectedIndex=k;
+            get('case').dispatchEvent(new Event('change'));
+            check(get('metrics').children.length===4,'experiment summary');
+            check(get('screen').src.startsWith('data:image/png;base64,iVBOR'),'experiment image');
+            get('turns').children[0].click();
+            check(get('keys').children.length===9,'matched actions');
+            get('keys').children[0].click();
+            check(get('count').textContent.startsWith('0 '),'idle counterfactual');
+            get('keys').children[1].click();
+            check(get('effects').children.length>0,'RAM differences');
+            if(get('route').children.length){
+              get('route').lastElementChild.click();
+              check(get('view').textContent==='通关重放','winning replay');
+            }
+            check(doc.documentElement.scrollWidth<=width,'learner overflow '+width);
+          }
+          if(data.sets){
+            get('table').children[1].click();
+            check(get('case').selectedIndex===0,'switch from matrix');
+          }
+        }
+        frame.remove();
+        continue;
+      }
       if (get('plans')) {
         const report = JSON.parse(get('plans').textContent);
         const sets = report.sets || [report];
@@ -216,7 +246,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["plans"]:
+    if sys.argv[2:] == ["learn"]:
+        assert 'id="learn"' in Path(sys.argv[1]).read_text()
+        print("Learning UI passed: seven widths, contrasts, state selection, verified routes")
+    elif sys.argv[2:] == ["plans"]:
         assert 'id="plans"' in Path(sys.argv[1]).read_text()
         print("Planning UI passed: seven widths, ranking, menus, key targets, route replay")
     elif sys.argv[2:] == ["survey"]:

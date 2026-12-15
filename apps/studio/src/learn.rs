@@ -13,12 +13,7 @@ use arena_training::{
 use base64::{engine::general_purpose::STANDARD, Engine};
 use ring::digest::{Context, SHA256};
 use serde_json::{json, Value};
-use std::{
-    collections::BTreeSet,
-    fs::File,
-    io::Write,
-    path::Path,
-};
+use std::{collections::BTreeSet, fs::File, io::Write, path::Path};
 
 const HELP:&str="HOST --learn-rom FILE [--rounds 1..16] [--boot 0..16] [--sense fused|ram|video] [--policy adaptive|rare|fifo | --local MODEL | --node PORT MODEL | --cloud MODEL] [--vision] [--memory DIR] [--export NEW.html]";
 const MAX: usize = 16;
@@ -68,9 +63,13 @@ fn parse(args: &[String]) -> Result<Rules<'_>, String> {
             return Err(HELP.into());
         }
         let mut next = || {
-            words.next().map(String::as_str).filter(|v| {
-                !v.trim().is_empty() && !v.starts_with("--") && !v.chars().any(char::is_control)
-            }).ok_or(HELP)
+            words
+                .next()
+                .map(String::as_str)
+                .filter(|v| {
+                    !v.trim().is_empty() && !v.starts_with("--") && !v.chars().any(char::is_control)
+                })
+                .ok_or(HELP)
         };
         match name {
             "--memory" => r.memory = Some(Path::new(next()?)),
@@ -141,7 +140,10 @@ fn pick(
         options.push(Candidate {
             route: n.route.clone(),
             ram: agent.filter().stable_ram(&n.after)?,
-            pixels: agent.filter().differences(&agent.nodes()[0].after, &n.after)?.1,
+            pixels: agent
+                .filter()
+                .differences(&agent.nodes()[0].after, &n.after)?
+                .1,
             image: if r.vision {
                 Some(display::encode(&n.after[RAM_BYTES..])?)
             } else {
@@ -184,7 +186,10 @@ fn expand(
         }
         hash.update(&a.hash);
         let pair: [Vec<u8>; 2] = a.samples.try_into().map_err(|_| "expected two samples")?;
-        attempts.push(Evidence { keys, pair: pair.clone() });
+        attempts.push(Evidence {
+            keys,
+            pair: pair.clone(),
+        });
         pairs.push(pair);
     }
     let record = json!({"id":id,"digest":STANDARD.encode(hash.finish().as_ref())});
@@ -194,9 +199,10 @@ fn expand(
     let result = agent.observe(id, &pairs)?;
     let mut trials = vec![];
     for (i, key) in ACTIONS.iter().enumerate() {
-        let effects: Vec<_> = result.changes[i].iter().map(|c| {
-            json!({"offset":c.offset,"kind":c.kind(),"values":c.values})
-        }).collect();
+        let effects: Vec<_> = result.changes[i]
+            .iter()
+            .map(|c| json!({"offset":c.offset,"kind":c.kind(),"values":c.values}))
+            .collect();
         trials.push(json!({"key":key,"target":result.targets[i],"effects":effects,"pixels":result.pixels[i]}));
     }
     let summary = json!({"id":id,"estimate":estimate,"responsive":result.responsive,
@@ -210,12 +216,7 @@ fn png(sample: &[u8]) -> Result<String, String> {
 
 // Once exploration is frozen, try each discovered route without measurement
 // pauses. A shorter input is never accepted without two full independent runs.
-fn assess(
-    r: &Rules,
-    sha: &str,
-    agent: &Learner,
-    probes: &[Evidence],
-) -> Result<Value, String> {
+fn assess(r: &Rules, sha: &str, agent: &Learner, probes: &[Evidence]) -> Result<Value, String> {
     let mut best: Option<Vec<u8>> = None;
     let mut first = None;
     let mut original = None;
@@ -242,9 +243,11 @@ fn assess(
             }
             let compressed = trial(r.host, r.cart, &keys, 1)?;
             tested += 1;
-            if let Some(index) = compressed.samples.iter().position(|s| {
-                field_marker(sha, &s[RAM_BYTES..]) == Some(true)
-            }) {
+            if let Some(index) = compressed
+                .samples
+                .iter()
+                .position(|s| field_marker(sha, &s[RAM_BYTES..]) == Some(true))
+            {
                 if best.as_ref().is_none_or(|b| index + 1 < b.len()) {
                     best = Some(keys[..=index].to_vec());
                 }
@@ -256,8 +259,12 @@ fn assess(
     if let Some(keys) = best {
         let a = trial(r.host, r.cart, &keys, 1)?;
         let b = trial(r.host, r.cart, &keys, 1)?;
-        if a.hash != b.hash || a.samples != b.samples
-            || a.samples.iter().position(|s| field_marker(sha, &s[RAM_BYTES..]) == Some(true)) != Some(keys.len() - 1)
+        if a.hash != b.hash
+            || a.samples != b.samples
+            || a.samples
+                .iter()
+                .position(|s| field_marker(sha, &s[RAM_BYTES..]) == Some(true))
+                != Some(keys.len() - 1)
         {
             return Err("short route failed independent replay".into());
         }
@@ -274,14 +281,19 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let r = parse(args)?;
     let sha = fingerprint(r.cart)?;
     let mut planner: Option<Box<dyn Planner>> = match r.provider {
-        "local" => Some(Box::new(arena_local_model::ollama(r.model, r.port, MAX as u32)?)),
+        "local" => Some(Box::new(arena_local_model::ollama(
+            r.model, r.port, MAX as u32,
+        )?)),
         "cloud" => Some(Box::new(arena_online_model::ollama(r.model, MAX as u32)?)),
         _ => None,
     };
     let namespace = format!("{}-{}-{}-{:?}", r.boot, r.port, r.vision, r.sense);
     let identity = ["learn-v1", &sha, r.provider, r.model, &namespace];
-    let db = r.memory.map(|root| Archive::open(root, &identity))
-        .transpose().map_err(|e| e.to_string())?;
+    let db = r
+        .memory
+        .map(|root| Archive::open(root, &identity))
+        .transpose()
+        .map_err(|e| e.to_string())?;
     let initial = r.boot.max(1);
     let idle = trial(r.host, r.cart, &vec![0; initial + 7], initial)?;
     let mut agent = Learner::new(r.sense, RAM_BYTES, &idle.samples, r.boot)?;
@@ -290,7 +302,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if let Some(archive) = &db {
         if let Some(bytes) = archive.recent().map_err(|e| e.to_string())?.pop() {
             let mut old: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-            previous = old["rows"].as_array_mut().map(std::mem::take).ok_or("invalid journal")?;
+            previous = old["rows"]
+                .as_array_mut()
+                .map(std::mem::take)
+                .ok_or("invalid journal")?;
+            if old["rounds"] != json!(previous.len()) {
+                return Err("incomplete journal".into());
+            }
+            old.as_object_mut().unwrap().remove("rounds");
             if old != journal || previous.is_empty() || previous.len() > MAX {
                 return Err("incompatible experiment".into());
             }
@@ -343,7 +362,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let fresh = turns.len() - restored;
     if let Some(archive) = db {
         if fresh > 0 {
-            archive.append(journal.to_string().as_bytes()).map_err(|e| e.to_string())?;
+            journal["rounds"] = json!(turns.len());
+            archive
+                .append(journal.to_string().as_bytes())
+                .map_err(|e| e.to_string())?;
         }
     }
     let mut state = json!({"format":"learn/1","profile":field_profile(&sha),"sha256":sha,

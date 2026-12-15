@@ -116,6 +116,7 @@ impl Environment for Long {
 }
 
 fn main() {
+    let mut rare = 0;
     let mut first = vec![];
     let mut discovered = std::collections::BTreeSet::new();
     let mut completions = [0u32; 3];
@@ -151,7 +152,12 @@ fn main() {
         check_lab(id, effect.button);
         check_echo(id, effect.button, effect.offset);
         first.push(check_quest(id).0);
+        assert!(check_relay(id, true), "adaptive Relay {id}");
+        let fixed = check_relay(id, false);
+        assert_eq!(fixed, id < 128, "fixed Relay {id}");
+        rare += usize::from(fixed);
     }
+    println!("Relay matrix passed: 256 paired RAM discoveries, adaptive 256/256, fixed rare {rare}/256");
     assert_eq!(completions, [0, 0, 256]);
     assert_eq!(discovered.len(), 256);
     println!("LAB matrix passed: 256 visual trials, 1280 matched fields, 256 warm clears on frame 6");
@@ -159,4 +165,64 @@ fn main() {
     println!("QUEST passed: 256 routes of 11 frames, first clears min {} middle {}..{} max {}", first[0],first[127],first[128],first[255]);
     println!("ECHO passed: 256 fitted keys, offsets and delays, 256 independently replayed routes");
     println!("Matrix passed: 256 variants, clears by round {completions:?}, all clears on frame 6");
+}
+
+// Test only. Give the policy RAM plus a blank image. Re-execute prefixes on
+// cold consoles and clone only inside this harness to fan out the eight keys.
+fn check_relay(id: u8, adaptive: bool) -> bool {
+    use arena_training::causal::{Learner, Order};
+    use arena_training::survey::{Sense, ACTIONS};
+    use rae_nes::field::Game;
+    let cart = load(&Game::Relay.image(id)).unwrap();
+    let cold = || Nes::cold(cart.clone());
+    let sample = |game: &mut Nes, key| {
+        game.frame(key).unwrap();
+        let mut bytes = game.ram().to_vec();
+        bytes.push(0);
+        bytes
+    };
+    let mut idle = cold();
+    let baseline: Vec<_> = (0..8).map(|_| sample(&mut idle, 0)).collect();
+    let mut graph = Learner::new(Sense::Ram, 2048, &baseline, 0).unwrap();
+    let order = if adaptive { Order::Adaptive } else { Order::Rare };
+    let mut offsets = std::collections::BTreeSet::new();
+    for _ in 0..8 {
+        let source = graph.pending(order)[0];
+        let mut origin = cold();
+        for &key in &graph.nodes()[source].route {
+            origin.frame(key).unwrap();
+        }
+        let mut pairs = Vec::new();
+        for key in ACTIONS {
+            let mut game = origin.clone();
+            pairs.push([sample(&mut game, key), sample(&mut game, 0)]);
+        }
+        let evidence = graph.observe(source, &pairs).unwrap();
+        for effect in evidence.changes.iter().flatten() {
+            offsets.insert((effect.offset, effect.kind()));
+        }
+    }
+    // Only now reveal expected offsets and look for a completed route.
+    let expected = std::collections::BTreeSet::from([
+        (0x20 + usize::from(id >> 3), "transient"),
+        (0x60 + usize::from(id & 31), "persistent"),
+    ]);
+    assert_eq!(offsets, expected);
+    for node in graph.nodes() {
+        if node.route.len() != 12 {
+            continue;
+        }
+        let mut game = cold();
+        for &key in node.route.iter().step_by(2) {
+            game.frame(key).unwrap();
+        }
+        let pixels = game.video();
+        if (0..8).all(|y| (0..8).all(|x| {
+            let white = x == 0 || x == 7 || y == 0 || y == 7 || x == y || x + y == 7;
+            pixels[(29 + y) * 256 + 200 + x] == if white { 48 } else { 42 }
+        })) {
+            return true;
+        }
+    }
+    false
 }

@@ -4,15 +4,17 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · 第九轮开发 · 打乱候选顺序与跨局复用**
+> **项目阶段 · 第十轮开发 · 从未通关的记录继续探索**
 >
-> 规划赛支持按种子打乱候选，赛后按实际输入复核获胜路线。再次运行时可选用该选手自己的记录。首次探索和路线复用分别计分。
+> 配对试验比较按键和等待造成的 RAM 差异。即使上一局没有通关，也能复核已做的试验，从尚未展开的状态继续。支持内置策略及本地和在线规划器。
 
-**[复现第九轮双模型对照](docs/ninth-round.md) · [复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[复现第十轮按键实验](docs/tenth-round.md) · [复现第九轮双模型对照](docs/ninth-round.md) · [复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --locked` 可单独构建本项目。
 
 ## 已验证的诊断样例
+
+**按键与记忆**在两种 Relay 接线上检验短暂回显、持续变化与隐藏状态。自适应搜索在两款样本上均找到 6 帧路线。只靠画面的搜索和两款小型语言模型均未在 8 轮预算内达标。[查看 22 份运行记录与复核方法](docs/tenth-round.md)。
 
 **双模型 CPU 对照**在两款原创样本上分别使用三个种子。SmolLM2-135M 有 60 次选择，全部选第二项，6 局中通过 4 局。360M 通过 5 局，61 次选择仍都落在前两项。按发现顺序探索的 FIFO 通过 6 局。九次成功的模型组路线再次执行时均无需模型请求。[用标准库生成离线复盘页](docs/ninth-round.md)。
 

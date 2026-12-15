@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [工作区清单](../Cargo.toml) · [模块设计](modules.md) · [比赛规则](rules.md)
 
-工作区包含 17 个通用库包、4 个适配器包和 4 个应用。已实现的部分见[首轮实验](first-round.md)、[第二轮观赛](second-round.md)、[第三轮探索赛](third-round.md)、[第四轮观赛台](fourth-round.md)、[第五轮响应模型](fifth-round.md)、[第六轮路线探索](sixth-round.md)、[第七轮融合观察](seventh-round.md)、[第八轮规划赛](eighth-round.md)和[第九轮乱序与复用实验](ninth-round.md)，其他包仍保留设计边界。以下按编译依赖说明边界，箭头从使用方指向依赖项。运行时的数据流见[系统架构](architecture.md)。
+工作区包含 17 个通用库包、4 个适配器包和 4 个应用。已实现的部分见[首轮实验](first-round.md)、[第二轮观赛](second-round.md)、[第三轮探索赛](third-round.md)、[第四轮观赛台](fourth-round.md)、[第五轮响应模型](fifth-round.md)、[第六轮路线探索](sixth-round.md)、[第七轮融合观察](seventh-round.md)、[第八轮规划赛](eighth-round.md)、[第九轮乱序与复用实验](ninth-round.md)和[第十轮按键实验](tenth-round.md)，其他包仍保留设计边界。以下按编译依赖说明边界，箭头从使用方指向依赖项。运行时的数据流见[系统架构](architecture.md)。
 
 ## 选手与环境
 

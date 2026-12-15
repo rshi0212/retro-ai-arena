@@ -1,1 +1,147 @@
-<!DOCTYPE html><meta charset="utf-8"><title>Relay</title><script type="application/json" id="learn">__LEARN__</script>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><link rel="icon" href="data:,">
+<title>按键与记忆 · Retro AI Arena</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#edf5fb;background:#0b141d;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;--line:#2c4153;--muted:#abc0d0;--mint:#66e7c0;--gold:#ffce79;--blue:#93c5ff;--mono:ui-monospace,Consolas,monospace}
+main{max-width:1150px;margin:auto;padding:0 24px 28px}h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,34px);line-height:1.3;letter-spacing:-.6px;margin:6px 0 9px}h2{font-size:17px;letter-spacing:.3px}
+p,small,footer{color:var(--muted);font-size:13px}code,strong{font-family:var(--mono)}code{color:var(--gold)}.top,.row,.bar,.buttons{display:flex;align-items:center;flex-wrap:wrap;gap:9px;justify-content:space-between}
+.top{padding:17px 0;border-bottom:1px solid var(--line);letter-spacing:.9px}.top b{display:flex;align-items:center;gap:9px}.top small{color:var(--mint)}header{padding:22px 0}
+button,select{background:#192d40;color:inherit;font:inherit;border:1px solid #374f65;border-radius:8px;cursor:pointer;padding:8px 12px;max-width:100%}
+button:hover,select:hover{border-color:var(--mint)}button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{background:#16463e;color:#9dffe0;border-color:var(--mint)}
+.bar{gap:12px;margin-top:17px;justify-content:flex-start}.bar label{display:flex;align-items:center;gap:10px;min-width:0;color:var(--muted)}select{color:#edf5fb;font-size:14px;min-width:0}
+section,.stat{min-width:0;background:#112332;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+section{margin-top:14px}section p{margin-top:9px}#metrics,.grid{display:grid;gap:12px}#metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.stat{padding:12px 16px}.stat strong{display:block;font-size:25px;color:var(--mint)}
+.stat:last-child strong{color:var(--gold)}.grid{grid-template-columns:minmax(0, .85fr) minmax(0,1.25fr)}#turns,#route{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+#turns button,#route button{min-width:40px;padding:7px 10px;font:600 14px var(--mono);flex:1}#route button{flex:none}
+#turns .old{box-shadow:inset 0 -3px #79aefa}#turns .quiet{color:var(--gold)}#route button[aria-pressed=true]{color:#101e2b;background:var(--gold)}
+.stage{display:grid;place-items:center;min-height:200px;background:#070d14;border-radius:10px;margin-top:12px}
+#screen{width:min(100%,355px);height:auto;image-rendering:pixelated;aspect-ratio:256/240}
+#path{font:600 15px/1.7 var(--mono);color:var(--gold);word-break:break-word;margin-top:8px}
+#keys{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin:12px 0}
+#keys button{padding:8px 0;min-width:0}#keys b,#keys small{display:block;font:600 14px var(--mono)}#keys small{font-size:12px;margin-top:6px}
+#keys button.change{border-color:#55a595}#keys button.change small{color:var(--mint)}
+.sub{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+#effects,.matrix{display:grid;gap:6px;margin-top:12px}.effect,.line{display:grid;align-items:center;gap:6px;background:#0c1b29;border-radius:8px;text-align:right;padding:10px;font-size:13px}
+.effect{grid-template-columns:1fr 1.4fr 1.4fr 1fr}.effect span:first-child,.line span:first-child{text-align:left;overflow-wrap:anywhere}
+.effect span:last-child{color:var(--gold)}.effect.persistent span:last-child,.effect.delayed span:last-child{color:var(--mint)}
+.caption{background:none;color:var(--muted);font-size:12px;padding:3px 10px}.line{grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr}.line span:last-child{color:var(--gold)}
+.line small{display:none}.line.caption{background:none;border:0}.line span{min-width:0}button.line{width:100%;border-color:transparent}button.line:hover{border-color:var(--blue)}
+#rate{color:var(--blue)}#method{padding:12px 14px;background:#0c1b29;border-radius:9px;overflow-wrap:anywhere}footer{overflow-wrap:anywhere;padding:15px 0} [hidden]{display:none!important}
+@media(max-width:935px){.grid{grid-template-columns:1fr}#screen{max-width:300px}}
+@media(max-width:680px){main{padding:0 12px 22px}.top{font-size:12px}.top small{font-size:11px}.bar{display:grid}.bar label{display:grid;grid-template-columns:46px minmax(0,1fr)}section{padding:13px}#metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat strong{font-size:21px}.stat{padding:9px 12px}#keys{grid-template-columns:repeat(3,minmax(0,1fr))}#keys b,#keys small{display:inline;margin:0 4px}
+.effect{font-size:12px;padding:7px 4px;gap:3px}.effect.caption span{font-size:11px}.line.caption{display:none}.line{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;text-align:left}.line span:first-child{grid-column:span 3;font-weight:700}.line small{display:block;font-size:11px}#turns button{min-width:31px;padding:7px}#route button{min-width:34px;padding:7px}.top{letter-spacing:.2px}}
+</style></head>
+<body><main>
+<div class="top"><b><svg width="31" height="24" viewBox="0 0 31 24" aria-hidden="true"><rect width="31" height="23" rx="6" fill="#66e7c0"/><path d="M5 11h10M10 6v10" stroke="#0b141d" stroke-width="3"/><circle cx="21" cy="14" r="2.2" fill="#0b141d"/><circle cx="26" cy="9" r="2.2" fill="#0b141d"/></svg>RETRO AI ARENA</b><small>10　/　NES 按键实验</small></div>
+<header><code>PRESS　→　RELEASE</code><h1>松开手柄后，哪些变化留下了？</h1>
+<p>从同一条路线出发，比较按键与等待。看控制器怎样利用上一局的经验，决定接下来探索哪个状态。</p>
+<div class="bar"><label>卡带<select id="cart"></select></label><label>实验<select id="case"></select></label></div></header>
+<div id="metrics"></div>
+<section><div class="row"><h2>探索过程</h2><small id="progress"></small></div>
+<div id="turns"></div><p id="note"></p></section>
+<div class="grid">
+<section><div class="row"><h2 id="view">状态画面</h2><code id="state"></code></div>
+<div class="stage"><img id="screen" width="256" height="240" alt="NES 卡带的实际重放画面"></div>
+<div id="path"></div><p id="hint"></p></section>
+<section><div class="row"><h2 id="trial"></h2><small id="rate"></small></div>
+<div id="keys"></div><p id="delta"></p>
+<div class="sub"><div class="row"><h2>工作 RAM 变化</h2><code id="count"></code></div>
+<div id="effects"></div><p>两列数值均按「等待 → 按键试验」排列。按下时有差异、松开时消失的字节标为短暂。只在松开后出现的差异标为延迟。</p></div>
+<p id="method"></p>
+</section></div>
+<section><div class="row"><h2 id="finish">通关路线</h2><code id="short"></code></div>
+<div id="route"></div><p id="judge"></p></section>
+<section id="compare"><div class="row"><h2>同一卡带的实验对照</h2><small>点击任意行查看详情</small></div>
+<div id="table" class="matrix"></div>
+<p>首局最多探索 4 轮，续局复核旧记录后再探索最多 4 轮。连续实验从零开始，预算为 8 轮。模型负责选择待探索的状态，控制器负责试键。未达标表示预算内没有找到经裁判核验的解。</p></section>
+<footer id="foot"></footer>
+</main>
+<script id="learn" type="application/json">__LEARN__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),input=JSON.parse($('learn').textContent),sets=input.sets||[input];
+const el=(p,tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;p.append(n);return n};
+const button=(p,label,fn,cls)=>{const b=el(p,'button',label,cls);b.onclick=fn;return b};
+const mark=(p,i)=>Array.from($(p).children).forEach((x,k)=>x.setAttribute('aria-pressed',k===i?'true':'false'));
+const pad=i=>String(i).padStart(2,'0'),id=n=>'S'+pad(n);
+const key=n=>({0:'等待',1:'A',2:'B',4:'SEL',8:'STA',16:'↑',32:'↓',64:'←',128:'→'})[n];
+const labels={adaptive:'自适应',rare:'少见结果优先',fifo:'先发现先试'};
+const name=s=>s.provider==='builtin'?labels[s.policy]:(s.provider==='cloud'?'在线 ':'本地 ')+s.policy.replace('-Instruct-int8','');
+const label=s=>name(s)+' · '+({Fused:'融合',Video:'仅画面',Ram:'仅 RAM'})[s.sense]+(s.label?' · '+({first:'首局',resume:'续局',continuous:'连续',ram:'连续',video:'连续'})[s.label]:'');
+const png=x=>'data:image/png;base64,'+(typeof x==='number'?input.images[x]:x);
+const profiles=Array.from(new Set(sets.map(s=>s.profile||'未登记卡带')));
+let group,d,t;
+function screenshot(pic,title,pos,route,hint){
+ $('screen').src=png(pic);$('view').textContent=title;$('state').textContent=pos;
+ $('path').textContent=route.map(key).join('  ')||'起点';$('hint').textContent=hint
+}
+function press(i){
+ const v=t.trials[i],n=d.nodes[v.target];
+ mark('keys',i);mark('route',-1);
+ screenshot(n.png,'目标状态',id(v.target),n.route,'显示首次发现这一状态时的画面。合并状态时忽略自动闪烁和计时。');
+ $('delta').textContent=key(v.key)+'　·　松开后相对等待变化 '+v.pixels+' 像素　·　'+(v.target===t.trials[0].target?'观察结果与等待相同':'观察结果与等待不同');
+ $('count').textContent=v.effects.length+' 字节';
+ const list=$('effects');list.replaceChildren();
+ const line=(a,c)=>{let row=el(list,'div','','effect '+c);a.forEach(x=>el(row,'span',x))};
+ if(v.effects.length){
+  line(['地址','按下帧','松开帧','性质'],'caption');
+  v.effects.slice(0,16).forEach(e=>{
+   const [a,b,c,h]=e.values;line(['$'+e.offset.toString(16).padStart(4,'0').toUpperCase(),a+' → '+b,c+' → '+h,({persistent:'持续',transient:'短暂',delayed:'延迟'})[e.kind]],e.kind)
+  });
+  if(v.effects.length>16)el(list,'small','只展示前 16 项，全部变化见原始记录。')
+ }else el(list,'p',i?'两帧均未发现按键引起的 RAM 差异。':'等待是本轮的对照组。点击其他按键可以查看差异。');
+}
+function turn(i){
+ t=d.turns[i];mark('turns',i);
+ $('trial').textContent='第 '+(i+1)+' 轮　·　'+id(t.id);
+ $('rate').textContent=t.responsive?'有持续响应':'未见持续响应';
+ $('keys').replaceChildren();t.trials.forEach((v,j)=>{
+  const b=button($('keys'),'',()=>press(j),v.target!==t.trials[0].target?'change':'');
+  el(b,'b',key(v.key));el(b,'small',id(v.target))
+ });
+ const node=d.nodes[t.id],m=node.multiplicity;
+ let text=i===0?'从开局状态开始试验。':'首次发现这个状态时，有 '+m+' 个单键能从同一前序状态到达它。';
+ if(d.provider==='builtin'&&d.policy==='adaptive'&&i>0)text+=' 探索前估计，类似状态仍可响应的比例为 '+t.estimate.join('/')+'。这项估计只使用此前的试验。';
+ if(t.cpu)text+=' 模型从 '+t.menu.length+' 项中选了第 '+(t.cpu.choice+1)+' 项，前向推理耗时 '+(t.cpu.us/1000).toFixed(1)+' 毫秒。';
+ $('method').textContent=text;
+ const next=d.turns[i+1]?.id;
+ let k=t.trials.findIndex((v,j)=>j&&v.target===next);
+ if(k<1)k=t.trials.findIndex((v,j)=>j&&v.target!==t.trials[0].target);
+ press(k>0?k:1)
+}
+function show(i){
+ d=group[i];$('case').selectedIndex=i;
+ const v=d.result;
+ $('metrics').replaceChildren();
+ for(const [k,n] of [['新试验',d.new_probes],['复核旧试验',d.restored_probes],['发现状态',d.states],['最短已验证路线',v.finish?v.finish+' 帧':d.profile?'未达标':'未判分']]){
+  const card=el($('metrics'),'div','','stat');el(card,'small',k);el(card,'strong',n)
+ }
+ $('progress').textContent=d.restored+' 轮恢复 · '+d.new_rounds+' 轮新增 · '+d.requests+' 次新模型请求';
+ $('turns').replaceChildren();d.turns.forEach((r,j)=>button($('turns'),pad(j+1),()=>turn(j),(r.restored?'old ':'')+(r.responsive?'':'quiet')));
+ $('note').textContent='蓝色底线标出已恢复的轮次，黄色数字表示本轮没有观察到持续的按键效果。绿色按键表示松开后的目标状态不同于等待。';
+ $('route').replaceChildren();$('finish').textContent=v.finish?'逐帧重放':'裁判结果';
+ $('short').textContent=v.finish?(v.measured_frames?v.measured_frames+' 帧 → ':'')+v.finish+' 帧':'';
+ if(v.finish)v.route.forEach((a,k)=>button($('route'),key(a),()=>{
+  mark('route',k);mark('keys',-1);screenshot(v.film[k],'通关重放','第 '+(k+1)+' 帧',v.route.slice(0,k+1),'独立冷启动重放的实际画面。右侧保留所选轮次的对照试验。')
+ }));
+ $('judge').textContent=!d.profile?'卡带指纹未登记，只报告观察结果。':v.finish?(v.first_probe?'第 '+v.first_probe+' 次累计试验首次达标。':'压缩路线后首次达标。')+'尝试移除测量用的松开帧，并从冷启动独立复核最短已知路线两次。点击按键可查看对应帧。':'在当前试验预算内未达标。没有持续响应的状态也可能是终点，裁判单独检查完整图标。';
+ $('foot').textContent='另做 '+d.verification_probes+' 次新增试验复核、'+v.compression_trials+' 次路线压缩试验。RAM 与画面差异均在赛后展示。卡带 SHA-256　'+d.sha256;
+ $('compare').hidden=group.length<2;
+ const table=$('table');table.replaceChildren();
+ const cols=['策略与阶段','试验总数','当前新试验','新模型请求','首次达标','最短帧数'];
+ const top=el(table,'div','','line caption');cols.forEach(x=>el(top,'span',x));
+ group.forEach((s,k)=>{
+  const b=button(table,'',()=>show(k),'line');b.setAttribute('aria-pressed',String(i===k));
+  [label(s),s.turns.length*9,s.new_probes,s.requests,s.result.first_probe??'—',s.result.finish??'—'].forEach((x,j)=>{const box=el(b,'span','');if(j)el(box,'small',cols[j]);box.append(String(x))})
+ });
+ turn(Math.min(d.restored,d.turns.length-1));
+}
+function game(i){
+ group=sets.filter(s=>(s.profile||'未登记卡带')===profiles[i]);$('case').replaceChildren();
+ group.forEach(s=>el($('case'),'option',label(s)));show(Math.max(0,group.findIndex(s=>s.label==='resume')))
+}
+profiles.forEach(s=>el($('cart'),'option',s));$('cart').onchange=()=>game($('cart').selectedIndex);$('case').onchange=()=>show($('case').selectedIndex);game(0);
+</script></body></html>
