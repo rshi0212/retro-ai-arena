@@ -64,7 +64,8 @@ fn parse(args: &[String]) -> Result<Rules<'_>, String> {
             "--horizon" => rules.horizon = next()?.parse().map_err(|_| HELP)?,
             "--prior" => {
                 let mut bytes = Vec::new();
-                File::open(next()?).and_then(|f| f.take(1025).read_to_end(&mut bytes))
+                File::open(next()?)
+                    .and_then(|f| f.take(1025).read_to_end(&mut bytes))
                     .map_err(|e| e.to_string())?;
                 if bytes.len() > 1024 {
                     return Err("oversized pair list".into());
@@ -147,9 +148,10 @@ fn explore(r: &Rules) -> Result<Study, String> {
                 if !changes.is_empty() {
                     reusable.insert(mask);
                     keep = changes.iter().map(|x| x.lag).max().unwrap().max(1);
-                    let rows: Vec<_> = changes.iter().map(|e| {
-                        json!({"offset":e.offset,"lag":e.lag,"values":e.values})
-                    }).collect();
+                    let rows: Vec<_> = changes
+                        .iter()
+                        .map(|e| json!({"offset":e.offset,"lag":e.lag,"values":e.values}))
+                        .collect();
                     effects.push(json!({"from":src,"mask":mask,"parts":[low,high],
                         "to":dest,"probe":trials,"changes":rows}));
                 }
@@ -171,7 +173,14 @@ fn explore(r: &Rules) -> Result<Study, String> {
             nodes[src].targets.push(dest);
         }
     }
-    Ok(Study { nodes, masks, filter, effects, reusable, trials })
+    Ok(Study {
+        nodes,
+        masks,
+        filter,
+        effects,
+        reusable,
+        trials,
+    })
 }
 
 fn image(sample: &[u8]) -> Result<String, String> {
@@ -191,10 +200,16 @@ fn review(r: &Rules, sha: &str, study: &Study) -> Result<Value, String> {
         }
         for route in [&node.route, &node.proposal] {
             let a = trial(r.host, r.cart, route, 1)?;
-            if study.filter.key(a.samples.last().ok_or("no end")?)? != study.filter.key(&node.sample)? {
+            if study.filter.key(a.samples.last().ok_or("no end")?)?
+                != study.filter.key(&node.sample)?
+            {
                 continue;
             }
-            let Some(pos) = a.samples.iter().position(|s| field_marker(sha, &s[RAM_BYTES..]) == Some(true)) else {
+            let Some(pos) = a
+                .samples
+                .iter()
+                .position(|s| field_marker(sha, &s[RAM_BYTES..]) == Some(true))
+            else {
                 continue;
             };
             let length = pos + 1;
@@ -202,20 +217,30 @@ fn review(r: &Rules, sha: &str, study: &Study) -> Result<Value, String> {
                 result["measured"] = json!(length);
                 result["probe"] = json!(node.probe);
             }
-            if result["finish"].as_u64().is_some_and(|v| v <= length as u64) {
+            if result["finish"]
+                .as_u64()
+                .is_some_and(|v| v <= length as u64)
+            {
                 continue;
             }
             let keys = &route[..length];
             let one = trial(r.host, r.cart, keys, 1)?;
             let two = trial(r.host, r.cart, keys, 1)?;
-            if one.hash != two.hash || one.samples != two.samples || one.samples != a.samples[..length] {
+            if one.hash != two.hash
+                || one.samples != two.samples
+                || one.samples != a.samples[..length]
+            {
                 return Err("compressed route does not replay".into());
             }
             result["node"] = json!(id);
             result["route"] = json!(keys);
             result["finish"] = json!(length);
             if r.export.is_some() {
-                let film = one.samples.iter().map(|s| image(s)).collect::<Result<Vec<_>, _>>()?;
+                let film = one
+                    .samples
+                    .iter()
+                    .map(|s| image(s))
+                    .collect::<Result<Vec<_>, _>>()?;
                 result["film"] = json!(film);
             }
         }
@@ -233,7 +258,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let r = parse(args)?;
     let sha = fingerprint(r.cart)?;
     let study = explore(&r)?;
-    let graph = study.nodes.iter().map(|n| n.targets.clone()).collect::<Vec<_>>();
+    let graph = study
+        .nodes
+        .iter()
+        .map(|n| n.targets.clone())
+        .collect::<Vec<_>>();
     let terminal = sinks(&graph, study.masks.len());
     let guess = match terminal.as_deref() {
         Some([only]) => Some(*only),

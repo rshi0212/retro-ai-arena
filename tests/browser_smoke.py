@@ -24,6 +24,38 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('chords')) {
+        const report = JSON.parse(get('chords').textContent);
+        const sets = report.sets || [report];
+        check(get('run').options.length === sets.length,'experiment choices');
+        for(const [i,s] of sets.entries()){
+          get('run').selectedIndex=i;
+          get('run').dispatchEvent(new Event('change'));
+          check(get('metrics').children.length===4,'summary cards');
+          check(get('screen').src.startsWith('data:image/png;base64,iVBOR'),'screenshot');
+          check(get('effect').children.length===s.effects.length,'effect buttons');
+          for(const [j,e] of s.effects.entries()){
+            get('effect').children[j].click();
+            check(get('signals').children.length===5,'control traces');
+            check(get('signals').querySelectorAll('.onset').length===1,'delay onset');
+            check(get('signals').lastElementChild.children[e.changes[0].lag+1].classList.contains('onset'),'correct delay');
+          }
+          get('nodes').children[0].click();
+          check(get('pos').textContent==='S00','first state');
+          if(s.result.finish){
+            get('film').lastElementChild.click();
+            check(get('pos').textContent.startsWith('第 '+s.result.finish+' 帧'),'replay length');
+          }
+          if(s.guess!=null && s.profile && s.guess!==s.result.node)check(!get('warning').hidden,'false goal warning');
+          check(doc.documentElement.scrollWidth<=width,'chord overflow '+width);
+        }
+        if(report.sets){
+          get('runs').children[1].click();
+          check(get('run').selectedIndex===0,'select first row');
+        }
+        frame.remove();
+        continue;
+      }
       if (get('learn')) {
         const data=JSON.parse(get('learn').textContent);
         for(let i=0;i<get('cart').options.length;i++){
@@ -246,7 +278,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["learn"]:
+    if sys.argv[2:] == ["chords"]:
+        assert 'id="chords"' in Path(sys.argv[1]).read_text()
+        print("Duet UI passed: seven widths, four traces, lag highlight, false goal and replay")
+    elif sys.argv[2:] == ["learn"]:
         assert 'id="learn"' in Path(sys.argv[1]).read_text()
         print("Learning UI passed: seven widths, contrasts, state selection, verified routes")
     elif sys.argv[2:] == ["plans"]:

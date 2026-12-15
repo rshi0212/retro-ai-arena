@@ -48,7 +48,9 @@ pub fn contrast(traces: [&[Vec<u8>]; 4]) -> Result<Vec<Interaction>, String> {
     let width = traces[0].first().map_or(0, Vec::len);
     if !(2..=MAX_HORIZON + 1).contains(&n)
         || width == 0
-        || traces.iter().any(|t| t.len() != n || t.iter().any(|row| row.len() != width))
+        || traces
+            .iter()
+            .any(|t| t.len() != n || t.iter().any(|row| row.len() != width))
     {
         return Err("invalid matched traces".into());
     }
@@ -77,12 +79,19 @@ pub fn contrast(traces: [&[Vec<u8>]; 4]) -> Result<Vec<Interaction>, String> {
 /// Observational sinks only. Even a unique sink can be a loss or a pause.
 /// Never infer from an incomplete or inconsistent graph.
 pub fn sinks(edges: &[Vec<usize>], width: usize) -> Option<Vec<usize>> {
-    if edges.is_empty() || width == 0 || edges.iter().any(|row| {
-        row.len() != width || row.iter().any(|&target| target >= edges.len())
-    }) {
+    if edges.is_empty()
+        || width == 0
+        || edges
+            .iter()
+            .any(|row| row.len() != width || row.iter().any(|&target| target >= edges.len()))
+    {
         return None;
     }
-    Some((1..edges.len()).filter(|&i| edges[i].iter().all(|&t| t == i)).collect())
+    Some(
+        (1..edges.len())
+            .filter(|&i| edges[i].iter().all(|&t| t == i))
+            .collect(),
+    )
 }
 
 #[cfg(test)]
@@ -92,13 +101,17 @@ mod tests {
     #[test]
     fn controls_exclude_button_echo_timer_and_single_button_changes() {
         let sample = |key| {
-            (0..6u8).map(|i| vec![
-                i,
-                if i == 0 { key } else { 0 },
-                key & 1,
-                u8::from(key == 3 && i >= 3),
-                u8::from(key == 3 && i == 5),
-            ]).collect::<Vec<_>>()
+            (0..6u8)
+                .map(|i| {
+                    vec![
+                        i,
+                        if i == 0 { key } else { 0 },
+                        key & 1,
+                        u8::from(key == 3 && i >= 3),
+                        u8::from(key == 3 && i == 5),
+                    ]
+                })
+                .collect::<Vec<_>>()
         };
         let v = [0, 1, 2, 3].map(sample);
         let effects = contrast(v.each_ref().map(Vec::as_slice)).unwrap();
@@ -115,14 +128,24 @@ mod tests {
         assert_eq!(&keys[9..11], &[5, 129]);
         assert_eq!(parts(129), Some((1, 128)));
         assert_eq!(schedule(&[], true).unwrap().len(), 9);
-        for bad in [vec![48], vec![192], vec![0], vec![7], vec![6, 5], vec![3, 3]] {
+        for bad in [
+            vec![48],
+            vec![192],
+            vec![0],
+            vec![7],
+            vec![6, 5],
+            vec![3, 3],
+        ] {
             assert!(schedule(&bad, false).is_err());
         }
     }
 
     #[test]
     fn simultaneous_terminal_candidates_do_not_resolve_ambiguity() {
-        assert_eq!(sinks(&[vec![1, 2], vec![1, 1], vec![2, 2]], 2), Some(vec![1, 2]));
+        assert_eq!(
+            sinks(&[vec![1, 2], vec![1, 1], vec![2, 2]], 2),
+            Some(vec![1, 2])
+        );
         assert!(sinks(&[vec![1, 0], vec![]], 2).is_none());
         assert!(sinks(&[vec![3, 0]], 2).is_none());
         assert_eq!(sinks(&[vec![0, 0]], 2), Some(vec![]));

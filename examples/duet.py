@@ -72,8 +72,18 @@ def save(data, out):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    for name in ("studio", "host", "output"):
-        p.add_argument(name, type=Path)
+    p.add_argument("studio", type=Path, nargs="?")
+    p.add_argument("host", type=Path, nargs="?")
+    p.add_argument("output", type=Path)
+    p.add_argument("--recorded", action="store_true")
     args = p.parse_args()
-    with TemporaryDirectory() as temp:
-        save(experiment(args, Path(temp)), args.output)
+    if args.recorded:
+        if args.studio or args.host:
+            p.error("use --recorded with an output directory only")
+        fixture = Path(__file__).resolve().parents[1] / "tests/fixtures/duet.json"
+        save(json.loads(fixture.read_bytes()), args.output)
+    else:
+        if not args.studio or not args.host:
+            p.error("live experiment requires STUDIO HOST OUTPUT")
+        with TemporaryDirectory() as temp:
+            save(experiment(args, Path(temp)), args.output)

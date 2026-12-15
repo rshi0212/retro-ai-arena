@@ -1,1 +1,115 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Duet</title><script type="application/json" id="chords">__CHORDS__</script></html>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,"><title>Duet · Retro AI Arena</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09131c;color:#ecf3fa;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;--muted:#a2b9c9;--edge:#2b4254;--green:#65e9be;--gold:#ffce7d;--blue:#9fcaff;--mono:ui-monospace,Consolas,monospace}
+main{max-width:1140px;padding:0 24px 28px;margin:auto}header,nav,.row,.chips,.keys{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+nav{padding:16px 0;border-bottom:1px solid var(--edge);letter-spacing:1px}nav b{display:flex;align-items:center;gap:9px}nav small{color:var(--green)}header{padding:22px 0}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3.1vw,34px);line-height:1.3;letter-spacing:-.5px;margin:6px 0 9px}h2{font-size:17px}
+p,small,footer{color:var(--muted);font-size:13px}code,.num{font:600 13px var(--mono);color:var(--gold)}button,select{font:inherit;color:inherit;cursor:pointer;background:#192e41;border:1px solid #3b556a;padding:8px 12px;border-radius:9px;max-width:100%}
+button:hover,select:hover{border-color:var(--green)}button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button[aria-pressed=true]{background:#13483f;border-color:var(--green);color:#a2ffdc}
+#run{min-width:0}#metrics,.grid{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}.grid{grid-template-columns:minmax(0,.86fr) minmax(0,1.32fr)}
+section,.metric{background:#112331;min-width:0;border:1px solid var(--edge);border-radius:14px;padding:17px 18px}section{margin-top:14px}.metric{padding:12px 16px}.metric b{display:block;color:var(--green);font:600 24px/1.5 var(--mono)}.metric:last-child b{color:var(--gold)}
+section p{margin-top:9px}.stage{background:#070f1c;display:grid;place-items:center;border-radius:9px;margin-top:13px;min-height:180px}
+#screen{width:min(100%,325px);height:auto;aspect-ratio:256/240;image-rendering:pixelated}
+.chips,.keys{gap:6px;justify-content:flex-start;margin-top:12px}.chips button,.keys button{font:600 13px var(--mono);padding:8px;min-width:38px}.keys button{display:grid;gap:6px;flex:1;justify-items:center}.keys small{font:12px var(--mono)}
+.chips .sink{box-shadow:inset 0 -3px var(--gold)}#effect button{flex:1;min-width:90px}#label{margin-top:19px;overflow-wrap:anywhere;color:var(--green)}
+#signals{display:grid;gap:5px;margin:13px 0}.signal{display:grid;gap:5px;align-items:center;font:600 14px var(--mono)}.signal span{background:#0b1b29;border-radius:6px;padding:9px 0;text-align:center;min-width:0}
+.signal span:first-child{text-align:left;background:none;color:var(--muted);overflow-wrap:anywhere}.signal:first-child span{background:none;color:var(--muted);font-size:12px;padding:3px 0}.signal .lit{background:#174b42;color:var(--green)}.signal .onset{box-shadow:inset 0 -3px var(--green)}
+#meaning,#warning{padding:11px 13px;border-radius:9px;background:#0b1b29}#warning{color:var(--gold);background:#30271e}
+#decision{border-top:1px solid var(--edge);padding-top:14px;margin-top:16px}#decision p{color:#c4d7e2}
+#runs{margin-top:12px;display:grid;gap:5px}.entry{display:grid;grid-template-columns:2.4fr 1fr 1fr 1fr 1fr 1fr;gap:10px;align-items:center;text-align:right;font-size:13px;padding:10px 12px;border-radius:8px}
+button.entry{background:#0d1d2b;border:1px solid transparent;width:100%}button.entry:hover{border-color:var(--blue)}button.entry[aria-pressed=true]{border-color:var(--green);background:#123a37}
+.entry span:first-child{text-align:left}.entry span:last-child{color:var(--gold)}.entry small{display:none}.head{color:var(--muted);padding:0 12px 4px}
+#transfer{color:var(--blue)}footer{margin-top:16px;overflow-wrap:anywhere}[hidden]{display:none!important}
+@media(max-width:930px){.grid{grid-template-columns:1fr}#screen{max-width:280px}#run{width:100%}}
+@media(max-width:670px){main{padding:0 12px 20px}.top,nav,nav small{font-size:11px;letter-spacing:0}#metrics{grid-template-columns:repeat(2,1fr);gap:8px}section{padding:13px}.metric{padding:10px 11px}.metric b{font-size:21px}.signal{gap:2px;font-size:11px}.signal:first-child span{font-size:10px}.signal span{padding:7px 0}#effect button{min-width:78px}.head{display:none}.entry{grid-template-columns:repeat(3,minmax(0,1fr));text-align:left;gap:7px}.entry span:first-child{grid-column:span 3;font-weight:650}.entry small{display:block;font-size:11px}.keys button{min-width:45px}.chips button{min-width:30px}h2{font-size:16px}}
+</style></head>
+<body><main>
+<nav><b><svg aria-hidden="true" width="31" height="24" viewBox="0 0 31 24"><rect width="31" height="23" rx="6" fill="#65e9be"/><path d="M5 11h10M10 6v10" stroke="#081520" stroke-width="3"/><circle cx="21" cy="14" r="2.2" fill="#081520"/><circle cx="26" cy="9" r="2.2" fill="#081520"/></svg>RETRO AI ARENA</b><small>11　/　手柄实验室</small></nav>
+<header><div><code>DUET　·　NES</code><h1>两个键一起按，要等几帧？</h1><p>比较同一段操作后的四种输入，逐帧查看 RAM 的反应。</p></div><select aria-label="选择实验" id="run"></select></header>
+<div id="metrics"></div>
+<div class="grid">
+<section><div class="row"><h2 id="view">状态预览</h2><code id="pos"></code></div>
+<div class="stage"><img id="screen" width="256" height="240" alt="NES 模拟器重放画面"></div>
+<div class="chips" id="nodes"></div><p id="legend"></p></section>
+<section><div class="row"><h2>组合键对照</h2><small id="window"></small></div>
+<div class="chips" id="effect"></div><div id="label"></div><div id="signals"></div>
+<p id="meaning"></p><div id="decision"><div class="row"><h2>终点推测与判定</h2><code id="check"></code></div><p id="guess"></p><p id="warning"></p></div></section>
+</div>
+<section><div class="row"><h2>已验证的通关路线</h2><code id="length"></code></div><div class="keys" id="film"></div><p id="info"></p></section>
+<section id="matrix"><div class="row"><h2>试验对照</h2><small>点击任意行切换实验</small></div>
+<p id="transfer"></p><div id="runs"></div>
+<p>首通试验从 1 开始计数。每个展开的状态都会完整测试一轮，包含等待、八个单键和可选的 26 个双键。每条路线独立重放一次，复核不计入探索次数。</p></section>
+<footer id="foot"></footer>
+</main>
+<script type="application/json" id="chords">__CHORDS__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),raw=JSON.parse($('chords').textContent),sets=raw.sets||[raw];
+function el(p,tag,text,cls){const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=text;p.append(e);return e}
+function btn(p,t,fn,cls){const e=el(p,'button',t,cls);e.onclick=fn;return e}
+const mark=(p,i)=>Array.from($(p).children).forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));
+const state=n=>'S'+String(n).padStart(2,'0'),key=m=>['A','B','SEL','STA','↑','↓','←','→'].filter((v,i)=>m&(1<<i)).join('+')||'等待';
+const title=s=>(s.profile||'未登记卡带')+' · '+({source:'首次探索',singles:'仅单键',short:'短观察窗',cold:'无迁移',transfer:'带入组合',ambiguous:'多个终态'}[s.label]||'本机实验');
+const png=x=>'data:image/png;base64,'+(typeof x==='number'?raw.images[x]:x);
+let d;
+function snapshot(i){
+ $('screen').src=png(d.nodes[i].png);$('view').textContent='状态预览';$('pos').textContent=state(i);
+ mark('nodes',i);mark('film',-1)
+}
+function contrast(k){
+ const e=d.effects[k],x=e.changes[0];
+ mark('effect',k);snapshot(e.to);
+ $('label').textContent=state(e.from)+' → '+state(e.to)+'　·　'+key(e.mask)+'　·　试验 '+e.probe;
+ const addr='$'+x.offset.toString(16).toUpperCase().padStart(4,'0');
+ const panel=$('signals');panel.replaceChildren();
+ const row=(label,values,col)=>{
+  const line=el(panel,'div','','signal');
+  line.style.gridTemplateColumns='minmax(55px,1.7fr) repeat('+values.length+',minmax(0,1fr))';
+  el(line,'span',label);values.forEach((v,i)=>el(line,'span',v,col===3&&i>=x.lag?(i===x.lag?'lit onset':'lit'):''))
+ };
+ row(addr,x.values.map((v,i)=>i?'+'+i:'按下'),-1);
+ ['等待',key(e.parts[0]),key(e.parts[1]),key(e.mask)].forEach((name,j)=>row(name,x.values.map(v=>v[j]),j));
+ $('meaning').textContent='地址 '+addr+(x.lag?' 在按下后第 '+x.lag+' 帧':' 在按下当帧')+'开始与三个对照组持续分离。绿色标出直到观察结束仍存在的差异。'+(e.changes.length>1?'这里展示 '+e.changes.length+' 个地址中的第一个。':'')
+}
+function play(i){
+ const v=d.result;$('view').textContent='逐帧重放';$('screen').src=png(v.film[i]);$('pos').textContent='第 '+(i+1)+' 帧 · '+key(v.route[i]);mark('nodes',-1);mark('film',i)
+}
+function show(i){
+ d=sets[i];$('run').selectedIndex=i;const v=d.result;
+ for(const n of ['metrics','nodes','effect','film','signals'])$(n).replaceChildren();
+ for(const [name,val] of [['试验次数',d.trials],['有效组合数',d.pairs.length],['首次达标试验',v.probe??'—'],['验证路线',v.finish?v.finish+' 帧':d.profile?'未达标':'未判分']]){
+  const box=el($('metrics'),'div','','metric');el(box,'small',name);el(box,'b',val)
+ }
+ $('window').textContent='按下当帧 + 后续 '+d.horizon+' 帧';
+ d.nodes.forEach((n,k)=>btn($('nodes'),state(k),()=>snapshot(k),d.sinks?.includes(k)?'sink':''));
+ $('legend').textContent='点击状态看首次发现时的画面。橙色底线标出测试完全部允许输入后仍停留原位的状态。';
+ d.effects.forEach((e,k)=>btn($('effect'),key(e.mask)+' · '+state(e.from),()=>contrast(k)));
+ if(d.effects.length){contrast(0)}else{
+  snapshot(0);$('label').textContent='未观察到满足条件的双键差异';
+  $('meaning').textContent=d.masks.length===9?'本次只测试等待和单键，未尝试同时按键。':'短窗口可能漏掉延迟响应。差异必须延续至最后两帧。'
+ }
+ $('check').textContent=!d.profile?'未登记':v.finish?'复核通过':'未达标';
+ $('guess').textContent=(d.sinks==null?'探索尚未完成，暂不推测。':d.sinks.length===0?'除起点外没有发现无响应状态。':d.guess!=null?'仅凭状态变化推测终点为 '+state(d.guess)+'。':'发现 '+d.sinks.map(state).join('、')+' 多个终态，暂不选择。')+(v.finish?'独立裁判确认 '+state(v.node)+' 达标。':!d.profile?'未知文件不计分。':'未发现经裁判确认的通关画面。');
+ const contradicted=d.guess!=null&&d.profile&&d.guess!==v.node;
+ $('warning').hidden=!contradicted;$('warning').textContent=contradicted?'这个推测未通过复核。唯一的无响应状态也可能是失败。':'';
+ $('length').textContent=v.finish?v.measured+' 帧 → '+v.finish+' 帧':'';
+ if(v.finish)v.route.forEach((mask,k)=>{const b=btn($('film'),'',()=>play(k));el(b,'small','F'+String(k+1).padStart(2,'0'));el(b,'b',key(mask))});
+ $('info').textContent=v.finish?'点击按键查看实际重放画面。左侧帧数含测量间隔，右侧为按响应延迟压缩后通过两次冷启动复核的最短已知路线。':'本次没有已验证的路线。';
+ $('matrix').hidden=sets.length<2;
+ const table=$('runs');table.replaceChildren();const cols=['实验','试验次数','状态数','组合数','首通试验','验证帧数'];
+ const h=el(table,'div','','entry head');cols.forEach(c=>el(h,'span',c));
+ sets.forEach((s,k)=>{
+   const b=btn(table,'',()=>show(k),'entry');b.setAttribute('aria-pressed',String(i===k));
+   [title(s),s.trials,s.nodes.length,s.pairs.length,s.result.probe??'—',s.result.finish??'—'].forEach((v,j)=>{const x=el(b,'span','');if(j)el(x,'small',cols[j]);x.append(String(v))})
+ });
+ $('foot').textContent='本轮复核 '+d.replays+' 条试验。带入组合　'+(d.prior.map(key).join('、')||'无')+'　／　SHA-256　'+d.sha256
+}
+$('transfer').textContent=sets.filter(d=>d.label==='transfer').map(d=>{
+ const cold=sets.find(x=>x.sha256===d.sha256&&x.label==='cold'),delta=cold.result.probe-d.result.probe;
+ return d.profile+' 迁移后首通'+(delta>0?'提前 '+delta:delta<0?'推迟 '+(-delta):'不变')+(delta?' 次试验':'')
+}).join('。');
+sets.forEach(s=>el($('run'),'option',title(s)));$('run').onchange=()=>show($('run').selectedIndex);show(0)
+</script></body></html>

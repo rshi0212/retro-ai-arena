@@ -152,11 +152,13 @@ fn main() {
         check_lab(id, effect.button);
         check_echo(id, effect.button, effect.offset);
         first.push(check_quest(id).0);
+        check_duet(id);
         assert!(check_relay(id, true), "adaptive Relay {id}");
         let fixed = check_relay(id, false);
         assert_eq!(fixed, id < 128, "fixed Relay {id}");
         rare += usize::from(fixed);
     }
+    println!("Duet matrix passed: 256 variants, 768 delayed transitions matched using only RAM");
     println!("Relay matrix passed: 256 paired RAM discoveries, adaptive 256/256, fixed rare {rare}/256");
     assert_eq!(completions, [0, 0, 256]);
     assert_eq!(discovered.len(), 256);
@@ -225,4 +227,61 @@ fn check_relay(id: u8, adaptive: bool) -> bool {
         }
     }
     false
+}
+
+// Isolated RAM-only test of contrast(), independent of Studio's graph policy.
+// Follow the sole delayed effect in each stage, separately from any immediate
+// trap. Test-only expectations become visible after the blind measurements.
+fn check_duet(id: u8) {
+    use arena_training::chords::{contrast, parts, schedule};
+    use rae_nes::field::Game;
+    let cart = load(&Game::Duet.image(id)).unwrap();
+    let mut source = Nes::cold(cart.clone());
+    let mut route = vec![];
+    let mut evidence = vec![];
+    for _ in 0..3 {
+        let mut controls = std::collections::BTreeMap::<u8, Vec<Vec<u8>>>::new();
+        let mut found = vec![];
+        for key in schedule(&[], false).unwrap() {
+            let mut game = source.clone();
+            let trace: Vec<Vec<u8>> = (0..6).map(|t| {
+                game.frame(if t == 0 { key } else { 0 }).unwrap();
+                game.ram().to_vec()
+            }).collect();
+            if let Some((a, b)) = parts(key) {
+                let rows = contrast([&controls[&0], &controls[&a], &controls[&b], &trace]).unwrap();
+                for row in rows {
+                    if row.lag > 0 {
+                        found.push((key, row.offset, row.lag));
+                    }
+                }
+            } else {
+                controls.insert(key, trace);
+            }
+        }
+        assert_eq!(found.len(), 1, "Duet {id}");
+        let (key, offset, lag) = found[0];
+        evidence.push((offset, lag));
+        source.frame(key).unwrap();
+        route.push(key);
+        for _ in 0..lag {
+            source.frame(0).unwrap();
+            route.push(0);
+        }
+    }
+    for (step, (offset, lag)) in evidence.into_iter().enumerate() {
+        assert_eq!(offset, 0x60 + usize::from(id % 91));
+        assert_eq!(lag, 2 + (usize::from(id >> 5) + step) % 3);
+    }
+    assert_eq!(route.len(), 12);
+    let mut cold = Nes::cold(cart);
+    for key in route {
+        cold.frame(key).unwrap();
+    }
+    assert!(source == cold);
+    let image = cold.video();
+    assert!((0..8).all(|y| (0..8).all(|x| {
+        let white = x == 0 || x == 7 || y == 0 || y == 7 || x == y || x + y == 7;
+        image[(29+y)*256+200+x] == if white { 48 } else { 42 }
+    })));
 }
