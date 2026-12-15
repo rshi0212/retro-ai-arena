@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [工作区清单](../Cargo.toml) · [模块设计](modules.md) · [比赛规则](rules.md)
 
-工作区包含 17 个通用库包、4 个适配器包和 4 个应用。已实现的部分见[首轮实验](first-round.md)、[第二轮观赛](second-round.md)、[第三轮探索赛](third-round.md)、[第四轮观赛台](fourth-round.md)、[第五轮响应模型](fifth-round.md)、[第六轮路线探索](sixth-round.md)和[第七轮融合观察](seventh-round.md)，其他包仍保留设计边界。以下按编译依赖说明边界，箭头从使用方指向依赖项。运行时的数据流见[系统架构](architecture.md)。
+工作区包含 17 个通用库包、4 个适配器包和 4 个应用。已实现的部分见[首轮实验](first-round.md)、[第二轮观赛](second-round.md)、[第三轮探索赛](third-round.md)、[第四轮观赛台](fourth-round.md)、[第五轮响应模型](fifth-round.md)、[第六轮路线探索](sixth-round.md)、[第七轮融合观察](seventh-round.md)和[第八轮规划赛](eighth-round.md)，其他包仍保留设计边界。以下按编译依赖说明边界，箭头从使用方指向依赖项。运行时的数据流见[系统架构](architecture.md)。
 
 ## 选手与环境
 
@@ -64,7 +64,7 @@ flowchart TD
 | [`arena-runtime`](../crates/runtime/src/lib.rs) | 控制帧截止、迟到动作、独立重放和比赛实例生命周期 | `arena-competition`、`arena-environment`、`arena-metering`、`arena-plugins`、`arena-protocol`、`arena-replay`、`arena-security` |
 | [`arena-api`](../crates/api/src/lib.rs) | 定义管理接口和只读客户端视图 | `arena-protocol`、`arena-results` |
 
-[arena-demo](../apps/demo/src/main.rs) 只负责装配实验并调用各阶段。依赖清单见[应用包](../apps/demo/Cargo.toml)。[arena-watch](../apps/watch/src/main.rs) 装配观赛、PNG、只读服务与模型。依赖清单见[观赛包](../apps/watch/Cargo.toml)。[arena-league](../apps/league/src/main.rs) 组织多局试验、独立复核与分组报告。依赖清单见[探索赛包](../apps/league/Cargo.toml)。[arena-studio](../apps/studio/src/main.rs) 调度并发实例、复核经验、音画和 RAM，提供本机控制、[分组排名](../apps/studio/src/standings.rs)、独立的[只读试键实验](../apps/studio/src/study.rs)、[跨局探索](../apps/studio/src/survey.rs)与离线报告。依赖清单见[观赛台包](../apps/studio/Cargo.toml)。通用库包不依赖这四个应用。
+[arena-demo](../apps/demo/src/main.rs) 只负责装配实验并调用各阶段。依赖清单见[应用包](../apps/demo/Cargo.toml)。[arena-watch](../apps/watch/src/main.rs) 装配观赛、PNG、只读服务与模型。依赖清单见[观赛包](../apps/watch/Cargo.toml)。[arena-league](../apps/league/src/main.rs) 组织多局试验、独立复核与分组报告。依赖清单见[探索赛包](../apps/league/Cargo.toml)。[arena-studio](../apps/studio/src/main.rs) 调度并发实例、复核经验、音画和 RAM，提供本机控制、[分组排名](../apps/studio/src/standings.rs)、独立的[只读试键实验](../apps/studio/src/study.rs)、[跨局探索](../apps/studio/src/survey.rs)、[规划试验](../apps/studio/src/planning.rs)与离线报告。依赖清单见[观赛台包](../apps/studio/Cargo.toml)。通用库包不依赖这四个应用。
 
 ## 新增模块时从哪里开始
 

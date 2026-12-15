@@ -4,15 +4,17 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · 第七轮开发 · 本地 ROM 多局探索**
+> **项目阶段 · 第八轮开发 · 模型规划与手柄执行**
 >
-> 通过普通 NES 文件入口，比较仅 RAM、仅画面及融合观察。可保存试验记录、下次启动复查并继续，离线查看状态图和按键响应。
+> 模型可以决定下一轮探索哪个状态。控制器自动执行九次手柄试验，裁判赛后重新运行每条路线。本地、在线和固定策略分别计分。
 
-**[复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --locked` 可单独构建本项目。
 
 ## 已验证的诊断样例
+
+**规划赛**同时记录探索成本、首通耗时和最短路线。三个对照策略分别按发现时间先后或固定的菜单位置选择。在两款样本的正序和倒序试验中，SmolLM2 在全部 41 次选择中都选第二项，完整复现了固定选第二项的策略。[查看 CPU 实验与复核方法](docs/eighth-round.md)。
 
 **卡带探索**使用同一套 Rust 搜索策略。Dock 37 的内存与画面分别只能区分 1 个和 11 个状态，组合后可区分 22 个。去掉开场等待后，Dock 与 Pulse 两个自制样本分别用 7 帧和 3 帧到达通过独立检查的终点。任意本地 ROM 只报告可重放的候选路线。[查看方法、对照组与局限](docs/seventh-round.md)。
 

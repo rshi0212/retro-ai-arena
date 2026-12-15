@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       cpu_trial:
-        description: Run the optional SmolLM2 CPU match
+        description: Run optional SmolLM2 CPU matches (ECHO, Dock, Pulse and reversed menus)
         type: boolean
         default: false
   pull_request:
@@ -55,34 +55,20 @@ jobs:
           fi
           grep -F 'replay diverged at boundary 1' target/altered.err
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        if: github.ref == 'refs/heads/dev/eighth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         with:
           python-version: '3.12'
       - name: Optional CPU language model trial
-        if: github.ref == 'refs/heads/dev/eighth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         run: |
           python3 -m venv target/cpu
           target/cpu/bin/python -m pip install --only-binary=:all: -r examples/cpu-requirements.txt
           sh examples/fetch-smollm.sh
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
           target/cpu/bin/python examples/plan_cpu.py target/debug/arena-studio target/rae/target/release/rae-host target/smollm target/planning
-          python3 - <<'PY'
-          from pathlib import Path
-          import json, re, base64, zlib
-          reports=[json.loads(re.search(r'id="plans">(.+?)</script>', Path('target/planning/'+s+'.html').read_text())[1]) for s in ('dock','pulse','dock-reverse','pulse-reverse')]
-          images={}
-          for g in reports:
-              for p in g['players']:
-                  for node in p['nodes']:
-                      node["png"]=images.setdefault(node['png'],len(images))
-          raw=base64.b64encode(zlib.compress(json.dumps([reports,list(images)]).encode(),9)).decode()
-          print('ORDER_START')
-          for i in range(0,len(raw),100):
-              print(raw[i:i+100])
-          print('ORDER_STOP')
-          PY
-          python3 tests/browser_smoke.py target/planning/dock.html plans
-          python3 tests/browser_smoke.py target/planning/pulse.html plans
+          for page in target/planning/*.html; do
+            python3 tests/browser_smoke.py "$page" plans
+          done
           target/cpu/bin/python examples/cpu_trial.py target/debug/arena-studio target/rae/target/debug/rae-host target/smollm target/real.html --echo
           python3 tests/browser_smoke.py target/real.html cpu
       - name: Survey anonymous cartridges across cold starts and both observation channels
