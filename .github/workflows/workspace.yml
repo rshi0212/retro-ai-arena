@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -48,6 +48,13 @@ jobs:
             exit 1
           fi
           grep -F 'replay diverged at boundary 1' target/altered.err
+      - name: Optional CPU language model trial
+        if: github.ref == 'refs/heads/dev/sixth-round' && contains(github.event.head_commit.message, '[cpu-trial]')
+        run: |
+          python3 -m venv target/cpu
+          target/cpu/bin/python -m pip install --only-binary=:all: -r examples/cpu-requirements.txt
+          sh examples/fetch-smollm.sh
+          ORIGINAL_SAMPLE=1 target/cpu/bin/python examples/cpu_trial.py target/debug/arena-studio target/rae/target/debug/rae-host target/smollm target/real.html --echo
       - name: Verify offline export, loopback model and spectator HTTP
         run: python3 tests/watch_smoke.py
       - name: Play challenge trials, test slow models and check cohort isolation
