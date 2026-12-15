@@ -21,3 +21,18 @@ pub trait Policy {
         self.decide_with_frame(view, png)
     }
 }
+
+/// One unexpanded observation. No cartridge name, goal, score or oracle label.
+#[derive(Clone, Debug)]
+pub struct Candidate {
+    pub route: Vec<u8>,
+    pub ram: Vec<[usize; 2]>,
+    pub pixels: usize,
+    pub image: Option<Vec<u8>>,
+}
+
+/// Choose an index in a bounded menu of recorded controller routes.
+/// The trusted controller owns the experiment and validates the index.
+pub trait Planner {
+    fn choose(&mut self, turn: usize, options: &[Candidate]) -> Result<usize, String>;
+}

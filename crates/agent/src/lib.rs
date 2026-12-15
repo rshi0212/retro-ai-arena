@@ -65,3 +65,25 @@ fn learns_an_unrelated_bit_and_address() {
     }
     assert_eq!(policy.selected(), Some(4));
 }
+
+/// Deterministic controls for testing what a planning call contributes.
+pub enum Priority {
+    Oldest,
+    Newest,
+}
+
+impl arena_model::Planner for Priority {
+    fn choose(
+        &mut self,
+        _turn: usize,
+        options: &[arena_model::Candidate],
+    ) -> Result<usize, String> {
+        if options.is_empty() {
+            return Err("empty planning menu".into());
+        }
+        Ok(match self {
+            Self::Oldest => 0,
+            Self::Newest => options.len() - 1,
+        })
+    }
+}

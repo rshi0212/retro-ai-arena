@@ -76,7 +76,18 @@ impl Survey {
         ))
     }
 
-    fn key(&self, sample: &[u8]) -> Result<Vec<u8>, String> {
+    /// Strip automatic changes before handing history to an external planner.
+    pub fn stable_ram(&self, sample: &[u8]) -> Result<Vec<[usize; 2]>, String> {
+        if sample.len() != self.ignored.len() {
+            return Err("inconsistent sample".into());
+        }
+        Ok((0..self.ram)
+            .filter(|&i| !self.ignored[i] && sample[i] != 0)
+            .map(|i| [i, usize::from(sample[i])])
+            .collect())
+    }
+
+    pub fn key(&self, sample: &[u8]) -> Result<Vec<u8>, String> {
         if sample.len() != self.ignored.len() {
             return Err("inconsistent sample".into());
         }

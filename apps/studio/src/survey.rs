@@ -20,7 +20,7 @@ const IDLE: usize = 8;
 const VERSION: &str = "survey-v1";
 const IMAGE_LIMIT: usize = 16 + 32 * 16384 + 32 * 8192;
 
-fn fingerprint(path: &Path) -> Result<String, String> {
+pub(crate) fn fingerprint(path: &Path) -> Result<String, String> {
     let mut bytes = Vec::new();
     File::open(path)
         .and_then(|f| f.take(IMAGE_LIMIT as u64 + 1).read_to_end(&mut bytes))
@@ -35,13 +35,13 @@ fn fingerprint(path: &Path) -> Result<String, String> {
         .collect())
 }
 
-struct Trial {
+pub(crate) struct Trial {
     trace: Trace,
-    samples: Vec<Vec<u8>>,
+    pub(crate) samples: Vec<Vec<u8>>,
     hash: Vec<u8>,
 }
 
-fn trial(host: &Path, cart: &Path, buttons: &[u8], first: usize) -> Result<Trial, String> {
+pub(crate) fn trial(host: &Path, cart: &Path, buttons: &[u8], first: usize) -> Result<Trial, String> {
     let mut samples = vec![];
     let trace = capture_observed(
         Host::rom(host, cart)?,

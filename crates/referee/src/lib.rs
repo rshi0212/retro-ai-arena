@@ -33,3 +33,34 @@ pub fn quest(run: &Verified<'_>, id: u8) -> Verdict {
     let offset = 8 + usize::from(id % 16);
     judge(run, |ram| ram[offset] == 11)
 }
+
+/// The completion icon is meaningful only for these exact public cartridges.
+/// Unknown files are unscored even when they show the same graphic.
+pub fn field_profile(sha: &str) -> Option<&'static str> {
+    match sha {
+        "7acf363a6a1561892509f3c96f277442b84ae420b039e9702436aac9df7b94c2" => Some("Dock 37"),
+        "c40912f62cc06e8235ff0111a1941a6366fb52c2c51ee91d9a2b2f3a944c0d13" => Some("Pulse 37"),
+        _ => None,
+    }
+}
+
+pub fn field_marker(sha: &str, pixels: &[u8]) -> Option<bool> {
+    field_profile(sha)?;
+    if pixels.len() != 256 * 240 {
+        return None;
+    }
+    Some((0..8).all(|y| (0..8).all(|x| {
+        let white = x == 0 || x == 7 || y == 0 || y == 7 || x == y || x + y == 7;
+        pixels[(29 + y) * 256 + 200 + x] == if white { 48 } else { 42 }
+    })))
+}
+
+#[test]
+fn a_similar_picture_cannot_score_an_unknown_file() {
+    let mut frame = vec![0; 256 * 240];
+    frame[29 * 256 + 200] = 48;
+    let sha = "7acf363a6a1561892509f3c96f277442b84ae420b039e9702436aac9df7b94c2";
+    assert_eq!(field_marker("other", &frame), None);
+    assert_eq!(field_marker(sha, &frame), Some(false));
+    assert_eq!(field_marker(sha, &[]), None);
+}

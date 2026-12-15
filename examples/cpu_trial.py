@@ -41,16 +41,10 @@ class Decoder:
         self.calls = []
         print("CPU decoder", NAME, SHA, self.model.get_providers(), ort.__version__, flush=True)
 
-    def choose(self, obs):
-        n = len(self.calls)
-        if obs["boundary"] != n or n >= 16:
-            raise ValueError("out-of-order decision")
-        rows = []
-        for t, mask, values in obs["history"][-4:] + [[n, obs["previous_buttons"], obs["ram"]]]:
-            rows.append([t, MASKS.index(mask), values])
-        text = ("<|im_start|>system\n" + PROMPT + "<|im_end|>\n<|im_start|>user\n"
-                + json.dumps(rows, separators=(",", ":")) + "<|im_end|>\n<|im_start|>assistant\n")
+    def forward(self, text):
         ids = self.tokenizer.encode(text, add_special_tokens=False).ids
+        if len(ids) > 1024:
+            raise ValueError("prompt too long for this trial")
         inputs = {
             "input_ids": np.array([ids], dtype=np.int64),
             "attention_mask": np.ones((1, len(ids)), dtype=np.int64),
@@ -67,8 +61,20 @@ class Decoder:
         elapsed = (time.perf_counter_ns() - start) // 1000
         if not np.isfinite(output).all():
             raise ValueError("non-finite logits")
+        return output, elapsed, len(ids)
+
+    def choose(self, obs):
+        n = len(self.calls)
+        if obs["boundary"] != n or n >= 16:
+            raise ValueError("out-of-order decision")
+        rows = []
+        for t, mask, values in obs["history"][-4:] + [[n, obs["previous_buttons"], obs["ram"]]]:
+            rows.append([t, MASKS.index(mask), values])
+        text = ("<|im_start|>system\n" + PROMPT + "<|im_end|>\n<|im_start|>user\n"
+                + json.dumps(rows, separators=(",", ":")) + "<|im_end|>\n<|im_start|>assistant\n")
+        output, elapsed, tokens = self.forward(text)
         action = MASKS[int(np.argmax(output))]
-        self.calls.append({"frame": n + 1, "mask": action, "tokens": len(ids), "us": elapsed,
+        self.calls.append({"frame": n + 1, "mask": action, "tokens": tokens, "us": elapsed,
                            "logits": [round(float(x), 5) for x in output]})
         return action
 

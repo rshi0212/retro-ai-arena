@@ -32,7 +32,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: rshi0212/rust-ai-emulator
-          ref: a8eb81c3ed297ca047f384b598fd95cfca29f260
+          ref: 374e7ffe777672f1ba6a05fca27c3e7400cc00a5
           path: target/rae
           persist-credentials: false
       - name: Exercise real subprocess, save, replay and reject modified evidence
@@ -55,15 +55,27 @@ jobs:
           fi
           grep -F 'replay diverged at boundary 1' target/altered.err
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        if: github.ref == 'refs/heads/dev/eighth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         with:
           python-version: '3.12'
       - name: Optional CPU language model trial
-        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        if: github.ref == 'refs/heads/dev/eighth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         run: |
           python3 -m venv target/cpu
           target/cpu/bin/python -m pip install --only-binary=:all: -r examples/cpu-requirements.txt
           sh examples/fetch-smollm.sh
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          target/cpu/bin/python examples/plan_cpu.py target/debug/arena-studio target/rae/target/release/rae-host target/smollm target/planning
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, re, base64, zlib
+          reports=[json.loads(re.search(r'id="plans">(.+?)</script>', Path('target/planning/'+s+'.html').read_text())[1]) for s in ('dock','pulse')]
+          raw=base64.b64encode(zlib.compress(json.dumps(reports).encode(),9)).decode()
+          print('PLAN_START')
+          for i in range(0,len(raw),100):
+              print(raw[i:i+100])
+          print('PLAN_STOP')
+          PY
           target/cpu/bin/python examples/cpu_trial.py target/debug/arena-studio target/rae/target/debug/rae-host target/smollm target/real.html --echo
           python3 tests/browser_smoke.py target/real.html cpu
       - name: Survey anonymous cartridges across cold starts and both observation channels

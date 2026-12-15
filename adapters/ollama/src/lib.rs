@@ -110,11 +110,10 @@ impl Chat {
         request
     }
 
-    fn request(&mut self, view: &Observation, png: Option<&[u8]>) -> Result<u8, String> {
+    fn send(&mut self, payload: Value) -> Result<Vec<u8>, String> {
         if self.remaining == 0 {
             return Err("model request budget exhausted".into());
         }
-        let payload = self.payload(view, png);
         self.remaining -= 1;
         let request = match &self.target {
             Target::Loopback(port) => self.agent.post(format!("http://127.0.0.1:{port}/api/chat")),
@@ -139,6 +138,15 @@ impl Chat {
             .limit(65536)
             .read_to_vec()
             .map_err(|_| "Ollama response too large or unreadable")?;
+        Ok(bytes)
+    }
+
+    fn request(&mut self, view: &Observation, png: Option<&[u8]>) -> Result<u8, String> {
+        if self.remaining == 0 {
+            return Err("model request budget exhausted".into());
+        }
+        let payload = self.payload(view, png);
+        let bytes = self.send(payload)?;
         let mask = parse(&bytes)?;
         let nonzero: Vec<_> = view
             .ram
@@ -180,7 +188,7 @@ struct Action {
     buttons: u8,
 }
 
-fn parse(bytes: &[u8]) -> Result<u8, String> {
+fn content(bytes: &[u8]) -> Result<String, String> {
     let v: Value = serde_json::from_slice(bytes).map_err(|_| "invalid Ollama response")?;
     if v["done"] != true || !v["error"].is_null() || !v["message"]["tool_calls"].is_null() {
         return Err("incomplete or unsupported Ollama response".into());
@@ -191,8 +199,13 @@ fn parse(bytes: &[u8]) -> Result<u8, String> {
     if !message.trim_start().starts_with('{') {
         return Err("action must be an object".into());
     }
+    Ok(message.to_owned())
+}
+
+fn parse(bytes: &[u8]) -> Result<u8, String> {
+    let message = content(bytes)?;
     let Action { buttons } =
-        serde_json::from_str(message).map_err(|_| "model must return one JSON action")?;
+        serde_json::from_str(&message).map_err(|_| "model must return one JSON action")?;
     if !legal(buttons) {
         return Err("invalid button mask".into());
     }
@@ -245,5 +258,64 @@ mod tests {
         assert!(Chat::cloud("name", "x\ny".into(), 16).is_err());
         assert!(Chat::local("model:cloud", 11434, 16).is_err());
         assert!(Chat::local("model", 11434, 17).is_err());
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pick {
+    choice: usize,
+}
+
+fn parse_pick(bytes: &[u8], limit: usize) -> Result<usize, String> {
+    let msg = content(bytes)?;
+    let pick: Pick = serde_json::from_str(&msg).map_err(|_| "invalid planner response")?;
+    if pick.choice >= limit {
+        return Err("planner index outside menu".into());
+    }
+    Ok(pick.choice)
+}
+
+impl arena_model::Planner for Chat {
+    fn choose(
+        &mut self,
+        turn: usize,
+        options: &[arena_model::Candidate],
+    ) -> Result<usize, String> {
+        if !(2..=8).contains(&options.len()) || turn == 0 || turn > 16 {
+            return Err("invalid planning menu".into());
+        }
+        let mut entries = Vec::new();
+        let mut pictures = Vec::new();
+        for (i, choice) in options.iter().enumerate() {
+            if choice.route.len() > 48 || choice.ram.len() > RAM_BYTES || !choice.route.iter().copied().all(legal) {
+                return Err("invalid planning observation".into());
+            }
+            entries.push(json!({"index":i,"route":choice.route,"ram":choice.ram,"pixels":choice.pixels}));
+            if let Some(img) = &choice.image {
+                pictures.push(STANDARD.encode(img));
+            }
+        }
+        let system = r#"Reach the finish of an unfamiliar game quickly. Choose one pending state to investigate next. Each route is a sequence of button masks from the start: 0 wait, 1 A, 2 B, 4 Select, 8 Start, 16 Up, 32 Down, 64 Left, 128 Right. RAM lists stable nonzero [address,value] pairs. Pixels counts changed stable pixels versus the start. Optional images follow the menu order. A controller will try each single button and wait from your chosen state. Reply with only {"choice":0} replacing 0 by the chosen index."#;
+        let state = json!({"turn":turn,"options":entries});
+        let mut user = json!({"role":"user","content":state.to_string()});
+        if !pictures.is_empty() {
+            if pictures.len()!=options.len() {
+                return Err("inconsistent planning images".into());
+            }
+            user["images"] = json!(pictures);
+        }
+        let payload = json!({"model":self.model,"stream":false,
+            "messages":[{"role":"system","content":system},user]});
+        parse_pick(&self.send(payload)?,options.len())
+    }
+}
+
+#[test]
+fn choices_are_strict_and_cannot_inject_an_input() {
+    let pick = |s: &str| parse_pick(&json!({"done":true,"message":{"content":s}}).to_string().into_bytes(),2);
+    assert_eq!(pick(r#"{"choice":1}"#),Ok(1));
+    for s in [r#"{"choice":2}"#, r#"{"choice":0,"buttons":4}"#,r#"{"choice":-1}"#,r#"{"choice":1,"choice":0}"#,"[0]"] {
+        assert!(pick(s).is_err());
     }
 }

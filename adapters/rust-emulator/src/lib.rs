@@ -93,6 +93,33 @@ impl Host {
         Ok(host)
     }
 
+    /// One normal session command, equivalent to stepping each mask once.
+    pub fn route(&mut self, keys: &[u8]) -> Result<(), String> {
+        if keys.is_empty()
+            || keys.len() > 48
+            || self.boundary + keys.len() as u32 > LIMIT
+            || !keys.iter().copied().all(legal)
+        {
+            return Err("invalid route".into());
+        }
+        let hex: String = keys.iter().map(|b| format!("{b:02x}")).collect();
+        let n = self.boundary;
+        let end = n + keys.len() as u32;
+        self.send(&format!("ROUTE {n} {n} {hex}"))?;
+        self.expect(&format!("ROUTED {n} {end}"))?;
+        self.boundary = end;
+        Ok(())
+    }
+
+    /// Capture the terminal observation and require a complete host replay.
+    pub fn probe(mut self, keys: &[u8]) -> Result<Vec<u8>, String> {
+        self.route(keys)?;
+        let mut sample = self.observe()?.ram.to_vec();
+        sample.extend(self.video()?);
+        self.seal()?;
+        Ok(sample)
+    }
+
     /// Snapshot of the current boundary. No controller state or time advances.
     pub fn video(&mut self) -> Result<Vec<u8>, String> {
         if self.boundary == 0 {
