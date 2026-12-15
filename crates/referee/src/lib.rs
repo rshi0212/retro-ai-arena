@@ -27,3 +27,9 @@ pub fn challenge(run: &Verified<'_>, id: u8) -> Verdict {
     let offset = 0x80 + 3 * usize::from(id >> 3);
     judge(run, |ram| ram[offset] >= 6)
 }
+
+/// Only the judge knows the state address of the public QUEST/1 fixture.
+pub fn quest(run: &Verified<'_>, id: u8) -> Verdict {
+    let offset = 8 + usize::from(id % 16);
+    judge(run, |ram| ram[offset] == 11)
+}

@@ -12,4 +12,4 @@ for item in tokenizer.json onnx/model_quantized.onnx; do
     fi
 done
 echo '0fab87142e3eb1fcacb881f8282e7473e62ad66920c347b81f088da6fda2da37  model_quantized.onnx' | sha256sum -c -
-sha256sum tokenizer.json
+echo '7d27c493c729a66ecefc837280b05d948b1ed50d130eebdbf911b1b36cf38ed7  tokenizer.json' | sha256sum -c -

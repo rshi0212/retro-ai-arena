@@ -3,6 +3,12 @@ name: Rust workspace
 on:
   push:
     branches: [main, "dev/**"]
+  workflow_dispatch:
+    inputs:
+      cpu_trial:
+        description: Run the optional SmolLM2 CPU match
+        type: boolean
+        default: false
   pull_request:
     branches: [main]
 
@@ -26,7 +32,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: rshi0212/rust-ai-emulator
-          ref: 03752394b4feef6b7e2e7f101855fc20bf6d5fa2
+          ref: f4cf6152648179b10fd1c1c5c83888081f61b7ec
           path: target/rae
           persist-credentials: false
       - name: Exercise real subprocess, save, replay and reject modified evidence
@@ -49,16 +55,18 @@ jobs:
           fi
           grep -F 'replay diverged at boundary 1' target/altered.err
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        if: github.ref == 'refs/heads/dev/sixth-round' && contains(github.event.head_commit.message, '[cpu-trial]')
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         with:
           python-version: '3.12'
       - name: Optional CPU language model trial
-        if: github.ref == 'refs/heads/dev/sixth-round' && contains(github.event.head_commit.message, '[cpu-trial]')
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         run: |
           python3 -m venv target/cpu
           target/cpu/bin/python -m pip install --only-binary=:all: -r examples/cpu-requirements.txt
           sh examples/fetch-smollm.sh
-          ORIGINAL_SAMPLE=1 target/cpu/bin/python examples/cpu_trial.py target/debug/arena-studio target/rae/target/debug/rae-host target/smollm target/real.html --echo
+          target/cpu/bin/python examples/cpu_trial.py target/debug/arena-studio target/rae/target/debug/rae-host target/smollm target/real.html --echo
+      - name: Verify long exploration, visual events and cold route replay
+        run: QUEST_SAMPLE=1 python3 tests/quest_smoke.py
       - name: Verify offline export, loopback model and spectator HTTP
         run: python3 tests/watch_smoke.py
       - name: Play challenge trials, test slow models and check cohort isolation

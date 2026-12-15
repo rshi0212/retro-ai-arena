@@ -28,6 +28,9 @@ class Decoder:
         path = root / "model_quantized.onnx"
         if hashlib.sha256(path.read_bytes()).hexdigest() != SHA:
             raise ValueError("unexpected model digest")
+        digest = hashlib.sha256((root / "tokenizer.json").read_bytes()).hexdigest()
+        if digest != "7d27c493c729a66ecefc837280b05d948b1ed50d130eebdbf911b1b36cf38ed7":
+            raise ValueError("unexpected tokenizer digest")
         self.tokenizer = Tokenizer.from_file(str(root / "tokenizer.json"))
         self.digits = [self.tokenizer.token_to_id(str(n)) for n in range(len(MASKS))]
         if None in self.digits or len(set(self.digits)) != len(MASKS):
@@ -117,14 +120,6 @@ def run(args):
     with args.output.with_suffix(".json").open("x") as report:
         json.dump(record, report, indent=2)
     print("CPU trial passed:", json.dumps(record, separators=(",", ":")))
-    if os.environ.get("ORIGINAL_SAMPLE"):
-        import base64
-        import zlib
-        raw = base64.b64encode(zlib.compress(json.dumps(data).encode(), 9)).decode()
-        print("CPU_SAMPLE_START")
-        for i in range(0, len(raw), 100):
-            print(raw[i:i+100])
-        print("CPU_SAMPLE_STOP")
 
 
 if __name__ == "__main__":

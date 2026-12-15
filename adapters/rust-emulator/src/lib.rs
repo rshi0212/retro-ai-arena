@@ -33,6 +33,10 @@ impl Host {
         Self::start(path, Some(("LAB", id)), None)
     }
 
+    pub fn quest(path: &Path, id: u8) -> Result<Self, String> {
+        Self::start(path, Some(("QUEST", id)), None)
+    }
+
     pub fn echo(path: &Path, id: u8) -> Result<Self, String> {
         Self::start(path, Some(("ECHO", id)), None)
     }

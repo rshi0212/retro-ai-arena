@@ -91,7 +91,32 @@ fn check_echo(id: u8, key: u8, offset: usize) {
         Verdict::Cleared {boundary, ..} if boundary as usize == 6 + lag));
 }
 
+fn check_quest(id: u8) -> (u32, usize) {
+    use arena_training::explorer::Explorer;
+    let cart = load(&rae_nes::quest_image(id)).unwrap();
+    let cold = || Long(Console(Nes::cold(cart.clone()), 0));
+    let mut agent = Explorer::default();
+    let trial = capture(cold(), 256, |v| agent.decide(v)).unwrap();
+    let path = agent.proposal().unwrap_or_else(|| panic!("missing proposal for {id}"));
+    let t = capture(cold(), path.len() as u32, |v| Ok(path[v.boundary as usize])).unwrap();
+    let checked = verify(cold(), &t).unwrap();
+    assert_eq!(path.len(), 11);
+    assert!(matches!(arena_referee::quest(&checked, id), Verdict::Cleared { boundary: 11, .. }));
+    let first = verify(cold(), &trial).unwrap();
+    let Verdict::Cleared { boundary, .. } = arena_referee::quest(&first, id) else { panic!("not reached") };
+    (boundary, agent.states())
+}
+
+struct Long(Console);
+
+impl Environment for Long {
+    fn observe(&mut self) -> Result<Observation, String> { self.0.observe() }
+    fn advance(&mut self, buttons: u8) -> Result<Observation, String> { self.0.advance(buttons) }
+    fn seal(self) -> Result<(), String> { Ok(()) }
+}
+
 fn main() {
+    let mut first = vec![];
     let mut discovered = std::collections::BTreeSet::new();
     let mut completions = [0u32; 3];
     for id in 0..=255 {
@@ -125,10 +150,13 @@ fn main() {
         discovered.insert((effect.offset, effect.button));
         check_lab(id, effect.button);
         check_echo(id, effect.button, effect.offset);
+        first.push(check_quest(id).0);
     }
     assert_eq!(completions, [0, 0, 256]);
     assert_eq!(discovered.len(), 256);
     println!("LAB matrix passed: 256 visual trials, 1280 matched fields, 256 warm clears on frame 6");
+    first.sort_unstable();
+    println!("QUEST passed: 256 routes of 11 frames, first clears min {} middle {}..{} max {}", first[0],first[127],first[128],first[255]);
     println!("ECHO passed: 256 fitted keys, offsets and delays, 256 independently replayed routes");
     println!("Matrix passed: 256 variants, clears by round {completions:?}, all clears on frame 6");
 }

@@ -1,4 +1,5 @@
 mod competition;
+mod journey;
 mod options;
 mod standings;
 mod study;
@@ -10,6 +11,9 @@ use std::sync::{Arc, Mutex};
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.get(1).is_some_and(|s| matches!(s.as_str(),"--quest"|"--explore-rom")) {
+        return journey::run(&args);
+    }
     if let [host, flag, file, tail @ ..] = args.as_slice() {
         if flag == "--inspect-rom" {
             let skip = match tail {
