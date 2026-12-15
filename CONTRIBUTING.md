@@ -2,7 +2,7 @@
 
 [返回首页](README.md)
 
-现阶段欢迎改进包边界、模块职责、协议文档和测试计划。实现范围见[离线实验](docs/first-round.md)与[观赛及模型接入](docs/second-round.md)。请先运行 `cargo build --workspace --locked`，再运行 `cargo test --workspace --frozen`，涉及进程协议或判据的改动还应复核运行结果和篡改样本。
+现阶段欢迎改进包边界、模块职责、协议文档和测试计划。实现范围见[离线实验](docs/first-round.md)、[观赛及模型接入](docs/second-round.md)和[多局探索](docs/third-round.md)。请先运行 `cargo build --workspace --locked`，再运行 `cargo test --workspace --frozen`，涉及进程协议或判据的改动还应复核运行结果和篡改样本。
 
 ## 调整工作区
 

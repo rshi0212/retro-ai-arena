@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [工作区清单](../Cargo.toml) · [模块设计](modules.md) · [比赛规则](rules.md)
 
-工作区包含 17 个通用库包、4 个适配器包和 2 个应用。已实现的部分见[首轮实验](first-round.md)及[第二轮观赛](second-round.md)，其他包仍保留设计边界。以下按编译依赖说明边界，箭头从使用方指向依赖项。运行时的数据流见[系统架构](architecture.md)。
+工作区包含 17 个通用库包、4 个适配器包和 3 个应用。已实现的部分见[首轮实验](first-round.md)、[第二轮观赛](second-round.md)和[第三轮探索赛](third-round.md)，其他包仍保留设计边界。以下按编译依赖说明边界，箭头从使用方指向依赖项。运行时的数据流见[系统架构](architecture.md)。
 
 ## 选手与环境
 
@@ -47,24 +47,24 @@ flowchart TD
 | [`arena-plugins`](../crates/plugins/src/lib.rs) | 定义插件身份、依赖和版本协商边界 | 无 |
 | [`arena-security`](../crates/security/src/lib.rs) | 定义权限校验、资源隔离和拒绝事件 | `arena-protocol` |
 | [`arena-environment`](../crates/environment/src/lib.rs) | 将模拟器能力收窄成比赛许可的观察与操作 | `arena-protocol` |
-| [`arena-rust-emulator`](../adapters/rust-emulator/src/lib.rs) | 接入原创 Rust 模拟器的逐步诊断接口 | `arena-environment`、`arena-protocol` |
+| [`arena-rust-emulator`](../adapters/rust-emulator/src/lib.rs) | 连接诊断与变体进程，共享 PNG 编码 | `arena-environment`、`arena-protocol` |
 | [`arena-model`](../crates/model/src/lib.rs) | 统一模型能力、请求和错误的边界 | `arena-protocol` |
 | [`arena-local-model`](../adapters/local-model/src/lib.rs) | 连接本机 Ollama | `arena-ollama` |
 | [`arena-online-model`](../adapters/online-model/src/lib.rs) | 加载云端凭据并选择托管服务 | `arena-ollama` |
 | [`arena-ollama`](../adapters/ollama/src/lib.rs) | 管理聊天协议、可选画面、预算及合法按键 | `arena-model`、`arena-protocol` |
 | [`arena-agent`](../crates/agent/src/lib.rs) | 组织选手决策、实验与隔离的任务记忆 | `arena-model`、`arena-protocol` |
-| [`arena-training`](../crates/training/src/lib.rs) | 隔离获准的经验积累与权重更新 | `arena-protocol` |
+| [`arena-training`](../crates/training/src/lib.rs) | 对齐空输入局与试键局，发现稳定按键效果 | `arena-protocol` |
 | [`arena-competition`](../crates/competition/src/lib.rs) | 冻结赛制、运行节奏与预算清单 | `arena-plugins`、`arena-protocol` |
 | [`arena-metering`](../crates/metering/src/lib.rs) | 记录每次尝试的耗时、用量与计价依据 | `arena-protocol`、`arena-results` |
 | [`arena-replay`](../crates/replay/src/lib.rs) | 界定可独立复核的证据包 | `arena-protocol` |
 | [`arena-referee`](../crates/referee/src/lib.rs) | 从封存证据产生事实与复核意见 | `arena-replay`、`arena-results` |
 | [`arena-scoring`](../crates/scoring/src/lib.rs) | 只依据已裁决的事实与计量摘要计算指标 | `arena-results` |
-| [`arena-benchmark`](../crates/benchmark/src/lib.rs) | 定义基准任务集、分组和统计口径 | `arena-results`、`arena-scoring` |
+| [`arena-benchmark`](../crates/benchmark/src/lib.rs) | 分组计算首次完成和最短路线排行 | `arena-results`、`arena-scoring` |
 | [`arena-storage`](../crates/storage/src/lib.rs) | 区分证据、私有经验和可公开成绩的存储边界 | `arena-protocol`、`arena-results` |
-| [`arena-runtime`](../crates/runtime/src/lib.rs) | 组织任务调度与比赛实例生命周期 | `arena-competition`、`arena-environment`、`arena-metering`、`arena-plugins`、`arena-protocol`、`arena-replay`、`arena-security` |
+| [`arena-runtime`](../crates/runtime/src/lib.rs) | 控制帧截止、迟到动作、独立重放和比赛实例生命周期 | `arena-competition`、`arena-environment`、`arena-metering`、`arena-plugins`、`arena-protocol`、`arena-replay`、`arena-security` |
 | [`arena-api`](../crates/api/src/lib.rs) | 定义管理接口和只读客户端视图 | `arena-protocol`、`arena-results` |
 
-[arena-demo](../apps/demo/src/main.rs) 只负责装配实验并调用各阶段。依赖清单见[应用包](../apps/demo/Cargo.toml)。[arena-watch](../apps/watch/src/main.rs) 装配观赛、PNG、只读服务与模型。依赖清单见[观赛包](../apps/watch/Cargo.toml)。通用库包不依赖这两个应用。
+[arena-demo](../apps/demo/src/main.rs) 只负责装配实验并调用各阶段。依赖清单见[应用包](../apps/demo/Cargo.toml)。[arena-watch](../apps/watch/src/main.rs) 装配观赛、PNG、只读服务与模型。依赖清单见[观赛包](../apps/watch/Cargo.toml)。[arena-league](../apps/league/src/main.rs) 组织多局试验、独立复核与分组报告。依赖清单见[探索赛包](../apps/league/Cargo.toml)。通用库包不依赖这三个应用。
 
 ## 新增模块时从哪里开始
 

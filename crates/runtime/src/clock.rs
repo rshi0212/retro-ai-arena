@@ -94,7 +94,12 @@ impl Clock {
                 let due = origin + self.pace.deadline(self.next + 1).unwrap();
                 if *busy {
                     match receive.try_recv() {
-                        Ok(_) => *busy = false, // Previous frame expired.
+                        Ok((_, _, expired)) => {
+                            // Discard a stale action. A transport or protocol error
+                            // must still stop us from sending another request.
+                            expired?;
+                            *busy = false;
+                        }
                         Err(TryRecvError::Empty) => {}
                         Err(TryRecvError::Disconnected) => {
                             return Err("decision worker closed".into())
@@ -110,8 +115,9 @@ impl Clock {
                     match receive.recv_timeout(due.saturating_duration_since(Instant::now())) {
                         Ok((boundary, finished, answer)) => {
                             *busy = false;
+                            let response = answer?;
                             if boundary == self.next && finished <= due {
-                                chosen = Some(answer?);
+                                chosen = Some(response);
                             }
                         }
                         Err(RecvTimeoutError::Timeout) => {}

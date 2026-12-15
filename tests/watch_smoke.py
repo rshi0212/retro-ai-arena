@@ -113,6 +113,18 @@ def test_http():
     print("Read-only spectator passed: HTML, verified idle replay, POST denied")
 
 
+def test_realtime(root):
+    out = root / "realtime.html"
+    run("--right", "--fps", "10", "--export", out)
+    data = read_recording(out)
+    assert data["fps"] == 10 and data["status"] == "verified"
+    assert data["frames"][-1]["us"] >= 1590000
+    assert data["finish"] is not None and data["finish"] >= 6
+    assert data["misses"] == sum(f["buttons"] == 0 for f in data["frames"])
+    assert sum(f["buttons"] == 128 for f in data["frames"][:data["finish"]]) == 6
+    print("Realtime passed: 16 absolute slots at 10 fps, motion and independent video replay")
+
+
 def test_video_divergence(root):
     # Leave inputs and RAM untouched. Only the second host reports one
     # different palette index, and only at boundary nine.
@@ -172,6 +184,7 @@ if __name__ == "__main__":
         test_export(root)
         subprocess.run(["python3", "tests/browser_smoke.py", str(root / "probe.html")],
                        check=True, timeout=35)
+        test_realtime(root)
         test_video_divergence(root)
         test_model(root)
         test_http()

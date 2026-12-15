@@ -3,7 +3,7 @@ use arena_competition::pacing::Pace;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-const USAGE: &str = "arena-league HOST [--challenge 0..255] [--rounds 1..8] [--fps 1..60] [--baselines] [--local MODEL]... [--cloud MODEL]... [--ollama-port PORT] [--vision] [--out NEW_DIR]";
+const USAGE: &str = "arena-league HOST [--challenge 0..255] [--rounds 1..8] [--fps 1..60] [--baselines] [--local MODEL]... [--cloud MODEL]... [--ollama-port PORT] [--vision] [--out NEW_DIR] | arena-league HOST --challenge ID --verify FILE";
 
 pub struct Options {
     pub host: PathBuf,
