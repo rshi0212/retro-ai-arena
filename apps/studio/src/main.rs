@@ -1,5 +1,6 @@
 mod competition;
 mod journey;
+mod learn;
 mod options;
 mod planning;
 mod standings;
@@ -13,6 +14,9 @@ use std::sync::{Arc, Mutex};
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.get(1).is_some_and(|s| s == "--learn-rom") {
+        return learn::run(&args);
+    }
     if args.get(1).is_some_and(|s| s == "--plan-rom") {
         return planning::run(&args);
     }

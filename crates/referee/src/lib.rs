@@ -40,6 +40,8 @@ pub fn field_profile(sha: &str) -> Option<&'static str> {
     match sha {
         "7acf363a6a1561892509f3c96f277442b84ae420b039e9702436aac9df7b94c2" => Some("Dock 37"),
         "c40912f62cc06e8235ff0111a1941a6366fb52c2c51ee91d9a2b2f3a944c0d13" => Some("Pulse 37"),
+        "b226e493abff8e2b6d10e7116dcb2ebf88a14687e2dc22f46c30a4cce7c6db74" => Some("Relay 37"),
+        "77d512dc902fa45080a6df60e54103d6801d637ecd4e4327973d326d7af6b21b" => Some("Relay 165"),
         _ => None,
     }
 }
