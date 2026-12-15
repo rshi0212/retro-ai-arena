@@ -1,1 +1,177 @@
-<!doctype html><meta charset="utf-8"><script type="application/json" id="quest">__REPORT__</script>
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>两关试飞 · Retro AI Arena</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#071121;--panel:#101f36;--muted:#a5b7d3;--line:#2a3f5c;--aqua:#63edce;--gold:#ffd580;--rose:#ff928e;--blue:#91b8ff;--mono:ui-monospace,Consolas,monospace}
+body{margin:0;background:radial-gradient(ellipse at 0 2%,#173863,transparent 53%),var(--bg);color:#eef5ff;min-height:100vh;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1100px,100%);margin:auto;padding:0 26px 28px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,4vw,34px);letter-spacing:1px;margin:2px 0}
+h2{font-size:16px}
+nav,header,.row,.controls,.brand,.legend,#tabs,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav,header,.row,footer{justify-content:space-between}
+nav{border-bottom:1px solid var(--line);padding:15px 0}
+header{padding:23px 0}
+.brand{font:700 16px var(--mono);letter-spacing:1px}
+.brand svg{width:37px}
+.tag,code,b,.metric strong{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tag{color:var(--blue);letter-spacing:1.6px;font-size:12px}
+small,p,footer,.legend{color:var(--muted);font-size:13px}
+.ok{border-radius:25px;background:#0e3539;color:var(--aqua);border:1px solid #26635d;padding:4px 12px;font-size:12px}
+button,select{border-radius:8px;border:1px solid #395777;background:#1a3050;color:inherit;padding:7px 13px;font:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button:hover:enabled,select:hover{border-color:var(--aqua)}
+button:disabled{opacity:.4;cursor:default}
+#tabs{padding:4px;background:#091629;border:1px solid var(--line);border-radius:11px;gap:4px}
+#tabs button{border-color:transparent;background:transparent;color:var(--muted)}
+#tabs [aria-pressed=true],#play{color:#072332;background:var(--aqua);font-weight:700}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.metric,section{background:var(--panel);border:1px solid var(--line);border-radius:14px;min-width:0;overflow:hidden}
+.metric{padding:12px 17px}
+.metric strong{display:block;font-size:26px;color:var(--aqua);line-height:1.35}
+.metric:nth-child(3) strong{color:var(--rose)}
+.metric:nth-child(4) strong{color:var(--gold)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px}
+.head,.under{padding:12px 16px}
+.head{border-bottom:1px solid var(--line)}
+.stage{display:grid;place-items:center;background:#050d1b;min-height:230px}
+#screen{width:min(100%,395px);height:auto;aspect-ratio:256/240;image-rendering:pixelated}
+#counter,#key{color:var(--aqua)}
+#phase{color:var(--gold);font-weight:650}
+#events{height:318px;overflow:auto;padding:3px 12px;scrollbar-color:#365575 transparent}
+#events button{display:grid;grid-template-columns:72px 1fr auto;gap:6px;align-items:center;padding:9px 10px;text-align:left;width:100%;background:transparent;border:1px solid transparent;border-bottom-color:var(--line);border-radius:6px}
+#events button:hover,#events button[aria-current=true]{border:1px solid #45968e;background:#123b42}
+#events span{font:13px var(--mono);color:var(--blue)}
+#events em{color:var(--muted);font-size:12px;font-style:normal}
+[data-kind=fall]{color:var(--rose)}
+[data-kind=return],[data-kind=clear]{color:var(--aqua)}
+[data-kind=stage]{color:var(--gold)}
+#caption{padding:12px 16px;border-top:1px solid var(--line)}
+.timeline{margin-top:16px;padding:15px 18px}
+.legend{gap:14px}
+.legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:currentColor;margin-right:5px}
+#plot{margin-top:10px;width:100%;height:88px;display:block;cursor:crosshair}
+#seek{display:block;width:100%;accent-color:var(--aqua);margin:2px 0;cursor:pointer}
+.controls{margin-top:10px;gap:7px}
+.controls button,.controls select{min-height:39px}
+#play{min-width:84px}
+#note{margin-left:auto}
+#steps{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+#steps button{font-weight:600}
+#steps button span{color:var(--blue);font:12px var(--mono);margin-right:8px}
+#steps button[aria-current=true]{background:#144242;border-color:var(--aqua)}
+footer{padding-top:17px}
+[hidden]{display:none!important}
+@media(max-width:770px){main{padding:0 14px 20px}.grid{grid-template-columns:1fr}.metric{padding:10px 12px}#events{height:180px}header{padding:15px 0}.head,.under,.timeline{padding:11px 13px}#screen{width:min(100%,350px)}.grid{gap:11px}.timeline{margin-top:11px}#note{width:100%}}
+@media(max-width:520px){main{padding:0 10px 18px}.metrics{grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}.metric strong{font-size:22px}.brand{font-size:13px;gap:5px}.brand svg{width:26px}.ok{padding:3px 7px}small,p,.legend,footer{font-size:12px}.controls button,.controls select{padding:6px 9px}.controls{gap:5px}#events button{grid-template-columns:56px 1fr auto;padding:9px 5px}#tabs button{padding:6px 10px}}
+</style>
+<main>
+<nav><div class="brand"><svg viewBox="0 0 42 32" fill="none" aria-hidden="true"><circle cx="21" cy="16" r="12" fill="#799bfc"/><path d="M9 15a12 12 0 0 1 22-6L10 21Z" fill="#bed1ff"/><ellipse cx="21" cy="16" rx="21" ry="5" transform="rotate(-28 21 16)" stroke="#63edce" stroke-width="2"/><circle cx="34" cy="4" r="2" fill="#ffd580"/></svg>RETRO AI ARENA</div><div class="ok">●　已独立复核</div></nav>
+<header><div><div class="tag" id="tag"></div><h1>两关试飞 · 路线复盘</h1><p id="intro"></p></div><div id="tabs" aria-label="选择回放"></div></header>
+<div class="metrics">
+<div class="metric"><small>本局总帧数</small><strong id="total"></strong></div>
+<div class="metric"><small>首次达标帧</small><strong id="finish"></strong></div>
+<div class="metric"><small>失败次数</small><strong id="falls"></strong></div>
+<div class="metric"><small>关卡切换次数</small><strong id="stages"></strong></div></div>
+<div class="grid">
+<section>
+<div class="row head"><h2>模拟器回放</h2><code id="counter"></code></div>
+<div class="stage"><img id="screen" width="256" height="240" alt="试飞画面"></div>
+<div class="row under"><span id="phase"></span><span>输入　<b id="key"></b></span><small id="coords"></small></div>
+</section>
+<section>
+<div class="row head"><h2>画面事件</h2><small>点击定位对应帧</small></div>
+<div id="events"></div>
+<p id="caption">观赛台根据飞船、生命和关卡标记识别事件。训练策略只读取 RAM，裁判在重放后核对通关帧。</p>
+</section></div>
+<section class="timeline">
+<div class="row"><h2>飞行进度</h2><div class="legend"><span style="color:var(--blue)">得分</span><span data-kind="fall">失败</span><span data-kind="stage">换关</span><span data-kind="clear">达标</span></div></div>
+<canvas id="plot" width="1600" height="140" aria-label="逐帧得分和事件"></canvas>
+<input id="seek" type="range" min="0" value="0" aria-label="回放位置">
+<div id="steps"></div>
+<div class="controls"><button id="play">▶ 播放</button><button id="prev" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button>
+<select id="speed" aria-label="回放速度"><option value="500">2 帧/秒</option><option value="125" selected>8 帧/秒</option><option value="50">20 帧/秒</option><option value="17">60 帧/秒</option></select>
+<button id="goal">跳到达标帧</button><small id="note"></small></div>
+</section>
+<footer><span>QUEST/1 · 原创公开样本</span><span>键盘 ← → 切帧　空格播放或暂停</span></footer>
+</main>
+<script type="application/json" id="quest">__REPORT__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('quest').textContent);
+const labels={explore:'自主探索',short:'精简路线',recall:'经验复用'};
+const phases={menu:'开始菜单',play:'飞行中',fall:'失败',clear:'已达标'};
+const kinds={menu:'开始菜单',start:'进入游戏',stage:'切换关卡',fall:'飞行失败',return:'重新出发',clear:'到达终点'};
+const key=m=>['A','B','SELECT','START','↑','↓','←','→'].filter((_,i)=>m&(1<<i)).join(' + ')||'等待';
+let data,pos=0,timer=0,items=[];
+const pad=n=>String(n).padStart(3,'0');
+$('tag').textContent='NES / QUEST  '+pad(d.id);
+$('intro').textContent=d.recalled?'从本机记录读取手柄输入，重新启动并核对结果。':'自主探索发现 '+d.states+' 种 RAM 状态，排除 '+d.ignored.length+' 个自动变化的字节。';
+const add=(to,tag,txt)=>{const el=document.createElement(tag);el.textContent=txt;to.append(el);return el};
+function plot(){
+ const c=$('plot').getContext('2d'),f=data.frames;
+ const x=i=>4+1592*i/Math.max(1,f.length-1),y=i=>126-f[i].score*11;
+ c.clearRect(0,0,1600,140);c.fillStyle='#09172a';c.fillRect(0,0,1600,140);
+ c.fillStyle='#243955';for(let i=0;i<=10;i+=5)c.fillRect(0,126-i*11,1600,2);
+ c.beginPath();c.moveTo(x(0),y(0));for(let i=1;i<f.length;i++){c.lineTo(x(i),y(i-1));c.lineTo(x(i),y(i))}
+ c.strokeStyle='#91b8ff';c.lineWidth=3;c.stroke();
+ f.forEach((row,i)=>{const color={fall:'#ff928e',stage:'#ffd580',clear:'#63edce'}[row.event];if(color){c.fillStyle=color;c.fillRect(x(i)-3,4,6,132)}});
+ c.fillStyle='#fff';c.fillRect(x(pos)-2,0,4,140);c.beginPath();c.arc(x(pos),y(pos),7,0,Math.PI*2);c.fill();
+}
+function stop(){clearInterval(timer);timer=0}
+function render(){
+ const f=data.frames[pos];
+ $('screen').src='data:image/png;base64,'+d.images[f.image];
+ $('counter').textContent=pad(pos+1)+' / '+pad(data.frames.length);
+ $('phase').textContent=(f.stage?'第 '+f.stage+' 关 · ':'')+phases[f.phase];
+ $('key').textContent=key(f.mask);$('coords').textContent='X '+f.x+'　Y '+f.y+'　得分 '+f.score;
+ $('play').textContent=timer?'Ⅱ 暂停':pos+1===data.frames.length?'↻ 重播':'▶ 播放';
+ $('prev').disabled=pos===0;$('next').disabled=pos===data.frames.length-1;
+ $('seek').value=pos;
+ let active;for(const e of items)if(e.i<=pos)active=e;
+ for(const e of items)e.el.setAttribute('aria-current',String(e===active));
+ if(active){const b=active.el,box=$('events');if(b.offsetTop-box.offsetTop<box.scrollTop||b.offsetTop-box.offsetTop+b.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=b.offsetTop-box.offsetTop-40;}
+ Array.from($('steps').children).forEach((b,i)=>b.setAttribute('aria-current',String(i===pos)));
+ plot();
+}
+function jump(n){stop();pos=Math.max(0,Math.min(n,data.frames.length-1));render()}
+function play(){
+ if(timer){stop();render();return}
+ if(pos+1===data.frames.length)pos=0;
+ timer=setInterval(()=>{if(pos<data.frames.length-1)pos++;if(pos===data.frames.length-1)stop();render()},Number($('speed').value));render();
+}
+function choose(index){
+ stop();data=d.runs[index];pos=0;items=[];
+ Array.from($('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+ for(const id of ['falls','stages'])$(id).textContent=data[id];
+ $('finish').textContent=data.finish??'未达标';$('total').textContent=data.frames.length;
+ $('seek').max=data.frames.length-1;$('goal').disabled=!data.finish;
+ $('events').replaceChildren();$('steps').replaceChildren();
+ data.frames.forEach((f,i)=>{
+  const kind=f.event||(i===0?'menu':'');
+  if(kind){const el=add($('events'),'button','');el.dataset.kind=kind;el.onclick=()=>jump(i);items.push({i,el});
+   add(el,'span','#'+pad(i+1));add(el,'div',kinds[kind]);add(el,'em',f.stage?'第 '+f.stage+' 关':'等待输入');}
+  if(data.frames.length<=24){const b=add($('steps'),'button','');add(b,'span',i+1);b.append(key(f.mask));b.onclick=()=>jump(i)}
+ });
+ $('steps').hidden=!$('steps').children.length;
+ $('note').textContent=data.kind==='explore'?'本局用满探索预算，达标后仍记录输入。':'从规定起点重新执行全部按键。';
+ $('speed').value=data.kind==='explore'?'125':'500';
+ $('events').scrollTop=0;render();
+}
+d.runs.forEach((r,i)=>{add($('tabs'),'button',labels[r.kind]).onclick=()=>choose(i)});
+$('seek').oninput=e=>jump(+e.target.value);
+$('plot').onclick=e=>jump(Math.round(e.offsetX/$('plot').clientWidth*(data.frames.length-1)));
+$('goal').onclick=()=>jump(data.finish-1);$('play').onclick=play;$('prev').onclick=()=>jump(pos-1);$('next').onclick=()=>jump(pos+1);
+$('speed').onchange=()=>{if(timer){stop();play()}};
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,select')||e.code==='Space'&&e.target.matches('button'))return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();jump(pos+(e.key==='ArrowRight'?1:-1))}
+ if(e.code==='Space'){e.preventDefault();play()}
+});
+choose(0);
+</script></html>

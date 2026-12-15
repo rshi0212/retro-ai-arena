@@ -65,15 +65,18 @@ jobs:
           target/cpu/bin/python -m pip install --only-binary=:all: -r examples/cpu-requirements.txt
           sh examples/fetch-smollm.sh
           target/cpu/bin/python examples/cpu_trial.py target/debug/arena-studio target/rae/target/debug/rae-host target/smollm target/real.html --echo
+          python3 tests/browser_smoke.py target/real.html cpu
+      - name: Replay archived public CPU actions and test the telemetry view without weights
+        run: python3 tests/recorded_trial.py
       - name: Verify long exploration, visual events and cold route replay
-        run: QUEST_SAMPLE=1 python3 tests/quest_smoke.py
+        run: python3 tests/quest_smoke.py
       - name: Verify offline export, loopback model and spectator HTTP
         run: python3 tests/watch_smoke.py
       - name: Play challenge trials, test slow models and check cohort isolation
         run: python3 tests/league_smoke.py
       - name: Verify Studio, local cartridge probes and concurrent model endpoints
         run: python3 tests/studio_smoke.py
-      - name: Verify all 256 variants of CHALLENGE, LAB and ECHO
+      - name: Verify all 256 variants of CHALLENGE, LAB, ECHO and QUEST
         run: sh tests/paired.sh
       - name: Verify formatting
         if: always()

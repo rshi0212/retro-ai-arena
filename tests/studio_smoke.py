@@ -196,6 +196,12 @@ def inspect_rom(root):
     assert later["skip"] == 7 and later["weights"] == report["weights"]
     assert subprocess.run(STUDIO + ["--inspect-rom", path, "--skip", "3600"],
                           capture_output=True, timeout=5).returncode != 0
+    evidence = root / "local.rae"
+    command = STUDIO + ["--explore-rom",path,"--frames","96","--save",evidence]
+    long_run = json.loads(subprocess.check_output(command,timeout=30))
+    assert long_run["verified"] and long_run["finish"] is None and long_run["frames"]==96
+    assert long_run["states"] > 1 and evidence.read_bytes().startswith(b"RAEDIAG1")
+    assert subprocess.run(command, capture_output=True, timeout=5).returncode != 0
     assert path.read_bytes() == rom
     print("ROM passed: two independent effects, negative delta, ambiguous policy abstains")
 

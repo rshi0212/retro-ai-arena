@@ -95,6 +95,13 @@ footer{font-size:12px;gap:6px}
 .entry b{font:14px var(--mono);color:var(--gold)}
 .entry span{font-size:13px;overflow-wrap:anywhere}
 @media(max-width:490px){.review{padding:12px}.board{padding:10px}.entry button{font-size:13px}#metric{max-width:100%}}
+#model-bars{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;margin-top:12px}
+#model-bars div{border-radius:7px;background:#0a172a;text-align:center;padding:8px 4px;min-width:0;font:13px var(--mono)}
+#model-bars .chosen{outline:1px solid var(--mint);color:var(--mint)}
+#model-bars i{display:block;background:var(--blue);height:5px;border-radius:4px;margin:7px 0}
+#model-bars .chosen i{background:var(--mint)}
+#model-bars small{font:12px var(--mono)}
+@media(max-width:690px){#model-bars{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <main>
 <nav><div class="brand"><svg viewBox="0 0 42 32" aria-hidden="true"><circle cx="21" cy="16" r="12" fill="#7699fa"/><path d="M9 15a12 12 0 0 1 22-6L10 21Z" fill="#b2c9ff"/><ellipse cx="21" cy="16" rx="21" ry="5" transform="rotate(-28 21 16)" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="34" cy="4" r="2" fill="#ffd286"/></svg>RETRO AI ARENA <span>STUDIO</span></div><span id="badge" role="status">正在连接</span></nav>
@@ -102,6 +109,11 @@ footer{font-size:12px;gap:6px}
 <div class="cluster" id="admin" hidden><small id="remaining"></small><button class="accent" id="start" disabled>启动比赛</button></div></header>
 <p hidden id="message"></p>
 <div id="roster" aria-label="切换选手"></div>
+<section hidden id="cpu" class="card review">
+<div class="row"><h2>本地语言模型 · CPU 推理</h2><small id="latency"></small></div>
+<p>模型每帧从 9 个单键或等待选项中选择分数最高的一项。百分比只在这些候选项内归一化，不能表示通关概率。</p>
+<div id="model-bars"></div>
+</section>
 <section hidden id="study" class="card review">
  <div class="row"><h2>按键与内存变化</h2><small id="budget"></small></div>
  <p id="finding"></p><div id="evidence"></div>
@@ -192,8 +204,23 @@ $('sound').onclick=async()=>{
  }catch{silence();note('浏览器未能开始音频播放。')}
 };
 const slots=Array.from({length:16},(_,i)=>{const b=node($('frames'),'button',pad(i+1));b.disabled=true;b.onclick=()=>seek(i);return b});
+function decision(p,frame){
+ const trial=data.cpu;
+ const obs=trial&&p.group==='Local'&&trial.model===p.name&&trial.calls[step];
+ $('cpu').hidden=!obs;
+ if(!obs)return;
+ $('latency').textContent='第 '+frame.n+' 帧 · '+obs.tokens+' tokens · '+(obs.us/1000).toFixed(1)+' ms';
+ const top=Math.max(...obs.logits),weights=obs.logits.map(x=>Math.exp(x-top)),sum=weights.reduce((a,b)=>a+b,0);
+ $('model-bars').replaceChildren();
+ weights.forEach((v,i)=>{
+  const box=node($('model-bars'),'div',pretty(trial.masks[i]),trial.masks[i]===frame.buttons?'chosen':'');
+  node(box,'i','').style.width=100*v/sum+'%';
+  node(box,'small',(100*v/sum).toFixed(1)+'%');
+ });
+}
 function current(){
  const p=player(),f=p.frames[step],total=p.frames.length,checked=p.status==='verified';
+ decision(p,f);
  $('screen').hidden=!f;$('empty').hidden=!!f;
  if(f)$('screen').src='data:image/png;base64,'+f.png;
  $('counter').textContent=pad(step+1)+' / 16';

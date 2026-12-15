@@ -24,6 +24,41 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('quest')) {
+        check(get('screen').naturalWidth === 256, 'quest image');
+        check(get('tabs').children.length === 2 && get('total').textContent==='256', 'quest trials');
+        check(get('phase').textContent.includes('开始菜单'), 'menu');
+        get('events').querySelector('[data-kind=fall]').click();
+        check(get('phase').textContent.includes('失败'), 'fall');
+        get('events').querySelector('[data-kind=return]').click();
+        check(get('phase').textContent.includes('飞行中'), 'respawn');
+        get('events').querySelector('[data-kind=stage]').click();
+        check(get('phase').textContent.includes('第 2 关'), 'next leg');
+        get('tabs').children[1].click();
+        check(get('steps').children.length === 11 && get('key').textContent==='START','cold route');
+        get('goal').click();
+        check(get('phase').textContent.includes('已达标'), 'finish');
+        get('prev').click();
+        check(get('counter').textContent === '010 / 011', 'reverse step');
+        get('play').click();
+        check(get('play').textContent.includes('暂停'),'quest play');
+        get('play').click();
+        check(doc.documentElement.scrollWidth <= width, 'route overflow ' + width);
+        frame.remove();
+        continue;
+      }
+      if (get('cpu') && JSON.parse(get('match').textContent).cpu) {
+        get('roster').children[0].click();
+        check(!get('cpu').hidden && get('model-bars').children.length === 9, 'nine action logits');
+        get('frames').children[7].click();
+        check(get('latency').textContent.includes('第 8 帧'), 'latency follows frame');
+        check(get('model-bars').querySelector('.chosen').textContent.startsWith(get('key').textContent),
+              'selected action matches replay');
+        get('roster').children[1].click();
+        check(get('cpu').hidden, 'telemetry isolated from baseline');
+        frame.remove();
+        continue;
+      }
       if (get('roster')) {
         check(get('admin').hidden, 'offline controls');
         check(get('screen').naturalWidth === 256, 'studio PNG');
@@ -115,7 +150,13 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["studio"]:
+    if sys.argv[2:] == ["quest"]:
+        assert 'id="quest"' in Path(sys.argv[1]).read_text()
+        print("Quest UI passed: 7 widths, live frame events, route selection, verified finish")
+    elif sys.argv[2:] == ["cpu"]:
+        assert '"cpu":' in Path(sys.argv[1]).read_text()
+        print("CPU UI passed: 7 widths, action selection, timing and player isolation")
+    elif sys.argv[2:] == ["studio"]:
         assert 'id="roster"' in Path(sys.argv[1]).read_text()
         print("Studio UI passed: seven viewports, frame seeking, observations, switching and PCM")
     elif len(sys.argv) > 2:

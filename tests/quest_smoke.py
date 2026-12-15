@@ -1,12 +1,10 @@
 """QUEST cold learning, shorter replay, and fresh-process recall."""
 import base64
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
 from tempfile import TemporaryDirectory
-import zlib
 
 STUDIO = ["target/debug/arena-studio", "target/rae/target/debug/rae-host"]
 
@@ -33,13 +31,9 @@ with TemporaryDirectory() as tmp:
     assert all(base64.b64decode(s).startswith(b"\x89PNG") for s in data["images"])
     assert data["runs"][1]["frames"][-1]["phase"] == "clear"
     assert len(data["runs"][0]["frames"]) == 256
-    print("QUEST 37 passed:", result)
-    if os.environ.get("QUEST_SAMPLE"):
-        raw = base64.b64encode(zlib.compress(json.dumps(data).encode(), 9)).decode()
-        print("QUEST_START")
-        for i in range(0, len(raw), 100):
-            print(raw[i:i+100])
-        print("QUEST_STOP")
+    assert cold["finish"] == 135 and cold["falls"] == 16
+    print("QUEST 37 passed: 16 recoveries, first finish 135, cold route 11")
+    subprocess.run(["python3", "tests/browser_smoke.py", str(page), "quest"], check=True, timeout=40)
     again = trial(*flags)
     assert again["recalled"] and again["runs"][0]["actions"] == route["actions"]
     assert not trial("--quest","38","--memory",root/"memory","--frames","16")["recalled"]

@@ -117,6 +117,12 @@ def run(args):
         raise ValueError("model decisions did not match independently replayed inputs")
     record = {"model": NAME, "sha256": SHA, "profile": data["profile"], "challenge": 37,
               "finish": player["finish"], "calls": decoder.calls, "masks": MASKS}
+    # Embed telemetry only after checking each input against the verified match.
+    data["cpu"] = record
+    payload = json.dumps(data, separators=(",", ":")).replace("<", chr(92) + "u003c")
+    page = args.output.read_text()
+    match = re.search(r'id="match">(.+?)</script>', page)
+    args.output.write_text(page[:match.start(1)] + payload + page[match.end(1):])
     with args.output.with_suffix(".json").open("x") as report:
         json.dump(record, report, indent=2)
     print("CPU trial passed:", json.dumps(record, separators=(",", ":")))
