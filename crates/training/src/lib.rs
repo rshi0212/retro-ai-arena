@@ -4,6 +4,7 @@
 use arena_protocol::{legal, Observation, RAM_BYTES};
 
 pub mod causal;
+pub mod chords;
 pub mod dataset {}
 pub mod explorer;
 pub mod impulse;

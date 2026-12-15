@@ -42,6 +42,10 @@ pub fn field_profile(sha: &str) -> Option<&'static str> {
         "c40912f62cc06e8235ff0111a1941a6366fb52c2c51ee91d9a2b2f3a944c0d13" => Some("Pulse 37"),
         "b226e493abff8e2b6d10e7116dcb2ebf88a14687e2dc22f46c30a4cce7c6db74" => Some("Relay 37"),
         "77d512dc902fa45080a6df60e54103d6801d637ecd4e4327973d326d7af6b21b" => Some("Relay 165"),
+        "516649e49e594f74a001f9f4956c148d6567d3cdd600fdf4bef734eb2859a4bd" => Some("Duet 37"),
+        "51ad7290b40ce5896e8cd7e18f5ac238abb9342d05af69f4f2dac512d7f4ef0e" => Some("Duet 47"),
+        "a96635d4d36cf7661bbd79ae3ef1c69fb4b072a4bb69515312380c5407329203" => Some("Duet 101"),
+        "47229a242abc0a0e2f1a35ac04a3b35cc6bed2362e54aa2141d40f5ca1fbc1fd" => Some("Duet 202"),
         _ => None,
     }
 }

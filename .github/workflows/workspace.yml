@@ -32,7 +32,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: rshi0212/rust-ai-emulator
-          ref: 999b3a5c118ee4b0d634398c786a1516c1a417a8
+          ref: dbd5354ab9c94351eb185dc342f74b294752111c
           path: target/rae
           persist-credentials: false
       - name: Exercise real subprocess, save, replay and reject modified evidence
@@ -81,6 +81,23 @@ jobs:
           done
           target/cpu/bin/python examples/cpu_trial.py target/debug/arena-studio target/rae/target/debug/rae-host target/smollm target/real.html --echo
           python3 tests/browser_smoke.py target/real.html cpu
+      - name: Exercise simultaneous keys, transfer and ambiguity on Duet
+        run: |
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          python3 examples/duet.py target/debug/arena-studio target/rae/target/release/rae-host target/duet
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data=json.loads(Path("target/duet/Duet.json").read_bytes())
+          print("DUET_11_RECORD")
+          print(json.dumps(data,separators=(",",":")))
+          print("DUET_11_END")
+          PY
+      - name: Verify formatting
+        if: always()
+        run: |
+          cargo fmt --all
+          git diff --exit-code -- '*.rs'
       - name: Recheck recorded decoder choices and render both cold and warm runs
         run: |
           python3 examples/seed_report.py tests/fixtures/seeded-37.json target/recorded-seed.html
@@ -109,8 +126,3 @@ jobs:
         run: python3 tests/studio_smoke.py
       - name: Verify all 256 variants of CHALLENGE, LAB, ECHO, QUEST and Relay
         run: sh tests/paired.sh
-      - name: Verify formatting
-        if: always()
-        run: |
-          cargo fmt --all
-          git diff --exit-code -- '*.rs'
