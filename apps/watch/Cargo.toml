@@ -20,5 +20,6 @@ arena-replay.workspace = true
 arena-results.workspace = true
 arena-runtime.workspace = true
 arena-rust-emulator.workspace = true
+base64 = "0.22"
 png = "0.18"
 serde_json.workspace = true

@@ -58,19 +58,22 @@ impl Host {
         }
         self.send("VIDEO")?;
         let line = self.line()?;
-        let raw = line.strip_prefix(&format!("VIDEO {} 256 240 ", self.boundary))
+        let raw = line
+            .strip_prefix(&format!("VIDEO {} 256 240 ", self.boundary))
             .ok_or("unexpected video boundary or dimensions")?;
         if raw.len() != 256 * 240 {
             return Err("wrong video length".into());
         }
-        raw.bytes().map(|c| match c {
-            b'A'..=b'Z' => Ok(c - b'A'),
-            b'a'..=b'z' => Ok(c - b'a' + 26),
-            b'0'..=b'9' => Ok(c - b'0' + 52),
-            b'+' => Ok(62),
-            b'/' => Ok(63),
-            _ => Err("bad palette index".into()),
-        }).collect()
+        raw.bytes()
+            .map(|c| match c {
+                b'A'..=b'Z' => Ok(c - b'A'),
+                b'a'..=b'z' => Ok(c - b'a' + 26),
+                b'0'..=b'9' => Ok(c - b'0' + 52),
+                b'+' => Ok(62),
+                b'/' => Ok(63),
+                _ => Err("bad palette index".into()),
+            })
+            .collect()
     }
 
     fn send(&mut self, command: &str) -> Result<(), String> {

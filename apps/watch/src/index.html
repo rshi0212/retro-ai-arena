@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>轨道试飞 · Retro AI Arena</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#f0f4ff;--dim:#9caec8;--aqua:#55efca;--line:#293851;--panel:#111c30;--gold:#ffc777;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+body{margin:0;color:var(--ink);font:15px/1.5 system-ui,"Microsoft Yahei",sans-serif;background:radial-gradient(ellipse at 24% 0,#182e4e,transparent 58%),#080f1e;min-height:100vh}
+main{max-width:1080px;margin:auto;padding:0 30px 24px}
+nav,header,.row,.toolbar,.group,footer,.logo{display:flex;align-items:center;gap:12px}
+nav,header,.row,footer{justify-content:space-between}
+nav{height:66px;border-bottom:1px solid var(--line)}
+.logo{letter-spacing:1.8px;font:700 15px var(--mono);letter-spacing:1.6px}
+svg{color:var(--aqua);width:35px}
+#status{font-size:13px;color:var(--aqua);background:#143332;border:1px solid #28554e;border-radius:20px;padding:5px 12px}
+#status:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:8px}
+#status.warn{color:var(--gold);border-color:#6b503c;background:#302826}
+header{padding:22px 0}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,34px);letter-spacing:1px}h2{font-size:15px}
+small,.dim,footer{color:var(--dim);font-size:13px}
+code,.number,.eyebrow,.keys,#track button{font-family:var(--mono)}
+.eyebrow{font-size:12px;letter-spacing:1.4px;color:var(--aqua)}
+#model{overflow-wrap:anywhere;max-width:57vw}
+.result{text-align:right;flex-shrink:0}#result{font-weight:700;color:var(--gold);font-size:23px}
+.grid{display:grid;grid-template-columns:1.27fr 1fr;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;min-width:0;overflow:hidden}
+.screen{display:grid;grid-template-rows:auto 1fr;background:#0a1327}
+.screen .row,.box{padding:16px 20px}
+.screen .row{background:var(--panel);border-bottom:1px solid var(--line)}
+#counter{font:600 15px var(--mono);color:var(--aqua)}
+.glass{display:grid;place-items:center;background:#050c1b;position:relative}
+#picture{display:block;max-width:100%;width:452px;height:auto;image-rendering:pixelated;aspect-ratio:256/240}
+#picture[hidden],[hidden]{display:none!important}
+#placeholder{height:380px;display:grid;place-items:center;color:var(--dim)}
+aside{display:grid;grid-template-rows:auto 1fr;gap:16px}
+code{color:var(--aqua)}
+.pad{display:flex;align-items:center;justify-content:space-around;gap:10px;padding:18px 0 14px}
+.cross{display:grid;grid-template-columns:repeat(3,32px);grid-template-rows:repeat(3,32px)}
+.keys{background:#26344f;display:grid;place-items:center;color:#c0cfe5;font-weight:bold;border:1px solid #354767;border-radius:7px;box-shadow:0 3px #080f20;transition:background .1s}
+.cross b{width:32px;height:32px;font:20px system-ui}
+.cross i{background:#26344f}.cross b:nth-child(1){grid-column:2}.cross b:nth-child(2){grid-column:1}.cross b:nth-child(5){grid-column:2}
+.middle,.action{display:flex;gap:10px}
+.middle{align-self:flex-end;margin-bottom:14px}
+.middle b{border-radius:14px;font-size:10px;width:48px;height:21px}
+.action b{border-radius:50%;width:40px;height:40px;color:#ffc5ba;background:#592e48;border-color:#864664}
+.action b:last-child{margin-top:-12px}
+.keys.on{background:var(--aqua);color:#092632;box-shadow:0 0 16px #55efca4d;border-color:#b4ffed}
+#buttons{font:600 14px var(--mono);letter-spacing:.5px;color:var(--aqua)}
+.telemetry{display:flex;flex-direction:column}
+table{width:100%;text-align:left;border-collapse:collapse;margin:13px 0 8px}
+th,td{padding:8px 5px;border-bottom:1px solid var(--line)}
+th{font-size:12px;font-weight:500;color:var(--dim)}
+td{font:15px var(--mono)}td:first-child{color:#abc6ff}td:last-child{color:var(--aqua)}
+#hint{font-size:13px;color:#bfcee2;line-height:1.65;margin-top:auto;padding-top:6px}
+.review{margin-top:16px}
+button,select{font:inherit;font-size:14px;color:var(--ink);background:#1b2a42;border:1px solid #354765;cursor:pointer;border-radius:8px;padding:7px 12px;min-height:35px}
+button:disabled{opacity:.4;cursor:default}button:hover:enabled,select:hover{border-color:var(--aqua)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#play{min-width:92px;background:var(--aqua);color:#10233a;font-weight:700}
+#track{display:grid;grid-template-columns:repeat(16,1fr);gap:6px;margin:14px 0}
+#track button{padding:6px 0;position:relative}
+#track .goal{border-color:var(--gold);color:var(--gold)}
+#track [aria-current=true]{background:#28625e;color:white;border-color:var(--aqua);box-shadow:inset 0 -3px var(--aqua)}
+#track .goal:after{content:"";position:absolute;top:-4px;right:-2px;width:8px;height:8px;background:var(--gold);transform:rotate(45deg)}
+.toolbar{flex-wrap:wrap;gap:8px}.toolbar .dim{margin-left:auto}
+footer{padding-top:16px;flex-wrap:wrap;font-size:12px}
+@media(max-width:880px){.grid{grid-template-columns:1.05fr 1fr}.pad{gap:5px}.middle{gap:4px}.box{padding:15px}.middle b{width:43px}.action{gap:4px}.action b{width:36px;height:36px}main{padding:0 16px 20px}}
+@media(max-width:720px){.grid{grid-template-columns:1fr}#picture{width:min(100%,370px)}#track{grid-template-columns:repeat(8,1fr)}.logo{font-size:12px;letter-spacing:.6px;gap:6px}nav{height:55px}#status{font-size:12px;padding:4px 9px}header{padding:16px 0}#result{font-size:19px}.toolbar .dim{width:100%;margin:4px 0 0}.screen .row{padding:12px 15px}#placeholder{height:260px}.pad{padding:10px 0}.review{margin-top:12px}footer{gap:4px}}
+@media(max-width:365px){main{padding:0 8px 16px}.box{padding:10px}.middle{flex-direction:column}button,select{padding:6px 9px}.logo svg{width:24px}}
+</style>
+<main>
+<nav>
+  <div class="logo"><svg viewBox="0 0 36 28" aria-hidden="true"><path fill="currentColor" d="M4 0h20v4h4v4h4v12h-4v4h-4v4h-4v-4h-4v-4H8v4H4v4H0V8h4z"/><path fill="#0a1a31" d="M9 6h4v4h4v4h-4v4H9v-4H5v-4h4zm12 6h4v4h-4zm4-5h4v4h-4z"/></svg>RETRO AI ARENA</div>
+  <span id="status" role="status">正在连接</span>
+</nav>
+<header>
+  <div><div class="eyebrow">NES · NROM / 01</div><h1>轨道试飞</h1><p id="model" class="dim">等待选手</p></div>
+  <div class="result"><small>首次达标</small><div id="result">待复核</div></div>
+</header>
+<div class="grid">
+  <section class="screen card">
+    <div class="row"><h2>模拟器画面</h2><span id="counter">00 / 16</span></div>
+    <div class="glass"><div id="placeholder">等待首帧画面</div><img hidden id="picture" width="256" height="240" alt="NES 模拟器逐帧输出"></div>
+  </section>
+  <aside>
+    <section class="card box">
+      <div class="row"><h2>手柄输入</h2><code id="mask">0x00</code></div>
+      <div class="pad" aria-hidden="true">
+        <div class="cross"><b class="keys" data-bit="16">↑</b><b class="keys" data-bit="64">←</b><i></i><b class="keys" data-bit="128">→</b><b class="keys" data-bit="32">↓</b></div>
+        <div class="middle"><b class="keys" data-bit="4">SELECT</b><b class="keys" data-bit="8">START</b></div>
+        <div class="action"><b class="keys" data-bit="2">B</b><b class="keys" data-bit="1">A</b></div>
+      </div>
+      <div class="row"><small>本帧动作</small><span id="buttons">—</span></div>
+    </section>
+    <section class="card box telemetry">
+      <div class="row"><h2>工作 RAM 变化</h2><small id="bytes">2,048 B</small></div>
+      <table><thead><tr><th>偏移地址</th><th>输入前</th><th>输入后</th></tr></thead><tbody id="changes"></tbody></table>
+      <p id="hint">每一步只允许提交手柄按键。裁判在整局结束后复核。</p>
+    </section>
+  </aside>
+</div>
+<section class="card box review">
+  <div class="row"><h2>逐帧回放</h2><small id="legend">点击帧号查看</small></div>
+  <div id="track" aria-label="选择帧"></div>
+  <div class="toolbar">
+    <button id="play" disabled>▶ 播放</button>
+    <button id="prev" disabled aria-label="上一帧">←</button>
+    <button id="next" disabled aria-label="下一帧">→</button>
+    <select id="speed" aria-label="回放速度"><option value="1000">1 帧/秒</option><option selected value="500">2 帧/秒</option><option value="250">4 帧/秒</option><option value="125">8 帧/秒</option></select>
+    <button hidden id="live">跟随最新帧</button>
+    <span id="elapsed" class="dim"></span>
+  </div>
+</section>
+<footer><span>原创诊断程序 · 256 × 240 · 只读观赛</span><span>← → 切帧　空格播放或暂停</span></footer>
+</main>
+<script type="application/json" id="payload">__RECORDING__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let data = JSON.parse($('payload').textContent), cursor = -1, timer = 0, follow = true;
+const offline = data !== null;
+const pad = n => String(n).padStart(2,'0');
+const hex = (n,width=2) => '0x' + n.toString(16).toUpperCase().padStart(width,'0');
+const names = ['A','B','SELECT','START','↑','↓','←','→'];
+const controls = Array.from({length:16},(_,i)=>{
+  const b=document.createElement('button');
+  b.textContent=pad(i+1); b.disabled=true; b.onclick=()=>seek(i);
+  $('track').append(b); return b;
+});
+function draw(){
+  if(!data)return;
+  const {mode,model,vision,status,finish,budget,frames}=data;
+  const done=status==='verified';
+  const label={probe:'自动试键策略',right:'固定向右对照',idle:'空输入对照',local:'本地模型',cloud:'在线模型'}[mode];
+  $('status').className='';
+  $('status').textContent=done?(offline?'离线回放 · 已复核':'回放已复核'):status==='verifying'?'独立复核中':'比赛进行中';
+  $('model').textContent=label+(model?' · '+model:'')+' · '+(model||mode==='probe'?(vision?'RAM + 画面':'仅 RAM'):'固定动作');
+  $('result').textContent=done?(finish?'第 '+finish+' 帧':'未达标'):'待复核';
+  $('legend').textContent=finish?'◆ 第 '+finish+' 帧首次达标':'点击帧号查看';
+  $('live').hidden=done||follow;
+  controls.forEach((b,i)=>{
+    b.disabled=i>=frames.length;
+    b.classList.toggle('goal',i+1===finish);
+    b.setAttribute('aria-current',String(i===cursor));
+    b.setAttribute('aria-label','第 '+(i+1)+' 帧'+(i+1===finish?'，首次达标':''));
+  });
+  $('play').disabled=frames.length<2;
+  $('prev').disabled=cursor<=0; $('next').disabled=cursor<0||cursor>=frames.length-1;
+  $('play').textContent=timer?'Ⅱ 暂停':cursor===frames.length-1&&cursor>=0?'↻ 重播':'▶ 播放';
+  const f=frames[cursor];
+  if(!f)return;
+  $('picture').src='data:image/png;base64,'+f.png;
+  $('picture').hidden=false; $('placeholder').hidden=true;
+  $('counter').textContent=pad(f.id)+' / '+budget;
+  $('buttons').textContent=names.filter((_,i)=>f.buttons&(1<<i)).join(' + ')||'等待';
+  $('mask').textContent=hex(f.buttons);
+  document.querySelectorAll('[data-bit]').forEach(k=>k.classList.toggle('on',!!(f.buttons&Number(k.dataset.bit))));
+  $('bytes').textContent=f.diff.length+' B / 2,048 B';
+  $('changes').replaceChildren();
+  for(const [offset,before,after] of f.diff){
+    const tr=$('changes').insertRow();
+    for(const v of [hex(offset,4),hex(before),hex(after)])tr.insertCell().textContent=v;
+  }
+  $('elapsed').textContent='采集累计耗时 '+(f.us/1000).toFixed(2)+' ms';
+  $('hint').textContent=mode==='probe'?
+    (f.id===1?'先等待一帧，记录不按键也会变化的地址。':f.id<9?'逐一试键。到这一帧为止，只有计时字节在变化。':f.id===9?'第一次按下右键，额外一个字节发生变化，飞船向右移动。':f.id===finish?'飞船到达终点。裁判在全局结束后才标记这一帧。':f.id>finish&&done&&finish?'飞船已到达终点。策略继续执行，直到用完 16 帧预算。':'重复有效的按键，检查飞船能否继续前进。'):
+    '每行对应一个变化的 RAM 字节。输入前后的数值均以十六进制显示。';
+}
+function stop(){clearInterval(timer);timer=0}
+function seek(i){
+  if(!data?.frames.length)return;
+  stop();follow=false;cursor=Math.max(0,Math.min(i,data.frames.length-1));draw();
+}
+function toggle(){
+  if(!data||data.frames.length<2)return;
+  if(timer){stop();draw();return}
+  follow=false;
+  if(cursor>=data.frames.length-1)cursor=0;
+  timer=setInterval(()=>{
+    if(cursor<data.frames.length-1)cursor++;
+    if(cursor>=data.frames.length-1)stop();
+    draw();
+  },Number($('speed').value));
+  draw();
+}
+$('prev').onclick=()=>seek(cursor-1); $('next').onclick=()=>seek(cursor+1);
+$('play').onclick=toggle; $('speed').onchange=()=>{if(timer){stop();toggle()}};
+$('live').onclick=()=>{stop();follow=true;cursor=data.frames.length-1;draw()};
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('select,input')||e.altKey||e.metaKey||e.ctrlKey)return;
+  if(e.key==='ArrowRight')seek(cursor+1);
+  else if(e.key==='ArrowLeft')seek(cursor-1);
+  else if(e.code==='Space'&&!e.target.matches('button'))toggle();
+  else return;
+  e.preventDefault();
+});
+async function poll(){
+  try{
+    const response=await fetch('/state',{cache:'no-store'});
+    if(!response.ok)throw Error();
+    data=await response.json();
+    if(follow)cursor=data.frames.length-1;
+    draw();
+    if(data.status!=='verified')setTimeout(poll,450);
+  }catch{
+    $('status').textContent='连接中断 · 正在重试';$('status').className='warn';setTimeout(poll,2500);
+  }
+}
+if(offline){cursor=data.frames.length-1;draw()}else poll();
+</script>
+</html>

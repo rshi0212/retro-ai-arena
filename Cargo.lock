@@ -195,6 +195,7 @@ dependencies = [
  "arena-results",
  "arena-runtime",
  "arena-rust-emulator",
+ "base64",
  "png",
  "serde_json",
 ]

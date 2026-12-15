@@ -22,16 +22,11 @@ jobs:
       - run: cargo doc --workspace --no-deps --frozen
         env:
           RUSTDOCFLAGS: -D warnings
-      - name: Verify formatting
-        if: always()
-        run: |
-          cargo fmt --all
-          git diff --exit-code -- '*.rs'
       - name: Check out the tested RAE host revision
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: rshi0212/rust-ai-emulator
-          ref: 60e06bf697ce9060a453aae9df7e3d813ca1956c
+          ref: c5b9ceb99426cab198cdedb119706ec805ae659b
           path: target/rae
           persist-credentials: false
       - name: Exercise real subprocess, save, replay and reject modified evidence
@@ -53,3 +48,10 @@ jobs:
             exit 1
           fi
           grep -F 'replay diverged at boundary 1' target/altered.err
+      - name: Verify offline export, loopback model and spectator HTTP
+        run: EXPORT_TEST_FIXTURE=1 python3 tests/watch_smoke.py
+      - name: Verify formatting
+        if: always()
+        run: |
+          cargo fmt --all
+          git diff --exit-code -- '*.rs'

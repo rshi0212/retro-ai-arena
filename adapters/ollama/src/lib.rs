@@ -48,12 +48,24 @@ impl Chat {
             .timeout_global(Some(Duration::from_secs(90)))
             .build()
             .into();
-        Ok(Self { target, agent, model: model.into(), history: Vec::new(), previous: 0, remaining: budget })
+        Ok(Self {
+            target,
+            agent,
+            model: model.into(),
+            history: Vec::new(),
+            previous: 0,
+            remaining: budget,
+        })
     }
 
     fn payload(&self, view: &Observation, png: Option<&[u8]>) -> Value {
-        let nonzero: Vec<_> = view.ram.iter().enumerate()
-            .filter(|(_,v)| **v!=0).map(|(i,b)| [i,usize::from(*b)]).collect();
+        let nonzero: Vec<_> = view
+            .ram
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| **v != 0)
+            .map(|(i, b)| [i, usize::from(*b)])
+            .collect();
         let state = json!({
             "remaining":self.remaining,"ram_bytes":RAM_BYTES,
             "history":self.history, "boundary":view.boundary,
@@ -70,42 +82,69 @@ impl Chat {
         request
     }
 
-    pub fn decide(&mut self, view:&Observation, png:Option<&[u8]>)->Result<u8,String> {
-        if self.remaining==0 {return Err("model request budget exhausted".into());}
-        let payload=self.payload(view,png);
-        self.remaining-=1;
-        let request=match &self.target {
-            Target::Loopback(port)=>self.agent.post(format!("http://127.0.0.1:{port}/api/chat")),
-            Target::Cloud(token)=>self.agent.post(CLOUD).header("Authorization",format!("Bearer {token}")),
+    pub fn decide(&mut self, view: &Observation, png: Option<&[u8]>) -> Result<u8, String> {
+        if self.remaining == 0 {
+            return Err("model request budget exhausted".into());
+        }
+        let payload = self.payload(view, png);
+        self.remaining -= 1;
+        let request = match &self.target {
+            Target::Loopback(port) => self.agent.post(format!("http://127.0.0.1:{port}/api/chat")),
+            Target::Cloud(token) => self
+                .agent
+                .post(CLOUD)
+                .header("Authorization", format!("Bearer {token}")),
         };
-        let mut response=request.header("Content-Type","application/json")
+        let mut response = request
+            .header("Content-Type", "application/json")
             .send(payload.to_string().as_bytes())
             .map_err(|err| match err {
-                ureq::Error::StatusCode(code)=>format!("Ollama HTTP {code}"),
-                _=>"Ollama connection failed or timed out".to_owned(),
+                ureq::Error::StatusCode(code) => format!("Ollama HTTP {code}"),
+                _ => "Ollama connection failed or timed out".to_owned(),
             })?;
-        if !response.status().is_success(){return Err("unexpected Ollama redirect or status".into());}
-        let bytes=response.body_mut().with_config().limit(65536).read_to_vec()
-            .map_err(|_|"Ollama response too large or unreadable")?;
-        let mask=parse(&bytes)?;
-        let nonzero:Vec<_>=view.ram.iter().enumerate().filter(|(_,v)| **v!=0).map(|(i,b)| [i,usize::from(*b)]).collect();
-        self.history.push(json!([view.boundary,self.previous,nonzero]));
-        self.previous=mask;
+        if !response.status().is_success() {
+            return Err("unexpected Ollama redirect or status".into());
+        }
+        let bytes = response
+            .body_mut()
+            .with_config()
+            .limit(65536)
+            .read_to_vec()
+            .map_err(|_| "Ollama response too large or unreadable")?;
+        let mask = parse(&bytes)?;
+        let nonzero: Vec<_> = view
+            .ram
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| **v != 0)
+            .map(|(i, b)| [i, usize::from(*b)])
+            .collect();
+        self.history
+            .push(json!([view.boundary, self.previous, nonzero]));
+        self.previous = mask;
         Ok(mask)
     }
 }
 
-fn parse(bytes:&[u8])->Result<u8,String> {
-    let v:Value=serde_json::from_slice(bytes).map_err(|_|"invalid Ollama response")?;
-    if v["done"]!=true || !v["error"].is_null() || !v["message"]["tool_calls"].is_null() {
+fn parse(bytes: &[u8]) -> Result<u8, String> {
+    let v: Value = serde_json::from_slice(bytes).map_err(|_| "invalid Ollama response")?;
+    if v["done"] != true || !v["error"].is_null() || !v["message"]["tool_calls"].is_null() {
         return Err("incomplete or unsupported Ollama response".into());
     }
-    let message=v["message"]["content"].as_str().ok_or("missing model content")?;
-    let action:Value=serde_json::from_str(message).map_err(|_|"model must return a JSON action")?;
-    let map=action.as_object().ok_or("action must be an object")?;
-    if map.len()!=1 {return Err("unexpected action fields".into());}
-    let buttons=action["buttons"].as_u64().and_then(|v|u8::try_from(v).ok())
-        .filter(|v| legal(*v)).ok_or("invalid button mask")?;
+    let message = v["message"]["content"]
+        .as_str()
+        .ok_or("missing model content")?;
+    let action: Value =
+        serde_json::from_str(message).map_err(|_| "model must return a JSON action")?;
+    let map = action.as_object().ok_or("action must be an object")?;
+    if map.len() != 1 {
+        return Err("unexpected action fields".into());
+    }
+    let buttons = action["buttons"]
+        .as_u64()
+        .and_then(|v| u8::try_from(v).ok())
+        .filter(|v| legal(*v))
+        .ok_or("invalid button mask")?;
     Ok(buttons)
 }
 
@@ -115,9 +154,22 @@ mod tests {
 
     #[test]
     fn only_complete_legal_actions_are_accepted() {
-        let reply=|content:&str| parse(json!({"done":true,"message":{"content":content}}).to_string().as_bytes());
-        assert_eq!(reply(r#"{"buttons":129}"#),Ok(129));
-        for bad in ["128",r#"{"buttons":-1}"#,r#"{"buttons":256}"#,r#"{"buttons":192}"#,r#"{"buttons":1,"note":0}"#,"up"] {
+        let reply = |content: &str| {
+            parse(
+                json!({"done":true,"message":{"content":content}})
+                    .to_string()
+                    .as_bytes(),
+            )
+        };
+        assert_eq!(reply(r#"{"buttons":129}"#), Ok(129));
+        for bad in [
+            "128",
+            r#"{"buttons":-1}"#,
+            r#"{"buttons":256}"#,
+            r#"{"buttons":192}"#,
+            r#"{"buttons":1,"note":0}"#,
+            "up",
+        ] {
             assert!(reply(bad).is_err());
         }
         assert!(parse(br#"{"done":false}"#).is_err());
@@ -125,17 +177,20 @@ mod tests {
 
     #[test]
     fn cloud_key_is_separate_from_payload_and_images_are_opt_in() {
-        let chat=Chat::cloud("example","example-secret".into(),16).unwrap();
-        let mut obs=Observation{boundary:1,ram:Box::new([0;RAM_BYTES])};
-        obs.ram[100]=23;
-        let plain=chat.payload(&obs,None);
+        let chat = Chat::cloud("example", "example-secret".into(), 16).unwrap();
+        let mut obs = Observation {
+            boundary: 1,
+            ram: Box::new([0; RAM_BYTES]),
+        };
+        obs.ram[100] = 23;
+        let plain = chat.payload(&obs, None);
         assert!(!plain.to_string().contains("example-secret"));
         assert!(!plain.to_string().contains("images"));
         assert!(plain.to_string().contains("[100,23]"));
-        let vision=chat.payload(&obs,Some(b"png"));
-        assert_eq!(vision["messages"][1]["images"][0],"cG5n");
-        assert!(Chat::cloud("name","x\ny".into(),16).is_err());
-        assert!(Chat::local("model:cloud",11434,16).is_err());
-        assert!(Chat::local("model",11434,17).is_err());
+        let vision = chat.payload(&obs, Some(b"png"));
+        assert_eq!(vision["messages"][1]["images"][0], "cG5n");
+        assert!(Chat::cloud("name", "x\ny".into(), 16).is_err());
+        assert!(Chat::local("model:cloud", 11434, 16).is_err());
+        assert!(Chat::local("model", 11434, 17).is_err());
     }
 }
