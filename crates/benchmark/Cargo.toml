@@ -1,0 +1,12 @@
+[package]
+name = "arena-benchmark"
+description = "定义基准任务集、分组和统计口径"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-results.workspace = true
+arena-scoring.workspace = true

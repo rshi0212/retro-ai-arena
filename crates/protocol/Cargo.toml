@@ -1,0 +1,8 @@
+[package]
+name = "arena-protocol"
+description = "约定选手可见的匿名身份、观察、动作和回执"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true

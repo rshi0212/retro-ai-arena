@@ -1,0 +1,12 @@
+[package]
+name = "arena-api"
+description = "定义管理接口和只读客户端视图"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-protocol.workspace = true
+arena-results.workspace = true

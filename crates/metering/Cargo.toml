@@ -1,0 +1,12 @@
+[package]
+name = "arena-metering"
+description = "记录每次尝试的耗时、用量与计价依据"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-protocol.workspace = true
+arena-results.workspace = true

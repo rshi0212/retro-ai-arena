@@ -1,0 +1,11 @@
+[package]
+name = "arena-scoring"
+description = "只依据已裁决的事实与计量摘要计算指标"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-results.workspace = true

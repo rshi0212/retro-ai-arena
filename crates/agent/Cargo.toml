@@ -1,0 +1,12 @@
+[package]
+name = "arena-agent"
+description = "组织选手决策、实验与隔离的任务记忆"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-model.workspace = true
+arena-protocol.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "arena-local-model"
+description = "预留本机和局域网推理服务适配层"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-model.workspace = true

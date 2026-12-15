@@ -1,0 +1,11 @@
+[package]
+name = "arena-model"
+description = "统一模型能力、请求和错误的边界"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-protocol.workspace = true

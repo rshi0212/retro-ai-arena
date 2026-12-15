@@ -1,0 +1,12 @@
+[package]
+name = "arena-storage"
+description = "区分证据、私有经验和可公开成绩的存储边界"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-protocol.workspace = true
+arena-results.workspace = true

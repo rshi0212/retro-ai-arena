@@ -1,0 +1,8 @@
+[package]
+name = "arena-results"
+description = "独立定义可核验的裁决事实和计量摘要"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true

@@ -1,0 +1,12 @@
+[package]
+name = "arena-rust-emulator"
+description = "预留原创 Rust 模拟器的独立环境适配层"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-environment.workspace = true
+arena-protocol.workspace = true

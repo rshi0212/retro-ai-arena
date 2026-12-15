@@ -1,0 +1,12 @@
+[package]
+name = "arena-competition"
+description = "冻结赛制、运行节奏与预算清单"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-plugins.workspace = true
+arena-protocol.workspace = true

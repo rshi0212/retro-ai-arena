@@ -1,0 +1,11 @@
+[package]
+name = "arena-training"
+description = "隔离获准的经验积累与权重更新"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-protocol.workspace = true

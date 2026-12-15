@@ -1,0 +1,88 @@
+# 竞技场工作区
+
+[项目首页](../README.md) · [工作区清单](../Cargo.toml) · [模块设计](modules.md) · [比赛规则](rules.md)
+
+当前骨架包含 17 个通用库包和 3 个独立适配器包。每个包在 `src/lib.rs` 里定义子模块名称及其职责。以下按编译依赖说明边界，箭头从使用方指向依赖项。运行时的数据流见[系统架构](architecture.md)。
+
+## 选手与环境
+
+```mermaid
+flowchart TD
+    A["arena-agent"] --> M["arena-model"]
+    L["arena-local-model"] --> M
+    O["arena-online-model"] --> M
+    M --> P["arena-protocol"]
+    A --> P
+    E["arena-environment"] --> P
+    R["arena-rust-emulator"] --> E
+    R --> P
+```
+
+具体推理端点由适配器处理。智能体只引用模型边界和选手协议，不能沿依赖链访问裁判、完整回放或隐藏结果。模型与模拟器适配器各自独立构建。竞技场不要求本地检出模拟器仓库。
+
+## 裁判与评分
+
+```mermaid
+flowchart TD
+    F["arena-referee"] --> V["arena-replay"]
+    F --> R["arena-results"]
+    S["arena-scoring"] --> R
+    M["arena-metering"] --> R
+    B["arena-benchmark"] --> S
+    B --> R
+```
+
+裁判和评分器共享结果契约。评分器只能依赖 `arena-results`，无法通过其依赖取得裁判实现或原始回放。计量摘要与裁决事实将由受信流程传递。当前仅建立了编译边界，进程隔离、凭据保护及访问控制仍需独立实现和测试。
+
+## 包目录
+
+点击包名可打开对应的模块声明与职责说明。表中列出直接依赖，完整关系以各包的 Cargo 清单为准。
+
+| 包 | 职责 | 直接依赖 |
+| --- | --- | --- |
+| [`arena-protocol`](../crates/protocol/src/lib.rs) | 约定选手可见的匿名身份、观察、动作和回执 | 无 |
+| [`arena-results`](../crates/results/src/lib.rs) | 独立定义可核验的裁决事实和计量摘要 | 无 |
+| [`arena-plugins`](../crates/plugins/src/lib.rs) | 定义插件身份、依赖和版本协商边界 | 无 |
+| [`arena-security`](../crates/security/src/lib.rs) | 定义权限校验、资源隔离和拒绝事件 | `arena-protocol` |
+| [`arena-environment`](../crates/environment/src/lib.rs) | 将模拟器能力收窄成比赛许可的观察与操作 | `arena-protocol` |
+| [`arena-rust-emulator`](../adapters/rust-emulator/src/lib.rs) | 预留原创 Rust 模拟器的独立环境适配层 | `arena-environment`、`arena-protocol` |
+| [`arena-model`](../crates/model/src/lib.rs) | 统一模型能力、请求和错误的边界 | `arena-protocol` |
+| [`arena-local-model`](../adapters/local-model/src/lib.rs) | 预留本机和局域网推理服务适配层 | `arena-model` |
+| [`arena-online-model`](../adapters/online-model/src/lib.rs) | 预留在线模型服务适配层 | `arena-model` |
+| [`arena-agent`](../crates/agent/src/lib.rs) | 组织选手决策、实验与隔离的任务记忆 | `arena-model`、`arena-protocol` |
+| [`arena-training`](../crates/training/src/lib.rs) | 隔离获准的经验积累与权重更新 | `arena-protocol` |
+| [`arena-competition`](../crates/competition/src/lib.rs) | 冻结赛制、运行节奏与预算清单 | `arena-plugins`、`arena-protocol` |
+| [`arena-metering`](../crates/metering/src/lib.rs) | 记录每次尝试的耗时、用量与计价依据 | `arena-protocol`、`arena-results` |
+| [`arena-replay`](../crates/replay/src/lib.rs) | 界定可独立复核的证据包 | `arena-protocol` |
+| [`arena-referee`](../crates/referee/src/lib.rs) | 从封存证据产生事实与复核意见 | `arena-replay`、`arena-results` |
+| [`arena-scoring`](../crates/scoring/src/lib.rs) | 只依据已裁决的事实与计量摘要计算指标 | `arena-results` |
+| [`arena-benchmark`](../crates/benchmark/src/lib.rs) | 定义基准任务集、分组和统计口径 | `arena-results`、`arena-scoring` |
+| [`arena-storage`](../crates/storage/src/lib.rs) | 区分证据、私有经验和可公开成绩的存储边界 | `arena-protocol`、`arena-results` |
+| [`arena-runtime`](../crates/runtime/src/lib.rs) | 组织任务调度与比赛实例生命周期 | `arena-competition`、`arena-environment`、`arena-metering`、`arena-plugins`、`arena-protocol`、`arena-replay`、`arena-security` |
+| [`arena-api`](../crates/api/src/lib.rs) | 定义管理接口和只读客户端视图 | `arena-protocol`、`arena-results` |
+
+## 新增模块时从哪里开始
+
+| 目标 | 修改范围 | 保持独立的部分 |
+| --- | --- | --- |
+| 新增模型服务 | 在 `adapters/` 新建包，依赖 [模型边界](../crates/model/src/lib.rs) | 智能体与裁判不引用具体供应商 |
+| 新增模拟环境 | 按[环境适配器](../adapters/rust-emulator/src/lib.rs)的职责划分，映射新环境能力 | 规则与评分不识别芯片或 ROM 地址 |
+| 新增通关判据 | 扩展[裁判](../crates/referee/src/lib.rs)，明确证据和复核条件 | 选手侧不能获得新的隐含提示 |
+| 新增排行榜 | 在[评分](../crates/scoring/src/lib.rs)定义指标，在[基准](../crates/benchmark/src/lib.rs)定义分组 | 能从现有事实复算的指标不需重放游戏 |
+
+## 构建和查看依赖
+
+在本仓库根目录使用近期稳定版 Rust 和 Cargo 运行下列命令。两个工作区各自带有锁文件，均只依赖仓库内的路径包。构建无需下载第三方 Rust 包、运行模型、加载 ROM 或配置服务密钥。
+
+```sh
+cargo tree --workspace --frozen
+cargo fmt --all -- --check
+cargo build --workspace --frozen
+cargo doc --workspace --no-deps --frozen
+```
+
+格式检查需要 rustfmt。生成的文档位于本地 `target/doc/` 目录。当前工作区只含库，尚无可运行的命令行程序。构建成功只能确认清单与 Rust 模块声明可编译，运行行为需按后续计划单独验证。
+
+## 上游协议
+
+原创模拟器适配器对齐 [Rust AI Emulator 环境协议](https://github.com/rshi0212/rust-ai-emulator/blob/main/docs/protocol.md)。首个联调用例从边界 120 开始，按右 3 帧、推进 5 帧，核对终点 125 及最后两帧的空输入。该用例仍属计划，不代表两个项目已经完成通信。

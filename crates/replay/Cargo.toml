@@ -1,0 +1,11 @@
+[package]
+name = "arena-replay"
+description = "界定可独立复核的证据包"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-protocol.workspace = true

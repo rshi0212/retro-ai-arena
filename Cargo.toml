@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = [
+    "adapters/local-model",
+    "adapters/online-model",
+    "adapters/rust-emulator",
+    "crates/agent",
+    "crates/api",
+    "crates/benchmark",
+    "crates/competition",
+    "crates/environment",
+    "crates/metering",
+    "crates/model",
+    "crates/plugins",
+    "crates/protocol",
+    "crates/referee",
+    "crates/replay",
+    "crates/results",
+    "crates/runtime",
+    "crates/scoring",
+    "crates/security",
+    "crates/storage",
+    "crates/training",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/rshi0212/retro-ai-arena"
+publish = false
+
+[workspace.dependencies]
+arena-competition = { path = "crates/competition" }
+arena-environment = { path = "crates/environment" }
+arena-metering = { path = "crates/metering" }
+arena-model = { path = "crates/model" }
+arena-plugins = { path = "crates/plugins" }
+arena-protocol = { path = "crates/protocol" }
+arena-replay = { path = "crates/replay" }
+arena-results = { path = "crates/results" }
+arena-scoring = { path = "crates/scoring" }
+arena-security = { path = "crates/security" }

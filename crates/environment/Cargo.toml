@@ -1,0 +1,11 @@
+[package]
+name = "arena-environment"
+description = "将模拟器能力收窄成比赛许可的观察与操作"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-protocol.workspace = true

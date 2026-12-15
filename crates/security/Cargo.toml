@@ -1,0 +1,11 @@
+[package]
+name = "arena-security"
+description = "定义权限校验、资源隔离和拒绝事件"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+arena-protocol.workspace = true

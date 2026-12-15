@@ -1,0 +1,8 @@
+[package]
+name = "arena-plugins"
+description = "定义插件身份、依赖和版本协商边界"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true

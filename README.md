@@ -4,8 +4,13 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · 设计提案 0.1**  
-> 本仓库目前仅发布架构、模块边界与评测规则。尚无运行服务、已接入的模型、比赛成绩或可下载程序。
+> **项目阶段 · Rust 工作区骨架 0.1**
+>
+> 已建立 17 个通用库包和 3 个适配器包，分开组织模型、环境、智能体、裁判与评分。尚未接入模型或启动比赛。
+
+**[工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+
+从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --frozen` 可单独构建本项目。
 
 ## 智能体知道什么
 
