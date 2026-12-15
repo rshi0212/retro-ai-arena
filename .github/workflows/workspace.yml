@@ -18,7 +18,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -32,7 +32,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: rshi0212/rust-ai-emulator
-          ref: 374e7ffe777672f1ba6a05fca27c3e7400cc00a5
+          ref: 60b0dca15bc5ac32a71510dd5ce16c84c82c1bd7
           path: target/rae
           persist-credentials: false
       - name: Exercise real subprocess, save, replay and reject modified evidence
@@ -55,9 +55,26 @@ jobs:
           fi
           grep -F 'replay diverged at boundary 1' target/altered.err
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        if: github.ref == 'refs/heads/dev/ninth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         with:
           python-version: '3.12'
+      - name: Compare seeded policies and replay verified routes
+        if: github.ref == 'refs/heads/dev/ninth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        run: |
+          python3 -m venv target/cpu
+          target/cpu/bin/python -m pip install --only-binary=:all: -r examples/cpu-requirements.txt
+          sh examples/fetch-smollm.sh
+          sh examples/fetch-360.sh target/large
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          target/cpu/bin/python examples/seed_cpu.py target/debug/arena-studio target/rae/target/release/rae-host target/smollm target/large target/seeded.json
+          python3 - <<'PYTHON'
+          import base64,zlib
+          from pathlib import Path
+          s=base64.b64encode(zlib.compress(Path('target/seeded.json').read_bytes(),9)).decode()
+          print("NINE_START")
+          for i in range(0,len(s),100):print(s[i:i+100])
+          print("NINE_STOP")
+          PYTHON
       - name: Optional CPU language model trial
         if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         run: |

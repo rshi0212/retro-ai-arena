@@ -24,9 +24,9 @@ Answer with a digit only."""
 
 
 class Decoder:
-    def __init__(self, root):
+    def __init__(self, root, name=NAME, sha=SHA):
         path = root / "model_quantized.onnx"
-        if hashlib.sha256(path.read_bytes()).hexdigest() != SHA:
+        if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
             raise ValueError("unexpected model digest")
         digest = hashlib.sha256((root / "tokenizer.json").read_bytes()).hexdigest()
         if digest != "7d27c493c729a66ecefc837280b05d948b1ed50d130eebdbf911b1b36cf38ed7":
@@ -39,7 +39,7 @@ class Decoder:
         options.intra_op_num_threads = 2
         self.model = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
         self.calls = []
-        print("CPU decoder", NAME, SHA, self.model.get_providers(), ort.__version__, flush=True)
+        print("CPU decoder", name, sha, self.model.get_providers(), ort.__version__, flush=True)
 
     def forward(self, text):
         ids = self.tokenizer.encode(text, add_special_tokens=False).ids
@@ -53,7 +53,7 @@ class Decoder:
         feed = {}
         for item in self.model.get_inputs():
             if item.name.startswith("past_key_values."):
-                feed[item.name] = np.empty((1, 3, 0, 64), dtype=np.float32)
+                feed[item.name] = np.empty((1, int(item.shape[1]), 0, int(item.shape[3])), dtype=np.float32)
             else:
                 feed[item.name] = inputs[item.name]
         start = time.perf_counter_ns()

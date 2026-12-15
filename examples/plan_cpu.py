@@ -26,7 +26,8 @@ class PlanningChat(BaseHTTPRequestHandler):
         if self.path != "/api/chat" or not 0 < size <= 65536 or "Authorization" in self.headers:
             return self.send_error(400)
         req = json.loads(self.rfile.read(size))
-        if req["model"] != NAME or "images" in req["messages"][1]:
+        name = req["model"]
+        if name not in self.server.decoders or "images" in req["messages"][1]:
             return self.send_error(400)
         state = json.loads(req["messages"][1]["content"])
         menu = state["options"]
@@ -35,10 +36,10 @@ class PlanningChat(BaseHTTPRequestHandler):
         rows = [[v["index"], v["route"], v["ram"], v["pixels"]] for v in menu]
         text = ("<|im_start|>system\n" + PROMPT + "<|im_end|>\n<|im_start|>user\n"
                 + json.dumps(rows, separators=(",", ":")) + "<|im_end|>\n<|im_start|>assistant\n")
-        scores, elapsed, tokens = self.server.decoder.forward(text)
+        scores, elapsed, tokens = self.server.decoders[name].forward(text)
         scores = scores[:len(menu)]
         choice = int(scores.argmax())
-        self.server.calls.append({"turn": state["turn"], "choice": choice,
+        self.server.calls[name].append({"turn": state["turn"], "choice": choice,
                                   "us": elapsed, "tokens": tokens,
                                   "logits": [float(v) for v in scores]})
         data = json.dumps({"done":True,"message":{"content":json.dumps({"choice":choice})}}).encode()
@@ -52,12 +53,12 @@ class PlanningChat(BaseHTTPRequestHandler):
 def run(args):
     args.output.mkdir(parents=True, exist_ok=False)
     with HTTPServer(("127.0.0.1",0),PlanningChat) as server, TemporaryDirectory() as folder:
-        server.decoder = Decoder(args.weights)
+        server.decoders = {NAME: Decoder(args.weights)}
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             for game, reverse in [("dock",False),("pulse",False),("dock",True),("pulse",True)]:
                 stem = game + ("-reverse" if reverse else "")
-                server.calls = []
+                server.calls = {NAME: []}
                 cart = Path(folder) / (stem+".nes")
                 subprocess.run([args.host,"--make-rom",game,"37",cart],check=True)
                 page = args.output / (stem+".html")
@@ -70,11 +71,11 @@ def run(args):
                 player = report["players"][0]
                 assert player["name"] == NAME and player["status"] == "verified"
                 events = [e for e in player["turns"] if len(e["menu"])>1]
-                assert len(events)==player["requests"]==len(server.calls)>0
-                for event,call in zip(events,server.calls):
+                assert len(events)==player["requests"]==len(server.calls[NAME])>0
+                for event,call in zip(events,server.calls[NAME]):
                     assert event["turn"]==call["turn"] and event["choice"]==call["choice"]
                     assert len(event["menu"])==len(call["logits"])
-                report["cpu"]={"sha256":SHA,"calls":server.calls}
+                report["cpu"]={"sha256":SHA,"calls":server.calls[NAME]}
                 embedded = json.dumps(report,separators=(",",":")).replace("<",chr(92)+"u003c")
                 page.write_text(html[:match.start(1)]+embedded+html[match.end(1):])
                 page.with_suffix(".json").write_text(json.dumps(report["cpu"],indent=2))

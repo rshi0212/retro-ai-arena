@@ -120,6 +120,16 @@ impl Host {
         Ok(sample)
     }
 
+    /// Re-run one route for post-match diagnostics. Columns are changed RAM
+    /// bytes, changed pixels and nonzero PCM samples. Never a scoring signal.
+    pub fn timeline(mut self, keys: &[u8]) -> Result<Vec<[usize; 3]>, String> {
+        self.route(keys)?;
+        self.send("EVENTS")?;
+        let rows = parse_events(&self.line()?, self.boundary)?;
+        self.seal()?;
+        Ok(rows)
+    }
+
     /// Snapshot of the current boundary. No controller state or time advances.
     pub fn video(&mut self) -> Result<Vec<u8>, String> {
         if self.boundary == 0 {
@@ -268,4 +278,47 @@ fn rejects_wrong_epoch_length_and_invalid_bytes() {
     assert!(parse_ram(&line, 4).is_err());
     assert!(parse_ram("RAM 5 00", 5).is_err());
     assert!(parse_ram(&line.replacen("7f", "+1", 1), 5).is_err());
+}
+
+fn parse_events(line: &str, n: u32) -> Result<Vec<[usize; 3]>, String> {
+    let body = line
+        .strip_prefix(&format!("EVENTS {n} "))
+        .ok_or("unexpected event boundary")?;
+    let mut rows = Vec::new();
+    for row in body.split(' ') {
+        let mut values = row.split(',');
+        let mut read = |limit| {
+            values
+                .next()
+                .filter(|v| v.bytes().all(|b| b.is_ascii_digit()))
+                .and_then(|v| v.parse::<usize>().ok())
+                .filter(|&n| n <= limit)
+                .ok_or("invalid event count")
+        };
+        rows.push([read(RAM_BYTES)?, read(256 * 240)?, read(1024)?]);
+        if values.next().is_some() {
+            return Err("unexpected event column".into());
+        }
+    }
+    if rows.len() != n as usize || !(1..=64).contains(&n) {
+        return Err("unexpected event length".into());
+    }
+    Ok(rows)
+}
+
+#[test]
+fn timeline_validates_lengths_and_physical_limits() {
+    assert_eq!(parse_events("EVENTS 1 2,3,4", 1).unwrap(), [[2, 3, 4]]);
+    for bad in [
+        "EVENTS 2 2,3,4",
+        "EVENTS 1 0,0,0 0,0,0",
+        "EVENTS 1 0,0,0,0",
+        "EVENTS 1 0,0",
+        "EVENTS 1 2049,0,0",
+        "EVENTS 1 0,61441,0",
+        "EVENTS 1 0,0,1025",
+        "EVENTS 1 0,0,+1",
+    ] {
+        assert!(parse_events(bad, 1).is_err());
+    }
 }

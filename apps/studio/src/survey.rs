@@ -38,7 +38,7 @@ pub(crate) fn fingerprint(path: &Path) -> Result<String, String> {
 pub(crate) struct Trial {
     trace: Trace,
     pub(crate) samples: Vec<Vec<u8>>,
-    hash: Vec<u8>,
+    pub(crate) hash: Vec<u8>,
 }
 
 pub(crate) fn trial(
