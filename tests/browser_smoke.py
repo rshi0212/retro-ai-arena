@@ -24,6 +24,33 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('survey')) {
+        const input = JSON.parse(get('survey').textContent);
+        const sets = input.sets || [input];
+        for (const [i,d] of sets.entries()) {
+          get('switch').children[i].click();
+          check(get('count').textContent === String(d.states), 'survey size');
+          check(get('state').textContent==='S00', 'survey start');
+          check(get('graph').querySelectorAll('g').length===d.states, 'discovery graph');
+          check(get('strip').children.length===d.path.length, 'route length');
+          if(d.candidate){
+            for(const b of d.candidate.slice(d.boot))get('pad').children[d.actions.indexOf(b)].click();
+            check(get('status').textContent.includes('候选终点'), 'survey manual route');
+            get('home').click();
+            get('graph').querySelector('[data-id="1"]').dispatchEvent(new MouseEvent('click'));
+            check(get('state').textContent==='S01', 'state jump');
+            get('strip').children[0].click();
+            get('play').click();
+            check(get('play').textContent==='暂停','survey play');
+            get('play').click();
+          } else {
+            check(get('play').disabled, 'abstain on unresolved routes');
+          }
+          check(doc.documentElement.scrollWidth <= width, 'survey overflow '+width);
+        }
+        frame.remove();
+        continue;
+      }
       if (get('quest')) {
         check(get('screen').naturalWidth === 256, 'quest image');
         check(get('tabs').children.length === 2 && get('total').textContent==='256', 'quest trials');
@@ -150,7 +177,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["quest"]:
+    if sys.argv[2:] == ["survey"]:
+        assert 'id="survey"' in Path(sys.argv[1]).read_text()
+        print("Survey UI passed: seven widths, interactive transitions, graph and playback")
+    elif sys.argv[2:] == ["quest"]:
         assert 'id="quest"' in Path(sys.argv[1]).read_text()
         print("Quest UI passed: 7 widths, live frame events, route selection, verified finish")
     elif sys.argv[2:] == ["cpu"]:

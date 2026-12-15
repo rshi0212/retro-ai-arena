@@ -26,9 +26,8 @@ def survey(rom, *opts, fail=False):
         return report
 
 
-def check_goal(rom, report):
+def check_goal(rom, keys):
     # Only the post-run test knows the completion icon of these two games.
-    keys = report["candidate"]
     commands = "".join(f"STEP {i} {i} {b} 1 1\nVIDEO\n" for i, b in enumerate(keys))
     out = subprocess.check_output([HOST, "--rom", rom], text=True, input=commands+"SEAL\n", timeout=10)
     images = [line.split()[-1] for line in out.splitlines() if line.startswith("VIDEO ")]
@@ -62,7 +61,10 @@ with TemporaryDirectory() as tmp:
     assert full["complete"] and full["restored"] == 12 and full["replay_verified"]
     assert full["idle_ram"] == 1 and full["idle_pixels"] > 0
     assert full["candidate"] == [0, 64, 64, 64, 128, 32, 32, 64]
-    check_goal(a, full)
+    assert full["direct"] == full["candidate"][1:]
+    assert full["deltas"][full["path"][2]][0] == 0 and full["deltas"][full["path"][4]][0] == 1
+    check_goal(a, full["candidate"])
+    check_goal(a, full["direct"])
     first = read_page(page, full)
     video = survey(a, "--sense", "video", *opts)
     ram = survey(a, "--sense", "ram", *opts)
@@ -73,15 +75,25 @@ with TemporaryDirectory() as tmp:
     pulse = survey(b, *opts, "--export", second_page)
     assert pulse["states"] == 8 and pulse["probes"] == 72 and pulse["restored"] == 0
     assert pulse["candidate"] == [0,32,64,128] and pulse["replay_verified"]
-    check_goal(b, pulse)
+    assert pulse["direct"] == pulse["candidate"][1:]
+    check_goal(b, pulse["candidate"])
+    check_goal(b, pulse["direct"])
+    print("Direct paths passed: 7 and 3 frames, marker appears only at the end")
     second = read_page(second_page, pulse)
     if os.environ.get("SURVEY_CAPTURE"):
-        compressed = zlib.compress(json.dumps([first,second,ram,video]).encode(), 9)
+        generated = [base64.b64encode(f.read_bytes()).decode() for f in (a,b)]
+        compressed = zlib.compress(json.dumps([first,second,ram,video,generated]).encode(), 9)
         raw = base64.b64encode(compressed).decode()
         print("SURVEY_START")
         for i in range(0,len(raw),100):
             print(raw[i:i+100])
         print("SURVEY_STOP",flush=True)
+    first["comparison"] = [ram, video]
+    joined = json.dumps({"sets": [first,second]},separators=(",", ":"))
+    html = re.sub(r'(?<=id="survey">).+?(?=</script>)',lambda _:joined,page.read_text())
+    dual = root / "both.html"
+    dual.write_text(html)
+    subprocess.run(["python3","tests/browser_smoke.py",dual,"survey"],check=True,timeout=40)
     print("Survey passed: cold prefixes, independent markers, RAM vs video vs fusion")
     survey(a, "--export", page, fail=True)
     survey(a, "--rounds", "513", fail=True)
@@ -98,3 +110,17 @@ with TemporaryDirectory() as tmp:
         f.write_bytes(raw)
     survey(a, *opts, fail=True)
     print("Journal passed: renamed image, independent timing and altered replay")
+    # Independent 6502 loop with an endless A-driven counter and no completion state.
+    local = bytearray(16 + 16384)
+    local[:5] = b"NES\x1a\x01"
+    code = bytes.fromhex("ad 02 20 10 fb a9 01 8d 16 40 a9 00 8d 16 40 ad 16 40 29 01 f0 02 e6 71 4c 00 80")
+    local[16:16+len(code)] = code
+    local[-3] = 128
+    path = root / "counter.nes"
+    path.write_bytes(local)
+    small = root / "counter.html"
+    counter = survey(path,"--rounds","20","--export",small)
+    assert not counter["complete"] and not counter["candidate"] and not counter["direct"]
+    assert path.read_bytes() == local
+    subprocess.run(["python3","tests/browser_smoke.py",small,"survey"],check=True,timeout=40)
+    print("Counter passed: budget stopped the search without a false finish")

@@ -1,1 +1,176 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>陌生卡带实验室 · Retro AI Arena</title>
+<style>
+*{box-sizing:border-box}body{--ink:#172c36;--dim:#597078;--line:#cfdbd7;--sea:#006454;--mint:#99f2cd;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;margin:0;background:#f2f5f1;color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1150px;margin:auto;padding:0 26px 28px}
+nav,header,.row,.flex,.tools,#switch,#strip,.tags{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+nav,header,.row,.tools{justify-content:space-between}
+nav{padding:16px 0;border-bottom:1px solid #bbcfc6}nav b{display:flex;align-items:center;gap:10px;font-size:15px;letter-spacing:1px}nav b:before{content:'';display:block;width:25px;height:25px;clip-path:polygon(0 25%,25% 25%,25% 0,75% 0,75% 25%,100% 25%,100% 75%,75% 75%,75% 100%,25% 100%,25% 75%,0 75%);background:var(--sea)}
+small,.hint,footer,p{color:var(--dim);font-size:13px;margin:0}
+header{padding:26px 0 20px}h1,h2{margin:0;line-height:1.35}h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.7px}h2{font-size:17px}header p{margin-top:6px;font-size:14px}
+button{border:1px solid var(--line);background:white;color:inherit;cursor:pointer;padding:8px 14px;border-radius:8px;font:inherit;font-weight:600}
+button:focus-visible{outline:3px solid #1ca28e;outline-offset:1px}
+button:hover:enabled{border-color:var(--sea);background:#e4faf1;color:var(--sea)}
+button.primary,button[aria-pressed=true]{color:white;background:var(--sea);border-color:var(--sea)}
+button:disabled{opacity:.48;cursor:default}
+#switch{background:#e3ebe6;padding:4px;border-radius:12px;gap:4px}#switch button{background:transparent;border-color:transparent;padding:6px 17px}#switch [aria-pressed=true]{background:#fff;color:var(--sea);box-shadow:0 1px 4px #05251d22}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+section,.stat{background:#fff;border:1px solid var(--line);border-radius:15px;min-width:0;padding:18px}
+.stat{padding:13px 18px}.stat strong{color:var(--sea);display:block;font:700 28px/1.45 var(--mono)}
+.stat strong#sense{font:650 21px/1.9 system-ui}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.13fr);gap:16px}
+.screen{background:#102436;color:#fff;border-color:#102436;padding:14px 18px}
+.screen small{color:#c1d5dc}.screen .row{padding-bottom:10px}
+#state{color:var(--mint);font:700 15px var(--mono)}.stage{border-radius:9px;background:#080e20;display:flex;align-items:center;justify-content:center;min-height:235px}
+#screen{image-rendering:pixelated;width:min(100%,384px);height:auto;aspect-ratio:256/240}
+#missing{color:#abbac5}#status{padding:12px 0 0;color:#bfe2d9;min-height:33px}
+#graph{border-radius:9px;background:radial-gradient(#cddcd8 0.8px,transparent .8px) 0 0/14px 14px,#f7faf8;display:block;width:100%;height:auto;margin:14px 0 10px;min-height:155px}
+#graph g{cursor:pointer}#graph text{font:600 12px var(--mono);text-anchor:middle;pointer-events:none}
+#graph g:hover circle,#graph g:focus-visible circle{stroke-width:3px;stroke:#0d9974}
+.tags{margin:8px 0 9px}.tags small:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:5px}
+#pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin:12px 0}
+#pad button{padding:8px 0;background:#f2f6f2;font:600 14px var(--mono)}
+#pad button.moves{background:#dbf6e8;border-color:#91d6ba;color:#004f41}#pad button:last-child{font-size:17px}
+#pad small{display:block;font:11px/1.65 var(--mono);color:#506663}
+.route,#compare,.detail{margin-top:16px}
+#strip{margin:16px 0;gap:6px}#strip button{padding:7px 9px;min-width:50px;font:600 16px/1.4 var(--mono)}
+#strip small{display:block;font:12px/1.35 var(--mono);margin-bottom:4px}#strip [aria-pressed=true] small{color:#c9efe4}
+#compare table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}td,th{text-align:right;padding:8px;border-bottom:1px solid #dfe9e4}th{font-size:13px;color:var(--dim)}td:first-child,th:first-child{text-align:left}#compare tbody tr:last-child{font-weight:650;color:var(--sea);background:#edf9f3}
+#hash{font:12px var(--mono);overflow-wrap:anywhere}footer{display:flex;gap:10px;justify-content:space-between;padding-top:17px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:900px){.grid{grid-template-columns:1fr}#graph{max-height:275px}#pad{gap:7px}.metrics{gap:8px}.stat{padding:12px}}
+@media(max-width:600px){main{padding:0 11px 20px}.metrics{grid-template-columns:1fr 1fr}.stat{padding:9px 12px}.stat strong{font-size:23px}.stat strong#sense{font-size:17px}nav{padding:11px 0}nav b{font-size:12px;gap:5px}nav b:before{width:19px;height:19px}nav small{font-size:11px}header{padding:19px 0 14px}section,.screen{padding:13px}.grid{gap:12px}.route,#compare{margin-top:12px}#pad{grid-template-columns:repeat(3,1fr)}#pad small{display:inline;margin-left:7px}#strip{gap:4px}#strip button{min-width:40px}.tools button{padding:7px 10px}td,th{font-size:12px;padding:7px 3px}#compare table{font-size:12px}#graph{min-height:120px}}
+</style>
+<main>
+<nav><b>RETRO AI ARENA</b><small>NES　/　离线探索记录</small></nav>
+<header><div><h1 id="title">陌生卡带实验室</h1><p id="lead"></p></div><div id="switch" aria-label="切换游戏"></div></header>
+<div class="metrics">
+<div class="stat"><small>决策依据</small><strong id="sense"></strong></div>
+<div class="stat"><small>已记录试验</small><strong id="probes"></strong></div>
+<div class="stat"><small>可区分状态</small><strong id="count"></strong></div>
+<div class="stat"><small>复核路线帧数</small><strong id="length"></strong></div>
+</div>
+<div class="grid">
+<section class="screen"><div class="row"><h2>模拟器画面</h2><b id="state"></b></div>
+<div class="stage"><img id="screen" width="256" height="240" alt="选中状态的首张实测画面"><span hidden id="missing">此状态未附预览</span></div>
+<p id="status" aria-live="polite"></p><small id="delta"></small></section>
+<section><div class="row"><h2>探索到的状态</h2><small id="coverage"></small></div>
+<svg viewBox="0 0 520 222" id="graph" aria-label="状态图，可点击切换状态"></svg>
+<div class="tags"><small style="--c:#006454">当前位置</small><small style="--c:#89dabb">候选路线</small><small style="--c:#a8b8bc">其他状态</small></div>
+<h2>试试已记录的按键</h2>
+<div id="pad"></div>
+<p>绿色按键可切换状态。下方数字是目标编号。这里按实测记录跳转，不会运行新的 ROM。</p></section>
+</div>
+<section class="route">
+<div class="tools"><h2 id="routeTitle">候选路线</h2><div class="flex"><button id="home">回到起点</button><button class="primary" id="play">播放路线</button></div></div>
+<div id="strip"></div><p id="caution"></p>
+</section>
+<section hidden id="compare"><h2>同一张卡带，换一种观察方式</h2>
+<table><thead><tr><th>观察方式</th><th>状态数</th><th>试验数</th><th>候选路线</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="insight"></p></section>
+<footer><span id="filter"></span><span id="restore"></span></footer>
+<footer><span id="hash"></span></footer>
+</main>
 <script type="application/json" id="survey">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const input=JSON.parse($('survey').textContent),sets=input.sets||[input];
+const modes={fused:'内存＋画面',ram:'仅内存',video:'仅画面'},keys=['空','A','B','SEL','STA','↑','↓','←','→'];
+const button=(p,t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;p.append(b);return b};
+const label=i=>'S'+String(i).padStart(2,'0');
+const svg=(t,a,p=$('graph'))=>{const el=document.createElementNS('http://www.w3.org/2000/svg',t);for(const [k,v] of Object.entries(a))el.setAttribute(k,v);p.append(el);return el};
+let d,at=0,timer=0,step=0;
+function stop(){clearInterval(timer);timer=0;$('play').textContent='播放路线'}
+function diagram(){
+ const g=$('graph');g.replaceChildren();
+ const page=Math.floor(at/54)*54,end=Math.min(page+54,d.states),pos=new Map(),groups=new Map();
+ for(let i=page;i<end;i++){const layer=d.nodes[i].route.length;if(!groups.has(layer))groups.set(layer,[]);groups.get(layer).push(i)}
+ let col=0;
+ for(const list of groups.values()){
+  const x=groups.size===1?260:22+476*col/(groups.size-1);col++;
+  list.forEach((n,j)=>pos.set(n,[x,111+Math.min(46,186/Math.max(1,list.length-1))*(j-(list.length-1)/2)]));
+ }
+ if(groups.size>13||[...groups.values()].some(v=>v.length>6)){
+  for(let i=page;i<end;i++)pos.set(i,[24+(i-page)%9*59,20+Math.floor((i-page)/9)*36]);
+ }
+ const edges=new Set();
+ for(const [i,[x,y]] of pos){
+  for(const j of d.nodes[i].next){
+   if(j===i||!pos.has(j))continue;
+   const id=[Math.min(i,j),Math.max(i,j)].join('/');
+   if(edges.has(id))continue;edges.add(id);
+   const k=d.path.indexOf(i),chosen=k>=0&&(d.path[k+1]===j||d.path[k-1]===j);
+   svg('line',{x1:x,y1:y,x2:pos.get(j)[0],y2:pos.get(j)[1],stroke:chosen?'#36ab82':'#b8c9c8','stroke-width':chosen?4:1.5});
+  }
+ }
+ for(const [i,[x,y]] of pos){
+  const g=svg('g',{tabindex:0,role:'button','aria-label':label(i),'data-id':i});
+  svg('circle',{cx:x,cy:y,r:15,fill:i===at?'#006454':d.path.includes(i)?'#baf2d9':'#fff',stroke:i===at?'#123c37':d.path.includes(i)?'#54b994':'#99afae'},g);
+  svg('text',{x,y:y+4,fill:i===at?'white':'#193537'},g).textContent=i;
+  g.onclick=()=>jump(i);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();jump(i)}};
+ }
+}
+function draw(){
+ const n=d.nodes[at];
+ $('state').textContent=label(at);
+ $('screen').hidden=!d.images[at];$('missing').hidden=!!d.images[at];
+ if(d.images[at])$('screen').src='data:image/png;base64,'+d.images[at];
+ $('status').textContent=(at===0?'初始观察':at===d.path.at(-1)?'候选终点':'已发现状态')+' · 探索时首次到达用了 '+(d.boot+n.route.length*d.hold)+' 帧';
+ const [ram,pixels]=d.deltas[at];$('delta').textContent='相比起点，稳定 RAM 变化 '+ram+' 字节 · 画面变化 '+pixels+' 像素';
+ diagram();
+ Array.from($('pad').children).forEach((b,i)=>{
+  const dest=n.next[i];b.disabled=dest===undefined;b.className=!b.disabled&&dest!==at?'moves':'';
+  b.textContent=keys[i];const sub=document.createElement('small');sub.textContent=b.disabled?'未测':dest===at?'原地':label(dest);b.append(sub);
+ });
+ Array.from($('strip').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(d.path[i]===at)));
+}
+function jump(i){stop();at=i;step=Math.max(0,d.path.indexOf(i));draw()}
+function pick(index){
+ d=sets[index];stop();
+ Array.from($('switch').children).forEach((el,i)=>el.setAttribute('aria-pressed',String(index===i)));
+ $('title').textContent=d.title||'陌生卡带实验室';
+ $('lead').textContent=d.summary||'从同一起点反复试键，记录能区分的状态和按键响应。';
+ $('sense').textContent=modes[d.sense];$('count').textContent=d.states;$('probes').textContent=d.probes;
+ $('length').textContent=(d.direct||d.candidate)?.length??'—';
+ $('coverage').textContent=d.complete?'已测完已知状态的九种输入':d.probes>=512?'达到试验上限':'还可继续探索';
+ $('routeTitle').textContent=d.replay_verified?'候选路线 · 已独立重放':'尚无可复核路线';
+ $('caution').textContent=(d.replay_verified?(d.direct?'原路线 '+d.candidate.length+' 帧，移除开场等待后 '+d.direct.length+' 帧。':'保留开场等待 '+d.boot+' 帧。')+'重放中逐帧核对 RAM 和画面。':'已知条件不足以确定唯一候选终点。')+(d.result||' 通用模式不判定是否通关。');
+ $('play').disabled=!d.candidate;$('strip').replaceChildren();
+ d.path.forEach((n,i)=>{
+  const b=button($('strip'),i?keys[d.actions.indexOf(d.nodes[n].route.at(-1))]:'起点',()=>jump(n));
+  const sub=document.createElement('small');sub.textContent=label(n);b.prepend(sub);
+ });
+ $('filter').textContent='空输入过滤了 '+d.idle_ram+' 个 RAM 字节和 '+d.idle_pixels+' 个像素';
+ $('restore').textContent='复核旧试验 '+d.restored+' 次 · 新增试验 '+(d.probes-d.restored)+' 次';
+ $('hash').textContent='ROM SHA-256　'+d.sha256;
+ $('compare').hidden=!d.comparison;$('rows').replaceChildren();
+ if(d.comparison){
+  for(const v of [...d.comparison,d]){
+   const row=$('rows').insertRow();for(const val of [modes[v.sense],v.states,v.probes,v.candidate?(v.direct||v.candidate).length+' 帧':'未找到'])row.insertCell().textContent=val;
+  }
+  $('insight').textContent=d.insight;
+ }
+ jump(0);
+}
+d=sets[0];
+sets.forEach((s,i)=>button($('switch'),s.name||'NES',()=>pick(i)));
+$('switch').hidden=sets.length<2;
+d.actions.forEach((_,i)=>button($('pad'),keys[i],()=>{const n=d.nodes[at].next[i];if(n!==undefined)jump(n)}));
+$('home').onclick=()=>jump(0);
+$('play').onclick=()=>{
+ if(timer){stop();return}
+ if(!d.path.includes(at)||step===d.path.length-1)jump(0);
+ $('play').textContent='暂停';
+ timer=setInterval(()=>{step++;at=d.path[step];if(step===d.path.length-1)stop();draw()},660);
+};
+document.addEventListener('keydown',e=>{
+ const ix=['','x','z','Shift','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.key);
+ if(ix>0&&!(e.key==='Enter'&&e.target.matches('button,g'))){e.preventDefault();$('pad').children[ix].click()}
+});
+pick(0);
+</script></html>
