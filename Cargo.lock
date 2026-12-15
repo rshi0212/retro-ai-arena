@@ -214,6 +214,7 @@ dependencies = [
  "arena-storage",
  "arena-training",
  "base64 0.22.1",
+ "ring",
  "serde_json",
 ]
 

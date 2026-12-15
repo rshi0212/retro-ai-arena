@@ -23,4 +23,5 @@ arena-rust-emulator.workspace = true
 arena-storage.workspace = true
 arena-training.workspace = true
 base64 = "0.22"
+ring = "0.17.14"
 serde_json.workspace = true

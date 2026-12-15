@@ -1,0 +1,100 @@
+"""Black-box exploration of files produced by a separate process."""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+import zlib
+
+HOST = "target/rae/target/release/rae-host"
+STUDIO = "target/debug/arena-studio"
+
+
+def survey(rom, *opts, fail=False):
+    p = subprocess.run([STUDIO, HOST, "--survey-rom", rom, *opts], text=True,
+                       capture_output=True, timeout=90)
+    assert (p.returncode != 0) == fail, (p.stderr[-450:], p.stdout[:160])
+    if not fail:
+        report = json.loads(p.stdout)
+        assert report["sha256"] == hashlib.sha256(rom.read_bytes()).hexdigest()
+        assert report["finish"] is None
+        print(rom.name, report["sense"], report["states"], report["probes"],
+              report["restored"], report["candidate"], flush=True)
+        return report
+
+
+def check_goal(rom, report):
+    # Only the post-run test knows the completion icon of these two games.
+    keys = report["candidate"]
+    commands = "".join(f"STEP {i} {i} {b} 1 1\nVIDEO\n" for i, b in enumerate(keys))
+    out = subprocess.check_output([HOST, "--rom", rom], text=True, input=commands+"SEAL\n", timeout=10)
+    images = [line.split()[-1] for line in out.splitlines() if line.startswith("VIDEO ")]
+    assert len(images) == len(keys)
+    assert out.endswith(f"VERIFIED {len(keys)}\n")
+    # Palette entry 48 is 'w' in the host's 6-bit alphabet.
+    assert [img[29*256+200] == "w" for img in images] == [False]*(len(keys)-1)+[True]
+
+
+def read_page(page, report):
+    data = json.loads(re.search(r'id="survey">(.+?)</script>', page.read_text())[1])
+    assert {k:v for k,v in data.items() if k != "images"} == report
+    assert len(data["images"]) == data["states"]
+    assert all(base64.b64decode(s).startswith(b"\x89PNG") for s in data["images"])
+    return data
+
+
+with TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    a, b = root / "a.nes", root / "b.nes"
+    for game, file in [("dock", a), ("pulse", b)]:
+        cmd = [HOST, "--make-rom", game, "37", file]
+        subprocess.run(cmd, check=True)
+        assert subprocess.run(cmd, capture_output=True).returncode != 0
+    cache = root / "memory"
+    opts = ["--memory", cache]
+    page = root / "one.html"
+    partial = survey(a, *opts, "--rounds", "12")
+    assert partial["probes"] == 12 and not partial["complete"] and not partial["candidate"]
+    full = survey(a, *opts, "--export", page)
+    assert full["complete"] and full["restored"] == 12 and full["replay_verified"]
+    assert full["idle_ram"] == 1 and full["idle_pixels"] > 0
+    assert full["candidate"] == [0, 64, 64, 64, 128, 32, 32, 64]
+    check_goal(a, full)
+    first = read_page(page, full)
+    video = survey(a, "--sense", "video", *opts)
+    ram = survey(a, "--sense", "ram", *opts)
+    assert not ram["candidate"] and not video["candidate"]
+    assert not ram["restored"] and not video["restored"]
+    assert full["states"] > video["states"] > ram["states"] == 1
+    second_page = root / "two.html"
+    pulse = survey(b, *opts, "--export", second_page)
+    assert pulse["states"] == 8 and pulse["probes"] == 72 and pulse["restored"] == 0
+    assert pulse["candidate"] == [0,32,64,128] and pulse["replay_verified"]
+    check_goal(b, pulse)
+    second = read_page(second_page, pulse)
+    if os.environ.get("SURVEY_CAPTURE"):
+        compressed = zlib.compress(json.dumps([first,second,ram,video]).encode(), 9)
+        raw = base64.b64encode(compressed).decode()
+        print("SURVEY_START")
+        for i in range(0,len(raw),100):
+            print(raw[i:i+100])
+        print("SURVEY_STOP",flush=True)
+    print("Survey passed: cold prefixes, independent markers, RAM vs video vs fusion")
+    survey(a, "--export", page, fail=True)
+    survey(a, "--rounds", "513", fail=True)
+    survey(a, "--hold", "0", fail=True)
+    clone = root / "other.nes"
+    clone.write_bytes(b.read_bytes())
+    recalled = survey(clone, *opts)
+    assert recalled["restored"] == 72 and recalled["new_frames"] == 0
+    isolated = survey(clone, *opts, "--hold", "2", "--rounds", "1")
+    assert isolated["restored"] == 0
+    for f in cache.rglob("*.rae"):
+        raw = bytearray(f.read_bytes())
+        raw[35] ^= 1
+        f.write_bytes(raw)
+    survey(a, *opts, fail=True)
+    print("Journal passed: renamed image, independent timing and altered replay")

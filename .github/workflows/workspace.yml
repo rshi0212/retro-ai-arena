@@ -32,7 +32,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: rshi0212/rust-ai-emulator
-          ref: f4cf6152648179b10fd1c1c5c83888081f61b7ec
+          ref: a8eb81c3ed297ca047f384b598fd95cfca29f260
           path: target/rae
           persist-credentials: false
       - name: Exercise real subprocess, save, replay and reject modified evidence
@@ -66,6 +66,10 @@ jobs:
           sh examples/fetch-smollm.sh
           target/cpu/bin/python examples/cpu_trial.py target/debug/arena-studio target/rae/target/debug/rae-host target/smollm target/real.html --echo
           python3 tests/browser_smoke.py target/real.html cpu
+      - name: Survey anonymous cartridges across cold starts and both observation channels
+        run: |
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          SURVEY_CAPTURE=1 python3 tests/survey_smoke.py
       - name: Replay archived public CPU actions and test the telemetry view without weights
         run: python3 tests/recorded_trial.py
       - name: Verify long exploration, visual events and cold route replay

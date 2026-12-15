@@ -3,6 +3,7 @@ mod journey;
 mod options;
 mod standings;
 mod study;
+mod survey;
 mod web;
 
 use std::fs::File;
@@ -11,6 +12,9 @@ use std::sync::{Arc, Mutex};
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.get(1).is_some_and(|s| s == "--survey-rom") {
+        return survey::run(&args);
+    }
     if args
         .get(1)
         .is_some_and(|s| matches!(s.as_str(), "--quest" | "--explore-rom"))

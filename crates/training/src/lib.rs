@@ -1,10 +1,11 @@
-//! Paired RAM experiments. The caller supplies only controller inputs and
+//! Paired observation experiments. The caller supplies only controller inputs and
 //! observations after independent replay. This module never receives a score,
 //! a challenge identifier, a goal predicate or any named memory locations.
 use arena_protocol::{legal, Observation, RAM_BYTES};
 
 pub mod dataset {}
 pub mod explorer;
+pub mod survey;
 pub mod impulse;
 pub mod policy_version {}
 
