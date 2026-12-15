@@ -4,15 +4,17 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · 第六轮开发 · 两关自主探索与 CPU 语言模型实测**
+> **项目阶段 · 第七轮开发 · 本地 ROM 多局探索**
 >
-> RAM 探索策略已经可以从菜单开始，失败后继续试键，找到更短的通关路线并在重新启动后复用。另用 SmolLM2 在 ECHO 样本中实测了 16 次推理，保留了未达标的记录。
+> 通过普通 NES 文件入口，比较仅 RAM、仅画面及融合观察。可保存试验记录、下次启动复查并继续，离线查看状态图和按键响应。
 
-**[复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --locked` 可单独构建本项目。
 
 ## 已验证的诊断样例
+
+**卡带探索**使用同一套 Rust 搜索策略。Dock 37 的内存与画面分别只能区分 1 个和 11 个状态，组合后可区分 22 个。去掉开场等待后，Dock 与 Pulse 两个自制样本分别用 7 帧和 3 帧到达通过独立检查的终点。任意本地 ROM 只报告可重放的候选路线。[查看方法、对照组与局限](docs/seventh-round.md)。
 
 **两关试飞**中，策略在 QUEST 37 失败 16 次后于第 135 帧首次达标。探索完成后，策略从观察到的 RAM 状态关系中找到一条 11 帧路线，经冷启动重放后保存。256 个编号是同一个公开测试程序的参数变体。[查看探索过程、实测结果与局限](docs/sixth-round.md)。
 

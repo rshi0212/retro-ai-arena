@@ -2,12 +2,10 @@
 import base64
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
 from tempfile import TemporaryDirectory
-import zlib
 
 HOST = "target/rae/target/release/rae-host"
 STUDIO = "target/debug/arena-studio"
@@ -80,14 +78,6 @@ with TemporaryDirectory() as tmp:
     check_goal(b, pulse["direct"])
     print("Direct paths passed: 7 and 3 frames, marker appears only at the end")
     second = read_page(second_page, pulse)
-    if os.environ.get("SURVEY_CAPTURE"):
-        generated = [base64.b64encode(f.read_bytes()).decode() for f in (a,b)]
-        compressed = zlib.compress(json.dumps([first,second,ram,video,generated]).encode(), 9)
-        raw = base64.b64encode(compressed).decode()
-        print("SURVEY_START")
-        for i in range(0,len(raw),100):
-            print(raw[i:i+100])
-        print("SURVEY_STOP",flush=True)
     first["comparison"] = [ram, video]
     joined = json.dumps({"sets": [first,second]},separators=(",", ":"))
     html = re.sub(r'(?<=id="survey">).+?(?=</script>)',lambda _:joined,page.read_text())
@@ -124,3 +114,13 @@ with TemporaryDirectory() as tmp:
     assert path.read_bytes() == local
     subprocess.run(["python3","tests/browser_smoke.py",small,"survey"],check=True,timeout=40)
     print("Counter passed: budget stopped the search without a false finish")
+    # Input is ignored on the first frame. Dropping the wait must be rejected
+    # even though the remaining action reaches a deterministic observation.
+    delayed = root / "delayed.nes"
+    code = bytes.fromhex("ad 02 20 10 fb a9 01 8d 16 40 a9 00 8d 16 40 e6 02 a5 02 c9 01 f0 0b "
+                         "ad 16 40 29 01 f0 04 a9 01 85 71 4c 00 80")
+    local[16:16+len(code)] = code
+    delayed.write_bytes(local)
+    wait = survey(delayed)
+    assert wait["candidate"] == [0,1] and wait["direct"] is None
+    print("Delayed start passed: required first wait preserved")

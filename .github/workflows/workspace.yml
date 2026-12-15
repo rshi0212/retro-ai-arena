@@ -69,7 +69,7 @@ jobs:
       - name: Survey anonymous cartridges across cold starts and both observation channels
         run: |
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
-          SURVEY_CAPTURE=1 python3 tests/survey_smoke.py
+          python3 tests/survey_smoke.py
       - name: Replay archived public CPU actions and test the telemetry view without weights
         run: python3 tests/recorded_trial.py
       - name: Verify long exploration, visual events and cold route replay
