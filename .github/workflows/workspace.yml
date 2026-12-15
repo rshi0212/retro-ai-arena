@@ -28,7 +28,6 @@ jobs:
           cargo fmt --all
           git diff --exit-code -- '*.rs'
       - name: Check out the tested RAE host revision
-        if: success() || failure()
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: rshi0212/rust-ai-emulator
@@ -36,7 +35,6 @@ jobs:
           path: target/rae
           persist-credentials: false
       - name: Exercise real subprocess, save, replay and reject modified evidence
-        if: success() || failure()
         shell: bash
         run: |
           set -euo pipefail

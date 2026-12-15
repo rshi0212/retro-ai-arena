@@ -1,6 +1,6 @@
 [package]
 name = "arena-rust-emulator"
-description = "预留原创 Rust 模拟器的独立环境适配层"
+description = "接入原创 Rust 模拟器的逐步诊断接口"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

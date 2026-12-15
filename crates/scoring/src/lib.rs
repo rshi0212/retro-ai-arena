@@ -54,7 +54,11 @@ fn first_clear_and_best_route_can_have_different_winners() {
 #[test]
 fn unverified_attempts_do_not_rank() {
     let mut best = Best::default();
-    for v in [Verdict::Unfinished, Verdict::PendingReview, Verdict::Invalid] {
+    for v in [
+        Verdict::Unfinished,
+        Verdict::PendingReview,
+        Verdict::Invalid,
+    ] {
         best.record(0, v).unwrap();
     }
     let clear = Verdict::Cleared {

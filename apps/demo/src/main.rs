@@ -14,12 +14,7 @@ use std::path::Path;
 
 const BUDGET: u32 = 16;
 
-fn run(
-    host: &Path,
-    out: Option<&Path>,
-    name: &str,
-    mut policy: impl Policy,
-) -> Result<(), String> {
+fn run(host: &Path, out: Option<&Path>, name: &str, mut policy: impl Policy) -> Result<(), String> {
     let trace = capture(Host::demo(host)?, BUDGET, |view| policy.decide(view))?;
     let checked = verify(Host::demo(host)?, &trace)?;
     let verdict = diagnostic(&checked);
@@ -28,7 +23,9 @@ fn run(
     if let Some(dir) = out {
         let path = dir.join(format!("{name}.rae"));
         let file = File::create_new(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        trace.write(BufWriter::new(file)).map_err(|e| e.to_string())?;
+        trace
+            .write(BufWriter::new(file))
+            .map_err(|e| e.to_string())?;
     }
     let masks = trace
         .frames()

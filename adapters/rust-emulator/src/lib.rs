@@ -31,8 +31,7 @@ impl Host {
         let (send, replies) = sync_channel(1);
         std::thread::spawn(move || loop {
             let mut line = String::new();
-            if reader.by_ref().take(MAX_LINE).read_line(&mut line).is_err()
-                || !line.ends_with('\n')
+            if reader.by_ref().take(MAX_LINE).read_line(&mut line).is_err() || !line.ends_with('\n')
             {
                 break;
             }

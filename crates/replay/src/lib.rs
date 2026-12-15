@@ -34,7 +34,8 @@ impl Trace {
         }
         let mut last = 0;
         for (i, row) in frames.iter().enumerate() {
-            if !legal(row.buttons) || row.after.boundary as usize != i + 1 || row.elapsed_us < last {
+            if !legal(row.buttons) || row.after.boundary as usize != i + 1 || row.elapsed_us < last
+            {
                 return Err("bad input, boundary or clock");
             }
             last = row.elapsed_us;

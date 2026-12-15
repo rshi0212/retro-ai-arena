@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [工作区清单](../Cargo.toml) · [模块设计](modules.md) · [比赛规则](rules.md)
 
-当前骨架包含 17 个通用库包和 3 个独立适配器包。每个包在 `src/lib.rs` 里定义子模块名称及其职责。以下按编译依赖说明边界，箭头从使用方指向依赖项。运行时的数据流见[系统架构](architecture.md)。
+工作区包含 17 个通用库包、3 个适配器包和 1 个离线实验程序。已实现的部分见[首轮实验](first-round.md)，其他包仍保留设计边界。以下按编译依赖说明边界，箭头从使用方指向依赖项。运行时的数据流见[系统架构](architecture.md)。
 
 ## 选手与环境
 
@@ -32,7 +32,7 @@ flowchart TD
     B --> R
 ```
 
-裁判和评分器共享结果契约。评分器只能依赖 `arena-results`，无法通过其依赖取得裁判实现或原始回放。计量摘要与裁决事实将由受信流程传递。当前仅建立了编译边界，进程隔离、凭据保护及访问控制仍需独立实现和测试。
+裁判和评分器共享结果契约。评分器只能依赖 `arena-results`，无法通过其依赖取得裁判实现或原始回放。计量摘要与裁决事实将由受信流程传递。模拟器已通过独立进程接入。选手与裁判间的进程隔离、凭据保护及访问控制仍需独立实现和测试。
 
 ## 包目录
 
@@ -45,7 +45,7 @@ flowchart TD
 | [`arena-plugins`](../crates/plugins/src/lib.rs) | 定义插件身份、依赖和版本协商边界 | 无 |
 | [`arena-security`](../crates/security/src/lib.rs) | 定义权限校验、资源隔离和拒绝事件 | `arena-protocol` |
 | [`arena-environment`](../crates/environment/src/lib.rs) | 将模拟器能力收窄成比赛许可的观察与操作 | `arena-protocol` |
-| [`arena-rust-emulator`](../adapters/rust-emulator/src/lib.rs) | 预留原创 Rust 模拟器的独立环境适配层 | `arena-environment`、`arena-protocol` |
+| [`arena-rust-emulator`](../adapters/rust-emulator/src/lib.rs) | 接入原创 Rust 模拟器的逐步诊断接口 | `arena-environment`、`arena-protocol` |
 | [`arena-model`](../crates/model/src/lib.rs) | 统一模型能力、请求和错误的边界 | `arena-protocol` |
 | [`arena-local-model`](../adapters/local-model/src/lib.rs) | 预留本机和局域网推理服务适配层 | `arena-model` |
 | [`arena-online-model`](../adapters/online-model/src/lib.rs) | 预留在线模型服务适配层 | `arena-model` |
@@ -60,6 +60,8 @@ flowchart TD
 | [`arena-storage`](../crates/storage/src/lib.rs) | 区分证据、私有经验和可公开成绩的存储边界 | `arena-protocol`、`arena-results` |
 | [`arena-runtime`](../crates/runtime/src/lib.rs) | 组织任务调度与比赛实例生命周期 | `arena-competition`、`arena-environment`、`arena-metering`、`arena-plugins`、`arena-protocol`、`arena-replay`、`arena-security` |
 | [`arena-api`](../crates/api/src/lib.rs) | 定义管理接口和只读客户端视图 | `arena-protocol`、`arena-results` |
+
+[arena-demo](../apps/demo/src/main.rs) 只负责装配实验并调用各阶段。依赖清单见[应用包](../apps/demo/Cargo.toml)。通用库包不依赖此应用。
 
 ## 新增模块时从哪里开始
 
@@ -81,8 +83,8 @@ cargo build --workspace --frozen
 cargo doc --workspace --no-deps --frozen
 ```
 
-格式检查需要 rustfmt。生成的文档位于本地 `target/doc/` 目录。当前工作区只含库，尚无可运行的命令行程序。构建成功只能确认清单与 Rust 模块声明可编译，运行行为需按后续计划单独验证。
+格式检查需要 rustfmt。生成的文档位于本地 `target/doc/` 目录。运行 `cargo test --workspace --frozen` 检查库与离线策略。[完整联调](first-round.md)另需本地的 rae-host 可执行文件。
 
 ## 上游协议
 
-原创模拟器适配器对齐 [Rust AI Emulator 环境协议](https://github.com/rshi0212/rust-ai-emulator/blob/main/docs/protocol.md)。首个联调用例从边界 120 开始，按右 3 帧、推进 5 帧，核对终点 125 及最后两帧的空输入。该用例仍属计划，不代表两个项目已经完成通信。
+原创模拟器适配器对齐 [Rust AI Emulator 环境协议](https://github.com/rshi0212/rust-ai-emulator/blob/main/docs/protocol.md)。模拟器宿主测试覆盖边界 120 按右 3 帧、推进 5 帧的例子。竞技场当前使用 RAE/1 的单帧子集，逐帧保存完整输入和 RAM。

@@ -4,13 +4,17 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · Rust 工作区骨架 0.1**
+> **项目阶段 · 首轮开发 · 离线联调**
 >
-> 已建立 17 个通用库包和 3 个适配器包，分开组织模型、环境、智能体、裁判与评分。尚未接入模型或启动比赛。
+> 已打通模拟器进程、原始 RAM、逐帧按键、保存回放、独立复核和评分。首轮使用三个本地确定性策略，尚未接入大模型。
 
-**[工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --frozen` 可单独构建本项目。
+
+## 已验证的诊断样例
+
+在同一个自制 NES 测试程序中，直接按已知键的对照策略在第 6 帧完成目标。只看内存、依次试键的策略在第 14 帧完成。空输入组到第 16 帧仍未完成。每局均由独立的新模拟器进程重放核验。这项实验验证观察与控制流程，不能代表商业游戏或真实模型的成绩。
 
 ## 智能体知道什么
 
