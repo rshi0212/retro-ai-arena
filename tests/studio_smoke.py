@@ -192,6 +192,10 @@ def inspect_rom(root):
     assert report["unique_action"] is None
     assert report["weights"] == [{"button": 1, "offset": 113, "delta": -1, "lag": 0},
                                   {"button": 2, "offset": 114, "delta": 1, "lag": 0}]
+    later = json.loads(subprocess.check_output(STUDIO + ["--inspect-rom", path, "--skip", "7"], timeout=30))
+    assert later["skip"] == 7 and later["weights"] == report["weights"]
+    assert subprocess.run(STUDIO + ["--inspect-rom", path, "--skip", "3600"],
+                          capture_output=True, timeout=5).returncode != 0
     assert path.read_bytes() == rom
     print("ROM passed: two independent effects, negative delta, ambiguous policy abstains")
 

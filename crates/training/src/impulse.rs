@@ -76,7 +76,7 @@ impl Study {
             ep[t].ram[i].wrapping_sub(before.ram[i])
         };
         let mut model = Model::default();
-        for offset in 0..RAM_BYTES {
+        'byte: for offset in 0..RAM_BYTES {
             let mut weight = None;
             let mut count = 0;
             // Separate impulse windows make the design matrix orthogonal.
@@ -96,14 +96,10 @@ impl Study {
                         delta,
                     };
                     if weight.as_ref().is_some_and(|x| x != &current) {
-                        count = usize::MAX;
-                        break;
+                        continue 'byte;
                     }
                     weight = Some(current);
                     count += 1;
-                }
-                if count == usize::MAX {
-                    break;
                 }
             }
             if count == 2 {

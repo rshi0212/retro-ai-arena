@@ -7,17 +7,26 @@ use arena_training::{
 };
 use serde_json::{json, Value};
 
-pub fn inspect(open: impl Fn() -> Result<Host, String>) -> Result<Model, String> {
+pub fn inspect(open: impl Fn() -> Result<Host, String>, skip: u32) -> Result<Model, String> {
+    if skip > arena_protocol::LIMIT - FRAMES as u32 {
+        return Err("warm-up exceeds the per-episode budget".into());
+    }
     let mut study = Study::default();
     for trial in 0..TRIALS {
-        let trace = capture(open()?, FRAMES as u32, |v| {
-            Ok(probe(trial, v.boundary as usize))
+        let trace = capture(open()?, skip + FRAMES as u32, |v| {
+            Ok(v.boundary
+                .checked_sub(skip)
+                .map_or(0, |t| probe(trial, t as usize)))
         })?;
         let replay = verify(open()?, &trace)?;
-        study.add(
-            trace.initial(),
-            replay.frames().iter().map(|f| (f.buttons, &f.after)),
-        )?;
+        let (warmup, test) = replay.frames().split_at(skip as usize);
+        let mut initial = warmup.last().map_or(trace.initial(), |f| &f.after).clone();
+        initial.boundary = 0;
+        let mut rows = test.to_vec();
+        for row in &mut rows {
+            row.after.boundary -= skip;
+        }
+        study.add(&initial, rows.iter().map(|f| (f.buttons, &f.after)))?;
     }
     Ok(study.fit()?)
 }

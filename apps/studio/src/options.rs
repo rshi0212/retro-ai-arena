@@ -2,7 +2,7 @@ use arena_competition::pacing::Pace;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-const HELP:&str="arena-studio HOST [--echo] [--learn] [--node PORT MODEL]... [--challenge 0..255] [--jobs 1..8] [--matches 1..8] [--fps 1..60] [--local MODEL]... [--cloud MODEL]... [--ollama-port PORT] [--vision] [--baselines] [--memory DIR] [--port PORT | --export NEW.html] OR arena-studio HOST --inspect-rom FILE";
+const HELP:&str="arena-studio HOST [--echo] [--learn] [--node PORT MODEL]... [--challenge 0..255] [--jobs 1..8] [--matches 1..8] [--fps 1..60] [--local MODEL]... [--cloud MODEL]... [--ollama-port PORT] [--vision] [--baselines] [--memory DIR] [--port PORT | --export NEW.html] OR arena-studio HOST --inspect-rom FILE [--skip FRAMES]";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Player {

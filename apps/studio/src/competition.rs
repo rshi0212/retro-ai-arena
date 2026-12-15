@@ -151,7 +151,7 @@ fn run_player(o: &Options, index: usize, feed: &Feed) -> Result<(), String> {
     let mut learned = None;
     if entry.group == "Research" {
         feed.lock().unwrap()["players"][index]["status"] = json!("training");
-        let model = study::inspect(|| open(o))?;
+        let model = study::inspect(|| open(o), 0)?;
         feed.lock().unwrap()["players"][index]["study"] = study::describe(&model);
         learned = Some(model);
     }

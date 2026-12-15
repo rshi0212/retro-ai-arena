@@ -9,7 +9,23 @@ use std::io::Write;
 use std::sync::{Arc, Mutex};
 
 fn main() -> Result<(), String> {
-    let o = options::parse(std::env::args().skip(1))?;
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if let [host, flag, file, tail @ ..] = args.as_slice() {
+        if flag == "--inspect-rom" {
+            let skip = match tail {
+                [] => 0,
+                [key, n] if key == "--skip" => n.parse::<u32>().map_err(|_| "bad frame count")?,
+                _ => return Err("expected --inspect-rom FILE [--skip FRAMES]".into()),
+            };
+            let open = || arena_rust_emulator::Host::rom(host.as_ref(), file.as_ref());
+            let model = study::inspect(open, skip)?;
+            let mut report = study::describe(&model);
+            report["skip"] = skip.into();
+            println!("{report}");
+            return Ok(());
+        }
+    }
+    let o = options::parse(args.into_iter())?;
     let feed = Arc::new(Mutex::new(competition::initial(&o)));
     if let Some(path) = &o.export {
         if path.exists() {
