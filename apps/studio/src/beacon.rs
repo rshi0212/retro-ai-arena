@@ -1,5 +1,6 @@
 //! Research-only image checks. This module neither imports the referee
 //! nor reads identities to select a goal. Hashes only guard local inputs.
+mod context;
 use crate::recall::Probes;
 use crate::survey::{fingerprint, trial};
 use arena_protocol::{legal, RAM_BYTES};
@@ -10,6 +11,7 @@ use arena_training::beacon::regions::{Region, Regions};
 use arena_training::beacon::{Learner, Points, Template, HOLD, MAX_EXAMPLES};
 use arena_training::weave::{explore, Graph, MAX_STATES, MAX_TRIALS};
 use base64::{engine::general_purpose::STANDARD, Engine};
+pub use context::train as train_context;
 use ring::digest::{digest, SHA256};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
@@ -117,6 +119,7 @@ impl Matcher {
 pub struct Gate {
     goal: Template,
     matcher: Matcher,
+    context: Option<context::Archive>,
     finish_map: bool,
     checks: Vec<Check>,
 }
@@ -147,7 +150,12 @@ fn controls(host: &Path, cart: &Path, keys: &[u8]) -> Result<Vec<Vec<u8>>, Strin
 }
 
 impl Gate {
-    pub fn open(path: &Path, finish_map: bool, mode: &str) -> Result<Self, String> {
+    pub fn open(
+        path: &Path,
+        finish_map: bool,
+        mode: &str,
+        archive: Option<&Path>,
+    ) -> Result<Self, String> {
         let mut bytes = vec![];
         File::open(path)
             .and_then(|f| f.take(LIMIT + 1).read_to_end(&mut bytes))
@@ -161,13 +169,22 @@ impl Gate {
             return Err("unknown Beacon version".into());
         }
         let goal = Template::new(n, points)?;
+        let matcher = match mode {
+            "exact" => Matcher::Exact,
+            "regions" => Matcher::Regions(Regions::new(&goal)?),
+            "fusion" => Matcher::Fusion(Regions::new(&goal)?),
+            _ => return Err("unknown goal mode".into()),
+        };
+        let context = match (archive, &matcher) {
+            (None, _) => None,
+            (Some(path), Matcher::Fusion(regions)) => {
+                Some(context::Archive::load(path, &goal, regions)?)
+            }
+            _ => return Err("Context requires Fusion".into()),
+        };
         Ok(Self {
-            matcher: match mode {
-                "exact" => Matcher::Exact,
-                "regions" => Matcher::Regions(Regions::new(&goal)?),
-                "fusion" => Matcher::Fusion(Regions::new(&goal)?),
-                _ => return Err("unknown goal mode".into()),
-            },
+            matcher,
+            context,
             goal,
             finish_map,
             checks: vec![],
@@ -179,6 +196,10 @@ impl Gate {
         if let Some(version) = self.matcher.version() {
             key.push('/');
             key.push_str(version);
+        }
+        if let Some(c) = &self.context {
+            key.push_str("/context/1/");
+            key.push_str(&c.sha);
         }
         key
     }
@@ -211,7 +232,17 @@ impl Gate {
                     count += 1;
                     controls(host, cart, keys)
                 })?;
-                let matched = evidence.matched();
+                let mut matched = evidence.matched();
+                if let Some(c) = &self.context {
+                    detail["fusion_matched"] = matched.into();
+                    detail["context"] = if matched {
+                        let (accepted, record) = c.evaluate(regions, &frames)?;
+                        matched = accepted;
+                        record
+                    } else {
+                        Value::Null
+                    };
+                }
                 let Evidence {
                     strict,
                     regions,
@@ -258,6 +289,7 @@ impl Gate {
         let mut checks = vec![];
         let mut frames = 0;
         let mut selected = None;
+        let mut supported = Vec::new();
         let (mut control_processes, mut control_frames) = (0, 0);
         for check in self.checks {
             let i = graph
@@ -272,8 +304,11 @@ impl Gate {
             let mut row = check.detail;
             row["node"] = i.into();
             checks.push(row);
-            if check.matched && !self.finish_map {
-                selected = Some(i);
+            if check.matched {
+                supported.push(i);
+                if !self.finish_map {
+                    selected = Some(i);
+                }
             }
         }
         if selected.is_some() != (graph.stop == "candidate") {
@@ -290,6 +325,18 @@ impl Gate {
             info["control_processes"] = control_processes.into();
             info["control_frames"] = control_frames.into();
         }
+        if let Some(c) = &self.context {
+            info["context"] = c.summary();
+            if self.finish_map {
+                let state = match (graph.stop, supported.len()) {
+                    ("complete", 0) => "none",
+                    ("complete", 1) => "unique",
+                    ("complete", _) => "ambiguous",
+                    _ => "incomplete",
+                };
+                info["context"]["audit"] = json!({"status":state,"nodes":supported});
+            }
+        }
         Ok((info, selected))
     }
 }
@@ -297,9 +344,14 @@ impl Gate {
 /// Evaluate an explicit route without asserting a sink, entering the search
 /// journal, or invoking a scoring rule.
 pub fn diagnose(args: &[String]) -> Result<(), String> {
-    const HELP: &str = "HOST --check-goal ROM TEMPLATE.json '[mask,...]' (1..31 Weave inputs)";
-    let [host, _, cart, template, input] = args else {
+    const HELP: &str = "HOST --check-goal ROM TEMPLATE.json '[mask,...]' [--context MODEL.json] (1..31 Weave inputs)";
+    let [host, _, cart, template, input, tail @ ..] = args else {
         return Err(HELP.into());
+    };
+    let context = match tail {
+        [] => None,
+        [flag, file] if flag == "--context" => Some(Path::new(file)),
+        _ => return Err(HELP.into()),
     };
     if input.len() > 1024 {
         return Err(HELP.into());
@@ -312,7 +364,7 @@ pub fn diagnose(args: &[String]) -> Result<(), String> {
     }
     let (host, cart) = (Path::new(host), Path::new(cart));
     let sha = fingerprint(cart)?;
-    let gate = Gate::open(Path::new(template), false, "fusion")?;
+    let gate = Gate::open(Path::new(template), false, "fusion", context)?;
     let samples = watch(host, cart, &route)?;
     let check = gate.inspect(host, cart, &route, &samples)?;
     if sha != fingerprint(cart)? {
@@ -322,11 +374,14 @@ pub fn diagnose(args: &[String]) -> Result<(), String> {
     for frame in pixels(&samples) {
         images.push(STANDARD.encode(display::encode(frame)?));
     }
-    let report = json!({"format":"fusion-diagnostic/1", "sha256":sha,
+    let mut report = json!({"format":"fusion-diagnostic/1", "sha256":sha,
         "template_sha256":checksum(&gate.goal),"points":gate.goal.points().len(),
         "route":route,"images":images,"check":check.detail,
         "visual_frames":samples.len(),"control_processes":check.controls,
         "control_frames":samples.len()*check.controls});
+    if let Some(c) = &gate.context {
+        report["context"] = c.summary();
+    }
     println!("{report}");
     Ok(())
 }

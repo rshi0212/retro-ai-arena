@@ -7,7 +7,9 @@ use crate::survey::{fingerprint, trial};
 use arena_protocol::RAM_BYTES;
 use arena_referee::{field_marker, field_profile};
 use arena_rust_emulator::display;
-use arena_training::weave::{adaptive, explore, until_candidate, valid_phrases, MAX_TRIALS};
+use arena_training::weave::{
+    adaptive, explore, until_candidate, until_single_candidate, valid_phrases, MAX_TRIALS,
+};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
 use std::{
@@ -17,7 +19,7 @@ use std::{
     path::Path,
 };
 
-const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json] [--policy collect|online|frozen [--load-policy FILE] [--save-policy NEW.json]] [--goal FILE [--goal-mode exact|regions|fusion] [--finish-map]] [--memory DIR [--verify-memory]]";
+const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json] [--policy collect|online|frozen [--load-policy FILE] [--save-policy NEW.json]] [--goal FILE [--goal-mode exact|regions|fusion] [--context MODEL.json] [--finish-map]] [--memory DIR [--verify-memory]]";
 
 fn review(host: &Path, cart: &Path, sha: &str, route: &[u8]) -> Result<Value, String> {
     let a = trial(host, cart, route, 1)?;
@@ -48,6 +50,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut prior: Vec<Vec<u8>> = vec![];
     let mut goal = None;
     let mut goal_mode = "exact";
+    let mut context = None;
     let mut directory = None;
     let mut save = None;
     let mut policy = None;
@@ -68,6 +71,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "--singles" | "--verify-memory" | "--finish-map" => (),
             "--goal" => goal = Some(Path::new(next()?)),
             "--goal-mode" => goal_mode = next()?.as_str(),
+            "--context" => context = Some(Path::new(next()?)),
             "--policy" => policy = Some(next()?.as_str()),
             "--load-policy" => input = Some(Path::new(next()?)),
             "--save-policy" => output = Some(Path::new(next()?)),
@@ -92,7 +96,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if !matches!(engine, "cold" | "session" | "snapshot")
         || !matches!(goal_mode, "exact" | "regions" | "fusion")
         || goal.is_none() && (seen.contains("--finish-map") || seen.contains("--goal-mode"))
-        || goal.is_some() && (singles || output.is_some() || save.is_some())
+        || context.is_some() && goal_mode != "fusion"
+        || goal.is_some()
+            && ((singles && goal_mode != "fusion") || output.is_some() || save.is_some())
         || directory.is_none() && seen.contains("--verify-memory")
         || !matches!(policy, None | Some("collect" | "online" | "frozen"))
         || policy.is_none() && (input.is_some() || output.is_some())
@@ -115,7 +121,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         Some(mode) => format!("weave/1/stride/1/{mode}/{digest}"),
     };
     let mut gate = goal
-        .map(|path| Gate::open(path, seen.contains("--finish-map"), goal_mode))
+        .map(|path| Gate::open(path, seen.contains("--finish-map"), goal_mode, context))
         .transpose()?;
     if let Some(g) = &gate {
         version.push('/');
@@ -138,6 +144,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut probes = Probes::new(host, cart, engine, memory);
     let observe = |route: &[u8]| probes.observe(route);
     let graph = match (&mut gate, policy) {
+        (Some(g), None) if singles => {
+            until_single_candidate(limit, observe, |route, at| g.check(host, cart, route, at))?
+        }
         (Some(g), mode) => until_candidate(
             &prior,
             mode.map(|m| (&model, m == "online")),
