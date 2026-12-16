@@ -62,15 +62,17 @@ def study(cmd, memory, save, label):
     validate(reference)
     reference.pop("execution")
     reference["label"] = label
-    return reference, dict(profile=row["profile"], label=label, sha256=row["sha256"], phases=phases,
-                first=reference["first"], finish=reference["finish"], phrases=row["phrases"],
-                sinks=row["sinks"], routes=[dict(route=r["route"], finish=r["finish"],
-                node=r["node"]) for r in row["reviews"]])
+    return reference, dict(
+        profile=row["profile"], label=label, sha256=row["sha256"], phases=phases,
+        first=reference["first"], finish=reference["finish"], phrases=row["phrases"],
+        sinks=row["sinks"], routes=[dict(route=r["route"], finish=r["finish"], node=r["node"])
+                                    for r in row["reviews"]])
 
 
 def write_report(data, out):
     out.mkdir(parents=True, exist_ok=False)
-    (out / "Recall.json").write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8")
+    (out / "Recall.json").write_text(json.dumps(data, separators=(",", ":")) + "\n",
+                                     encoding="utf-8", newline="\n")
     with (out / "Recall.csv").open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         writer.writerow(["profile", "strategy", "phase", *data["cases"][0]["phases"][0]])
@@ -114,7 +116,8 @@ def main():
     assert cases[3]["first"] < cases[2]["first"] and cases[4]["first"] == cases[5]["first"]
     write_report({"format": "recall-study/1", "cases": cases}, args.output)
     (args.output / "Weave.json").write_text(
-        json.dumps({"format": "weave-study/1", "sets": evidence}, separators=(",", ":")) + "\n")
+        json.dumps({"format": "weave-study/1", "sets": evidence}, separators=(",", ":")) + "\n",
+        encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ def exercise(root, studio, host):
         while not (store / "0000.rae").exists() and p.poll() is None and time.monotonic() < end:
             time.sleep(.002)
         p.kill()
-        assert p.wait(timeout=5) < 0
+        assert p.wait(timeout=5) != 0
     count = len(list(store.glob("*.rae"))) * 32
     assert 32 <= count < plain["trials"]
     (store / "unused.part").write_bytes(b"incomplete temporary write")
