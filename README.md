@@ -4,6 +4,10 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
+> **第三十一轮 · Insight 视觉推理与翻牌记忆**
+>
+> CodeMaster 困难模式的 6 个单人开局中，按反馈分组的策略全部解出，总提交次数由 46 降至 31。Concentration Room 五种桌面都完成清桌，即时回忆将轮次由 190 降至 151。[查看 38 场实验、两道特选难题和离线复盘](docs/thirty-first-round.md)
+
 > **第三十轮 · Maze 视觉导航通关 Chase**
 >
 > 通道预判策略在三个起步时点都连续通过 5 关，收齐 257 颗宝石，全程没有掉命或恢复存档。标准开局共 471 次移动，冷启动复核 7,514 帧输入。[查看对照、通关复盘与复现方法](docs/thirtieth-round.md)

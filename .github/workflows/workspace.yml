@@ -646,3 +646,19 @@ jobs:
           path: target/maze/
           if-no-files-found: error
           retention-days: 30
+      - name: Solve visual code and pairing puzzles and audit the complete rule trees
+        run: |
+          rustfmt --edition 2021 --check tests/insight.rs
+          python3 examples/insight.py prepare target/homebrew-cache target/insight-input
+          INSIGHT_DIR=target/insight-input sh tests/paired.sh target/rae insight >target/insight.log
+          python3 examples/insight.py export target/insight-input target/insight.log target/insight
+          echo 'd6f5b151598a1195409e16750c22a2d7c51e48ff7c957c43b3babbacb313d198  target/insight/Insight.json' | sha256sum -c -
+          python3 tests/browser_smoke.py target/insight/Insight.html insight
+          sha256sum target/insight/*
+      - name: Publish Insight puzzle turns, screen evidence and pad streams
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Insight
+          path: target/insight/
+          if-no-files-found: error
+          retention-days: 30

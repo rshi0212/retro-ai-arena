@@ -24,6 +24,32 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('insight')) {
+        const pick=(id,n)=>{get(id).selectedIndex=n;get(id).dispatchEvent(new Event('change'))};
+        const image=()=>get('screen').toDataURL();
+        check(get('sample').length===14 && get('results').rows.length===3,'Insight code cases');
+        const before=image();
+        get('mark').click();
+        check(image()!==before,'feedback outline');
+        get('mark').click();get('finish').click();
+        check(get('story').textContent.includes('四盏绿灯') && +get('step').value===5,'solved puzzle');
+        get('focus').click();
+        check(image()===before,'seek to divergence');
+        pick('strategy',0);get('finish').click();
+        check(get('end').textContent.includes('用尽 10 次'),'failed puzzle');
+        get('cards').click();
+        check(get('sample').length===5 && get('story').textContent.includes('替换'),'card lookup');
+        get('prev').click();
+        check(get('position').textContent.includes('第 1 张'),'first card');
+        get('next').click();get('finish').click();
+        check(get('stats').textContent.includes('36 / 36') && get('stats').textContent.includes('79'),'full board');
+        pick('sample',0);pick('strategy',0);get('finish').click();
+        check(get('stats').textContent.includes('5 / 5'),'small board');
+        get('code').click();
+        check(image()===before,'reset puzzle');
+        check(doc.documentElement.scrollWidth<=width,'Insight overflow '+width);
+        frame.remove();continue;
+      }
       if (get('maze')) {
         const pick=(id,value)=>{get(id).value=value;get(id).dispatchEvent(new Event('change'))};
         const image=()=>get('screen').toDataURL();
@@ -920,7 +946,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=60)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["maze"]:
+    if sys.argv[2:] == ["insight"]:
+        assert 'id="insight"' in Path(sys.argv[1]).read_text()
+        print("Insight UI passed seven widths, both puzzles, memory recall, wins and failures")
+    elif sys.argv[2:] == ["maze"]:
         assert 'id="maze"' in Path(sys.argv[1]).read_text()
         print("Maze UI passed seven widths, pickups, enemy markers, ending and delayed controls")
     elif sys.argv[2:] == ["compass"]:

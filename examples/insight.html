@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Insight · NES 逻辑与记忆复盘</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#edf4ff;background:#09131f;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1090px,94%);margin:0 auto;padding:28px 0}
+small{color:#79e7cc;font:bold 12px monospace;letter-spacing:2px}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,32px)}h2{font-size:18px}p,footer,label,th{color:#aec2d8;font-size:14px}
+b,a{color:#77f1d3}strong{color:#ffd07b}
+header,.row,nav,.stats{display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:1.05fr 1fr;gap:18px;margin:16px 0}
+section{background:#132237;border:1px solid #294159;border-radius:16px;padding:18px;min-width:0}
+select,button{font:inherit;color:inherit;border:1px solid #405b75;background:#172f47;border-radius:8px;padding:7px 12px;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:#63e6c2}button:disabled{opacity:.44;cursor:default}
+button[aria-pressed=true]{background:#75f1cf;color:#0b2531;font-weight:650}
+canvas{display:block;image-rendering:pixelated;width:100%;background:#040b16;margin:13px auto}
+input{accent-color:#6eeacb}input[type=range]{width:100%;margin:12px 0;cursor:pointer}
+.stats{background:#0a1828;padding:13px 15px;border-radius:10px;margin:14px 0}
+.stats div{display:grid;font-size:13px;color:#adc6db}
+.stats b,.stats strong{font-size:21px;letter-spacing:1px}
+hr{border:none;border-top:1px solid #29435c;margin:17px 0}
+table{width:100%;border-collapse:collapse;text-align:center;margin:10px 0}
+td,th{padding:6px 0;border-bottom:1px solid #28435b;font-weight:400}
+tr.active{color:#75f1cf;background:#153949}
+#info{min-height:72px}#comparison{margin-bottom:12px}
+#focus{background:#243653;color:#ffd582;border-color:#715d39}
+#sample{flex:1;min-width:130px}#strategy{flex:1;min-width:120px}
+#end{font-size:14px}#step{display:block}#story{color:#d9e4fa;margin-bottom:9px}
+@media(max-width:840px){.grid{grid-template-columns:1fr}main{max-width:570px;padding:15px 0}section{padding:12px}.row,nav{gap:5px}button,select{font-size:14px;padding:7px}.stats{padding:9px}.stats b,.stats strong{font-size:18px}th,td{font-size:13px}}
+</style>
+<main>
+<header><div><small>RETRO AI ARENA　 /　31</small><h1>Insight · 逻辑与记忆</h1></div>
+<nav><button id="code">CodeMaster</button><button id="cards">Concentration Room</button></nav></header>
+<div class="grid">
+<section>
+<div class="row"><select id="sample" aria-label="实验样本"></select><select id="strategy" aria-label="策略"></select></div>
+<canvas id="screen" width="256" height="240" aria-label="模拟器重放画面"></canvas>
+<div class="row"><b id="position"></b><label><input id="mark" type="checkbox" checked> 标出证据</label><small id="time"></small></div>
+<input type="range" id="step" aria-label="采样进度" min="0" value="0">
+<div class="row"><button id="prev">上一步</button><button id="next">下一步</button><button id="focus">关键回合</button><button id="finish">结局</button></div>
+</section>
+<section>
+<div class="row"><h2 id="title"></h2><a id="source" rel="noreferrer" target="_blank">上游源码 ↗</a></div>
+<div class="stats" id="stats"></div>
+<div id="info"><p id="story"></p><p id="end"></p></div>
+<hr>
+<h2 id="bench"></h2>
+<table><thead id="labels"></thead><tbody id="results"></tbody></table>
+<p id="comparison"></p>
+<p id="scope"></p>
+</section>
+</div>
+<footer>重放取自 38 场真实 ROM 实验，展示选定时刻的模拟器画面。控制器按预设界面位置采样，不读取隐藏答案和牌序。冷启动裁判复查输入、游戏状态和结果。实验包不含 ROM。</footer>
+</main>
+<script id="insight" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('insight').textContent);
+const ctx=$('screen').getContext('2d'),slider=$('step');
+const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const colors=d.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16)).concat(255)),cache=new Map();
+function paint(ids){
+ const img=ctx.createImageData(256,240);
+ ids.forEach((id,k)=>{
+  if(!cache.has(id)){
+   const tile=new Uint8ClampedArray(1024);
+   [...d.tiles[id]].forEach((p,i)=>tile.set(colors[abc.indexOf(p)],i*4));
+   cache.set(id,tile);
+  }
+  const tile=cache.get(id);
+  for(let y=0;y<16;y++)img.data.set(tile.subarray(y*64,y*64+64),((k>>4)*4096+(k%16)*16+y*256)*4);
+ });
+ ctx.putImageData(img,0,0);
+}
+let game,groups,run;
+const address=i=>String.fromCharCode(65+Math.floor(i/8))+(i%8+1);
+function mark(x,y,color){
+ if(!$('mark').checked)return;
+ ctx.strokeStyle=color;ctx.strokeRect(x-1.5,y-1.5,19,19);
+}
+function card(i,color){mark(24+24*Math.floor(i/8),20+24*(i%8),color)}
+function stats(entries){
+ $('stats').replaceChildren();
+ entries.forEach(([label,value],i)=>{
+  const cell=document.createElement('div'),v=document.createElement(i?'b':'strong');
+  v.textContent=value;cell.append(label,v);$('stats').append(cell);
+ });
+}
+function render(){
+ const i=+slider.value;
+ paint(run.pictures[i]);
+ $('prev').disabled=i===0;$('finish').disabled=$('next').disabled=i===+slider.max;
+ if(game==='code'){
+  const t=run.turns[i];
+  mark(104+128*Math.floor(i/5),30+32*(i%5),'#75ffdd');
+  $('position').textContent='提交 '+(i+1)+' / '+run.turns.length;
+  $('time').textContent='F '+t.time;
+  stats([['图案编号',t.guess.join(' ')],['绿灯 · 黄灯',t.exact+' · '+t.misplaced],['候选数',t.before+' → '+t.after]]);
+  $('story').textContent='绿灯表示图案与位置都正确，黄灯表示图案正确但位置有误。每个位置最多匹配一次。'+(t.exact===4?'四盏绿灯，游戏已判胜。':'');
+  $('end').textContent=(run.partition?'按反馈分组，选预期剩余候选最少的一项。':'每次取字典序最小的剩余候选。')+' 本局'+(run.win?'第 '+run.turns.length+' 次解出。':'用尽 10 次仍未解出。');
+ }else{
+  const final=i===+slider.max,second=i%2===1;
+  const n=final?run.turns.length-1:Math.floor(i/2),t=run.turns[n],a=t.slots[0],b=t.slots[1];
+  const scored=final||second,prior=run.turns[n-1];
+  const left=scored?t.left:(prior?.left??run.size);
+  const score=scored?t.score:(prior?.score??20*(groups.findIndex(g=>g[0].size===run.size)+1));
+  $('position').textContent=final?'牌桌清空':'第 '+(n+1)+' 轮 · 第 '+(second?2:1)+' 张';
+  $('time').textContent='F '+(final?run.frames:(second?t.second:t.first));
+  stats([['已配对',(run.size-left)/2+' / '+run.size/2],['剩余分数',score],['已用轮次',n+1]]);
+  if(!final){
+   card(a,'#75ffdd');if(second)card(b,'#ffcb6e');
+   const pair=t.pair?'图案相同，配对成功。':'图案不同，记住两张牌的位置。';
+   const action=t.planned!==b?'从记忆中找到 '+address(b)+'，替换原计划'+(t.planned==null?'的空位。':' '+address(t.planned)+'。'):'按原计划翻开 '+address(b)+'。';
+   $('story').textContent='首张 '+address(a)+'，图案 #'+t.faces[0]+'。'+(second?action+pair:'点击下一步查看第二张。');
+  }else $('story').textContent='所有牌均已配对，游戏进入清桌状态。';
+  $('end').textContent='列从左到右为 A 至 I，行从上到下为 1 至 8。图案编号按首次出现的顺序分配。';
+ }
+}
+function seek(i){slider.value=i;render()}
+function summary(){
+ const code=game==='code';
+ $('title').textContent=code?'四位图案推理':'单人翻牌';
+ $('bench').textContent=code?'真实对局 · 成功局数与总提交次数':'真实对局 · 清桌所需轮次';
+ $('labels').innerHTML=code?'<tr><th>题组</th><th>固定顺序</th><th>反馈分组</th></tr>':'<tr><th>桌面</th><th>预选两张</th><th>即时回忆</th></tr>';
+ $('results').replaceChildren();
+ const add=(values,active)=>{
+  const row=$('results').insertRow();
+  if(active)row.className='active';
+  for(const v of values)row.insertCell().textContent=v;
+ };
+ if(code){
+  const type=r=>r.challenge?2:Number(r.hard);
+  ['普通','困难','特选难题'].forEach((name,k)=>{
+   const cells=[false,true].map(p=>{
+    const a=d.runs.filter(r=>r.game==='code' && type(r)===k && r.partition===p);
+    return a.filter(r=>r.win).length+'/'+a.length+' · '+a.reduce((s,r)=>s+r.turns.length,0)+' 次';
+   });
+   add([name,...cells],type(run)===k);
+  });
+  $('comparison').textContent='特选难题来自固定顺序失败的两组答案，通过第二只手柄设置。其中一题也在困难模式延后 24 帧的开局出现。';
+  const m=d.models.find(m=>m.hard===run.hard && m.partition===run.partition);
+  const total=m.hist.reduce((a,b)=>a+b,0);
+  $('scope').textContent='规则模拟（单列）　当前难度和策略在 10 次内解出 '+(total-m.hist[10])+' / '+total+' 种答案。编号为 0 至 7，普通模式不重复。';
+ }else{
+  for(const g of groups)add([g[0].size+' 张',g[0].turns.length,g[1].turns.length],run.size===g[0].size);
+  const sum=p=>groups.reduce((a,g)=>a+g[p].turns.length,0);
+  $('comparison').textContent='两种策略都记住已见图案。即时回忆会在第一张翻开后重新选择第二张。五桌共用 '+sum(1)+' 轮，预选两张共用 '+sum(0)+' 轮。';
+  $('scope').textContent='每种桌面使用一副固定牌序。录像从第一次翻牌开始，结局画面在最后一对消除后采样。';
+ }
+}
+function focusTurn(){
+ if(game==='cards'){
+  const n=run.turns.findIndex(t=>t.planned!==t.slots[1]);
+  seek(n<0?1:2*n+1);
+ }else{
+  const other=groups[$('sample').selectedIndex][1-$('strategy').selectedIndex];
+  const i=run.turns.findIndex((t,n)=>t.guess.join()!==other.turns[n]?.guess.join());
+  seek(i<0?0:i);
+ }
+}
+function select(){
+ run=groups[$('sample').selectedIndex][$('strategy').selectedIndex];
+ slider.max=run.pictures.length-1;summary();focusTurn();
+}
+function setup(id){
+ game=id;const code=id==='code';
+ for(const k of ['code','cards'])$(k).setAttribute('aria-pressed',k===id);
+ $('source').href=d.sources[id].source;
+ const a=d.runs.filter(r=>r.game===id);
+ groups=[];
+ for(let i=0;i<a.length;i+=2)groups.push(a.slice(i,i+2));
+ $('sample').replaceChildren();$('strategy').replaceChildren();
+ for(const [r] of groups)$('sample').add(new Option(!code?r.size+' 张牌':r.challenge?'特选 · '+r.challenge.join(''):(r.hard?'困难':'普通')+' · 延后 '+r.delay+' 帧'));
+ for(const name of code?['固定顺序','反馈分组']:['预选两张','即时回忆'])$('strategy').add(new Option(name));
+ $('strategy').selectedIndex=1;$('sample').selectedIndex=code?groups.findIndex(([r])=>!r.challenge&&r.hard&&r.delay===24):groups.length-1;select();
+}
+$('cards').onclick=()=>setup('cards');$('code').onclick=()=>setup('code');
+$('strategy').onchange=$('sample').onchange=select;
+$('mark').onchange=slider.oninput=render;
+$('prev').onclick=()=>seek(+slider.value-1);$('next').onclick=()=>seek(+slider.value+1);
+$('finish').onclick=()=>seek(slider.max);$('focus').onclick=focusTurn;
+setup('code');
+</script>
+</html>
