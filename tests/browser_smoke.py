@@ -24,6 +24,36 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('stride')) {
+        const data=JSON.parse(get('stride').textContent);
+        const select=(id,i)=>{get(id).selectedIndex=i;get(id).dispatchEvent(new Event('change'))};
+        const budget=n=>{get('budget').value=n;get('budget').dispatchEvent(new Event('input'))};
+        check(data.cases.length===224 && get('hash').textContent===data.model_sha256,'Stride evidence');
+        check(get('cards').textContent.includes('19.1%') && get('case').value==='101','summary');
+        check(get('bars').lastElementChild.textContent.includes('89 / 224'),'100 probes');
+        check(get('map').children.length===256 && get('route').children.length===9,'map and path');
+        for(const [i,n] of [224,213,11,112].entries()){
+          select('scope',i);
+          check(get('map').querySelectorAll('button').length===n && get('case').length===n,'filter');
+          budget(37);check(get('bars').lastElementChild.textContent.includes('0 / '+n),'lower bound');
+          budget(260);check(get('bars').lastElementChild.textContent.includes(n+' / '+n),'upper bound');
+          for(const id of ['best','worst']){
+            get(id).click();
+            const s=data.cases.find(r=>r.id===+get('case').value);
+            const rank=()=>[...get('moves').querySelectorAll('b')].map(b=>+b.textContent);
+            check(JSON.stringify(rank())===JSON.stringify(s.first),'finish ranks');
+            get('route').firstElementChild.click();
+            check(rank().every(k=>k===s.milestones[0][0]),'root calibration');
+            get('route').lastElementChild.click();
+            check(doc.documentElement.scrollWidth<=width,'Stride overflow '+width);
+          }
+          get('map').querySelector('button').click();
+          check(get('case').selectedIndex===0,'case selection');
+          select('case',n-1);
+          check(get('map').querySelector('.selected').dataset.id===get('case').value,'map selection');
+        }
+        frame.remove();continue;
+      }
       if (get('recall')) {
         const {cases}=JSON.parse(get('recall').textContent);
         const change=(id,i)=>{get(id).selectedIndex=i;get(id).dispatchEvent(new Event('change'))};
@@ -427,7 +457,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["recall"]:
+    if sys.argv[2:] == ["stride"]:
+        assert 'id="stride"' in Path(sys.argv[1]).read_text()
+        print("Stride UI passed: seven widths, four cohorts, budget, map, milestones and controls")
+    elif sys.argv[2:] == ["recall"]:
         assert 'id="recall"' in Path(sys.argv[1]).read_text()
         print("Recall UI passed: seven widths, 33 phases, recovery costs and PNG controls")
     elif sys.argv[2:] == ["rewind"]:

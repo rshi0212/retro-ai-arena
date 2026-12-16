@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Stride · 按键策略实验 | Retro AI Arena</title>
+<style>
+:root{--ink:#182440;--gray:#5a6a84;--edge:#dce3ef;--mint:#52e1bc;--purple:#684ddc;--mono:ui-monospace,Consolas,monospace;--win:#067964;--loss:#b8422b}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#eff3f9;font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}h2{font-size:20px;line-height:1.45}h3{font-size:15px}
+button,select{font:inherit;font-weight:600;background:white;color:inherit;border:1px solid #c8d2e4;border-radius:9px;max-width:100%;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover,select:hover{border-color:var(--purple)}:focus-visible{outline:3px solid #2480dd;outline-offset:3px}
+header{background:#131e39;color:white;border-bottom:4px solid var(--mint)}
+header>div,main,footer{width:min(1150px,93%);margin:auto}
+header>div{padding:22px 0 28px}
+.row,.brand,.tools,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row{justify-content:space-between}.brand,.tag{font:700 12px/1.6 var(--mono);letter-spacing:1.5px}
+.tag{display:block;color:#6449cb;margin-bottom:4px}
+header .tag{color:#c4d2f7;margin:0}
+h1{font-size:clamp(25px,4.1vw,42px);letter-spacing:-.8px;line-height:1.25;margin:24px 0 9px}
+h1 b{color:var(--mint);font-family:var(--mono)}
+header p{color:#d3def4;font-size:14px}
+article,.card{background:white;min-width:0;padding:22px;border-radius:16px;border:1px solid var(--edge);box-shadow:0 4px 10px #2a375104}
+section{margin-top:21px}.scope{margin:21px 0 12px}
+select,button{font-size:14px}label{font-weight:600;font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.card{padding:17px 21px}
+.card strong{display:block;font:700 clamp(23px,2.7vw,31px)/1.55 var(--mono)}
+.card:nth-child(2) strong{color:var(--win)}
+.small,small,footer,.legend{font-size:13px;color:var(--gray)}
+.grid{display:grid;gap:15px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);margin-top:15px}
+.night{background:#1b2746;color:white;border-color:#1b2746}
+.night .small,.night small{color:#c6d3ea}.night .tag{color:#90e8d3}
+#budget{width:100%;margin:14px 0 2px;accent-color:var(--mint);cursor:pointer}
+#budgetText{font:bold 22px var(--mono);color:var(--mint)}
+#bars{display:grid;gap:14px;margin:18px 0}
+.barrow{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:14px;align-items:center}
+.barrow b,.num{font:600 15px var(--mono)}
+.track{grid-column:1/-1;background:#3a496b;border-radius:4px;overflow:hidden}
+.track i{display:block;height:11px;background:#b5c6ea;border-radius:4px;transition:width .15s}
+.barrow:nth-child(2) i{background:#ffb384}.barrow:nth-child(3) i{background:#ac96ff}.barrow:nth-child(4) i{background:var(--mint)}
+.note{border-top:1px solid #3d4b6d;padding-top:14px;margin-top:15px;font-size:14px;color:#eef2fe}
+#map{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;margin:14px auto 12px;max-width:423px}
+#map button,#map span{aspect-ratio:1;min-height:0;width:100%;padding:0;border:0;border-radius:4px;display:grid;place-items:center;background:#ebeff5;color:#abb6c9;font:600 11px var(--mono)}
+#map .win,.legend .win{background:#ace8d7;color:#105747}
+#map .loss,.legend .loss{background:#ffd2bd;color:#8b3822}
+#map .tie,.legend .tie{background:#c8ccf5;color:#353374}
+#map button.selected,#map button:hover{outline:2px solid #1d2750;outline-offset:1px;background:#272e55;color:white}
+.legend{gap:8px 13px;justify-content:center}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:#e1e6ef}
+#outcomes{margin-top:12px;font-weight:650}
+.path{margin-top:15px}
+.tools{gap:7px}.tools button{font-size:13px}
+#route{display:grid;grid-template-columns:repeat(auto-fit,minmax(69px,1fr));gap:7px;margin:16px 0}
+#route button{padding:6px 3px;font:700 13px/1.6 var(--mono)}
+#route button small{display:block;font-size:12px;font-weight:400}
+#route button[aria-pressed=true]{background:#ede9ff;color:#4b30b1;border-color:#8e79dd}
+#moves{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:13px 0}
+#moves div{background:#f3f6fb;border-radius:10px;padding:11px 14px;font-size:14px}
+#moves b{display:block;font:700 26px/1.4 var(--mono)}
+#moves div:last-child{background:#e2f7f1}
+.badge{border-radius:6px;padding:2px 7px;font-size:13px;background:#edebfc;color:#55409f}
+#trace{font-weight:600}#caseNote{margin-top:8px}
+details{border-top:1px solid var(--edge);margin-top:19px;padding-top:13px}
+summary{font-weight:650;cursor:pointer;font-size:14px}details p{margin:9px 0}
+code{overflow-wrap:anywhere;font:13px/1.55 var(--mono)}
+footer{padding:17px 0 32px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}.cards{gap:9px}.card{padding:14px}.card strong{font-size:23px}#map{max-width:460px}}
+@media(max-width:650px){article{padding:16px}.cards{grid-template-columns:1fr}.card{display:grid;grid-template-columns:1fr auto;gap:4px;align-items:center;padding:12px 15px}.card small{grid-column:1/-1}#moves{grid-template-columns:1fr 1fr}#route{grid-template-columns:repeat(4,1fr)}#map{gap:3px}#map button,#map span{font-size:9px}.tools{width:100%}.tools select{flex:1}.scope label{display:none}}
+@media(max-width:430px){#map button,#map span{font-size:0;border-radius:2px}.card strong{font-size:19px}.brand,header .tag{font-size:11px}.tools select{flex:1 1 100%}.legend{font-size:12px}#moves div{padding:10px}#route{grid-template-columns:repeat(3,1fr)}.barrow b{font-size:13px}.barrow{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.track i{transition:none}}
+</style>
+</head>
+<body>
+<header><div>
+<div class="row"><div class="brand"><svg width="33" height="26" viewBox="0 0 33 26" aria-hidden="true"><path fill="#a794ff" d="M1 25V15H9V25ZM12 25V9H20V25Z"/><path fill="#61e1bb" d="M23 25V1H31V25Z"/></svg>RETRO AI ARENA</div><span class="tag">STUDIO / 16</span></div>
+<h1><b>Stride</b> 试键顺序能学会吗？</h1>
+<p>32 个 Weave 变体用于积累经验，另外 224 个测试。四种策略尝试同一组输入，比较第一次到达通关终点要试多少次。</p>
+</div></header>
+<main>
+<div class="row scope"><div><span class="tag">01 / FIRST ARRIVAL</span><h2>平均需要试多少次</h2></div>
+<div class="tools"><label for="scope">测试范围</label><select id="scope" aria-label="选择测试范围"><option>全部测试 · 224 个</option><option>训练未见完整路线 · 213 个</option><option>训练见过完整路线 · 11 个</option><option>含两个候选终点 · 112 个</option></select></div></div>
+<div class="cards" id="cards"></div>
+<div class="grid">
+<article class="night">
+<div class="row"><div><span class="tag">02 / BUDGET</span><h2>预算内到达过终点的样本</h2></div><output for="budget" id="budgetText"></output></div>
+<input type="range" min="37" max="260" value="100" aria-label="试按次数上限" id="budget">
+<div class="row small"><span>37 次 · 初始扫描</span><span>260 次</span></div>
+<div id="bars"></div>
+<p class="small">拖动预算上限，查看四种策略在多少个样本中到达过通关终点。数据从完整记录回看，当时的策略并不知道自己已通关。</p>
+<p class="note" id="onlineSummary"></p>
+</article>
+<article>
+<div class="row"><div><span class="tag">03 / VARIANTS</span><h2>哪些样本反而变慢</h2></div><span class="badge" id="selected"></span></div>
+<p class="small">历史加在线反馈对比固定顺序。点选格子查看下方按键。</p>
+<div id="map" aria-label="按编号排列的变体"></div>
+<div class="legend"><span><i class="win"></i>提前</span><span><i class="tie"></i>相同</span><span><i class="loss"></i>推迟</span><span><i></i>训练或已筛除</span></div>
+<p id="outcomes"></p>
+</article>
+</div>
+<article class="path">
+<div class="row"><div><span class="tag">04 / CONTROLLER</span><h2>对照同一路线的每一步</h2></div>
+<div class="tools"><select id="case" aria-label="选择测试变体"></select><button id="best">最佳表现</button><button id="worst">最差表现</button></div></div>
+<p id="caseNote" class="small"></p>
+<div id="route" role="group" aria-label="路线按键"></div>
+<p id="trace" aria-live="polite"></p>
+<div id="moves"></div>
+<p class="small" id="stepNote"></p>
+<details><summary>实验口径与局限</summary>
+<p>训练集按编号字符串的 SHA-256 排序预先划分。相同按键路线可能出现在不同变体。可切换到“训练未见完整路线”查看剔除完整路线重叠后的结果，局部按键组合仍可能重叠。</p>
+<p>前 37 次做空输入校准和起点扫描。之后按最近零、一、两帧输入统计发现新状态的比例，回到已知状态也计入尝试。冻结策略不再更新，在线策略在每次试按后更新，并在下个新状态重新排序。所有按键最终都要试完。</p>
+<p>训练共执行 <span id="trainCost"></span> 次试按。每个测试组从相同的已保存经验或空记录独立开始。全图搜索结束后才独立冷启动复放，确认哪条路线通关。提前到达不代表能提前判定成功，也不表示总耗时降低。这里用的是同一个原创 NES 程序的不同参数。</p>
+<p>训练变体编号</p><code id="train"></code>
+<p>统计模型 SHA-256</p><code id="hash"></code>
+</details></article>
+</main>
+<footer>Retro AI Arena · Stride / 1　离线实验报告 · 试按次数含校准和起点扫描</footer>
+<script type="application/json" id="stride">__STUDY__</script>
+<script>
+const $=id=>document.getElementById(id);
+const data=JSON.parse($('stride').textContent);
+const labels=['固定顺序','仅本局反馈','冻结历史统计','历史＋在线反馈'];
+const diff=r=>r.first[0]-r.first[3];
+const grade=r=>diff(r)>0?'win':diff(r)<0?'loss':'tie';
+const mask=k=>['A','B','Select','Start','↑','↓','←','→'].filter((_,i)=>k&(1<<i)).join('+')||'松键';
+const fmt=n=>n.toLocaleString('zh-CN');
+const delta=(x,unit)=>x===0?'相同':(x>0?'提前 ':'推迟 ')+Math.abs(x)+unit;
+const card=(title,value,note)=>'<div class="card"><h3>'+title+'</h3><strong>'+value+'</strong><small>'+note+'</small></div>';
+let rows=[],active;
+function filter(){
+ const k=$('scope').selectedIndex;
+ rows=data.cases.filter(r=>[true,!r.seen,r.seen,r.sinks===2][k]);
+ const n=rows.length,means=labels.map((_,i)=>rows.reduce((sum,r)=>sum+r.first[i],0)/n);
+ const counts=['win','tie','loss'].map(g=>rows.filter(r=>grade(r)===g).length);
+ const pct=(100*(1-means[3]/means[0])).toFixed(1);
+ $('cards').innerHTML=card('固定顺序',means[0].toFixed(1)+' 次',n+' 个变体 · 同一合法按键表')+
+  card('历史＋在线反馈',means[3].toFixed(1)+' 次','相比固定顺序，平均试按减少 '+pct+'%')+
+  card('只用本局反馈',means[1].toFixed(1)+' 次','零历史起步，按本局结果调整顺序');
+ const extra=means[2]-means[3];
+ $('onlineSummary').textContent='只读历史统计平均需要 '+means[2].toFixed(2)+' 次。加上本局反馈后，平均'+(Math.abs(extra)<0.00001?'没有变化。':(extra>0?'再减少 ':'增加 ')+Math.abs(extra).toFixed(2)+' 次。');
+ $('outcomes').textContent='提前 '+counts[0]+' 个 · 相同 '+counts[1]+' 个 · 推迟 '+counts[2]+' 个';
+ $('case').replaceChildren(...rows.map(r=>new Option('Weave '+r.id+'  ·  '+delta(diff(r),' 次'),r.id)));
+ const byId=new Map(rows.map(r=>[r.id,r]));
+ $('map').replaceChildren(...Array.from({length:256},(_,i)=>{
+   const r=byId.get(i),cell=document.createElement(r?'button':'span');
+   cell.textContent=i;
+   if(r){
+     cell.className=grade(r);cell.dataset.id=i;
+     cell.title='Weave '+i+' · '+delta(diff(r),' 次');
+     cell.setAttribute('aria-label',cell.title);
+     cell.onclick=()=>choose(r);
+   }else{cell.title=i+(data.train.includes(i)?' · 训练集':' · 本次筛除')}
+   return cell;
+ }));
+ budget();choose(byId.get(active?.id)??byId.get(101)??rows[0])
+}
+function budget(){
+ const b=+$('budget').value;
+ $('budgetText').textContent=b+' 次';
+ $('bars').innerHTML=labels.map((label,i)=>{
+   const hits=rows.filter(r=>r.first[i]<=b).length,ratio=100*hits/rows.length;
+   return '<div class="barrow"><span>'+label+'</span><b>'+hits+' / '+rows.length+' · '+ratio.toFixed(1)+'%</b><div class="track"><i style="width:'+ratio+'%"></i></div></div>'
+ }).join('')
+}
+function choose(r){
+ active=r;$('case').value=r.id;$('selected').textContent='Weave '+r.id;
+ for(const cell of $('map').querySelectorAll('button')){
+   const on=+cell.dataset.id===r.id;
+   cell.classList.toggle('selected',on);cell.setAttribute('aria-pressed',String(on))
+ }
+ $('caseNote').textContent='Weave '+r.id+' · '+(r.seen?'训练时见过这条完整路线':'训练时未见这条完整路线')+' · '+r.sinks+' 个候选终点 · 全图扫描 '+r.trials+' 次试按';
+ $('route').replaceChildren(...r.route.map((k,i)=>{
+   const b=document.createElement('button');b.innerHTML='<small>第 '+(i+1)+' 帧</small>'+mask(k);
+   b.onclick=()=>step(i);return b
+ }));
+ step(r.route.length-1)
+}
+function step(i){
+ [...$('route').children].forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+ const ranks=active.milestones.map(v=>v[i]);
+ $('trace').textContent='到达第 '+(i+1)+' 帧 · '+mask(active.route[i])+' · '+delta(ranks[0]-ranks[3],' 次');
+ $('moves').innerHTML=labels.map((s,k)=>{
+   const afterRoot=i===1?37:active.milestones[k][i-1];
+   const segment=i===0?'起点扫描':'本段 '+(ranks[k]-afterRoot)+' 次';
+   return '<div>'+s+'<b>'+ranks[k]+'</b><small>'+segment+'</small></div>'
+ }).join('');
+ $('stepNote').textContent=i===0?'四种策略都按相同顺序完成起点扫描，扫描和校准共 37 次。':'大号数字为首次到达这一步的累计试按序号。本段从上一步开始计算，第 2 帧从第 37 次扫描结束后计算。'
+}
+$('scope').onchange=filter;$('budget').oninput=budget;
+$('case').onchange=()=>choose(rows.find(r=>r.id===+$('case').value));
+$('best').onclick=()=>choose(rows.reduce((a,b)=>diff(a)>=diff(b)?a:b));
+$('worst').onclick=()=>choose(rows.reduce((a,b)=>diff(a)<=diff(b)?a:b));
+$('train').textContent=data.train.join(' · ');$('hash').textContent=data.model_sha256;
+$('trainCost').textContent=fmt(data.training_trials);
+filter();
+</script></body></html>

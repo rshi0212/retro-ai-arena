@@ -329,6 +329,19 @@ jobs:
           echo '348454f72c34943468c3fa74cf97ceda5c57ecb28738a1b980355b868d68b549  target/stride/Stride.json' | sha256sum -c -
           python3 tests/stride_smoke.py target/debug/arena-studio target/rae/target/release/rae-host target/stride
           sha256sum target/stride/*
+      - name: Exercise the held-out comparison viewer
+        run: |
+          python3 examples/stride_report.py target/stride
+          python3 tests/browser_smoke.py target/stride/Stride.html stride
+          sha256sum target/stride/*
+      - name: Publish the Stride viewer, anonymous statistics and test outcomes
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Stride
+          path: target/stride/
+          if-no-files-found: error
+          retention-days: 30
       - name: Check policy formatting
         if: always()
         run: cargo fmt --all -- --check
