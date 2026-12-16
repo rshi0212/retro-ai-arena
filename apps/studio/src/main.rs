@@ -6,6 +6,7 @@ mod options;
 mod planning;
 mod recall;
 mod standings;
+mod stride;
 mod study;
 mod survey;
 mod timing;

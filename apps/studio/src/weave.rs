@@ -1,11 +1,12 @@
 //! The player receives only masked controller probes and anonymous RAM.
 //! Freeze the whole graph before looking up any registered scoring rule.
 use crate::recall::{Memory, Probes};
+use crate::stride;
 use crate::survey::{fingerprint, trial};
 use arena_protocol::RAM_BYTES;
 use arena_referee::{field_marker, field_profile};
 use arena_rust_emulator::display;
-use arena_training::weave::{explore, valid_phrases, MAX_TRIALS};
+use arena_training::weave::{adaptive, explore, valid_phrases, MAX_TRIALS};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
 use std::{
@@ -15,7 +16,7 @@ use std::{
     path::Path,
 };
 
-const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json] [--memory DIR [--verify-memory]]";
+const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json] [--policy collect|online|frozen [--load-policy FILE] [--save-policy NEW.json]] [--memory DIR [--verify-memory]]";
 
 fn review(host: &Path, cart: &Path, sha: &str, route: &[u8]) -> Result<Value, String> {
     let a = trial(host, cart, route, 1)?;
@@ -46,6 +47,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut prior: Vec<Vec<u8>> = vec![];
     let mut directory = None;
     let mut save = None;
+    let mut policy = None;
+    let mut input = None;
+    let mut output = None;
     let mut flags = tail.iter();
     while let Some(flag) = flags.next() {
         if !seen.insert(flag.as_str()) {
@@ -59,6 +63,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
         };
         match flag.as_str() {
             "--singles" | "--verify-memory" => (),
+            "--policy" => policy = Some(next()?.as_str()),
+            "--load-policy" => input = Some(Path::new(next()?)),
+            "--save-policy" => output = Some(Path::new(next()?)),
             "--memory" => directory = Some(Path::new(next()?)),
             "--engine" => engine = next()?.as_str(),
             "--probes" => limit = next()?.parse().map_err(|_| HELP)?,
@@ -79,6 +86,13 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let singles = seen.contains("--singles");
     if !matches!(engine, "cold" | "session" | "snapshot")
         || directory.is_none() && seen.contains("--verify-memory")
+        || !matches!(policy, None | Some("collect" | "online" | "frozen"))
+        || policy.is_none() && (input.is_some() || output.is_some())
+        || policy.is_some() && (singles || seen.contains("--prior"))
+        || policy == Some("collect") && output.is_none()
+        || policy == Some("frozen") && (input.is_none() || output.is_some())
+        || output.is_some_and(Path::exists)
+        || output.is_some() && save.is_some()
         || save.is_some_and(Path::exists)
         || !valid_phrases(&prior)
         || singles && seen.contains("--prior")
@@ -86,10 +100,17 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return Err(HELP.into());
     }
     let sha = fingerprint(cart)?;
+    let mut model = stride::load(input)?;
+    let digest = stride::fingerprint(&model);
+    let version = match policy {
+        None => "weave/1".to_string(),
+        Some(mode) => format!("weave/1/stride/1/{mode}/{digest}"),
+    };
     let memory = directory
         .map(|dir| {
             Memory::open(
                 dir,
+                &version,
                 host,
                 &sha,
                 singles,
@@ -100,8 +121,16 @@ pub fn run(args: &[String]) -> Result<(), String> {
         })
         .transpose()?;
     let mut probes = Probes::new(host, cart, engine, memory);
-    let graph = explore(&prior, singles, limit, |route| probes.observe(route))?;
+    let observe = |route: &[u8]| probes.observe(route);
+    let graph = match policy {
+        None | Some("collect") => explore(&prior, singles, limit, observe)?,
+        Some(mode) => adaptive(&model, mode == "online", limit, observe)?,
+    };
     probes.finish(graph.trials)?;
+    let before = model.visits();
+    if output.is_some() {
+        model.learn(&graph)?;
+    }
     let phrases = graph.phrases();
     let sinks = graph.sinks();
     let nodes: Vec<_> = graph
@@ -128,6 +157,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
         "stop":graph.stop,"nodes":nodes,"sinks":sinks,"reviews":reviews});
     if seen.contains("--engine") || directory.is_some() {
         probes.report(graph.frames, &mut report)?;
+    }
+    if let Some(mode) = policy {
+        report["policy"] = json!({"format":"stride/1","mode":mode,
+            "initial_menus":before,"initial_sha256":digest});
+        if let Some(path) = output {
+            stride::save(path, &model)?;
+            report["policy"]["saved_menus"] = model.visits().into();
+            report["policy"]["saved_sha256"] = stride::fingerprint(&model).into();
+        }
     }
     if let Some(path) = save {
         if phrases.is_empty() {

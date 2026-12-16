@@ -26,7 +26,13 @@ impl Model {
     pub fn rows(&self) -> Rows {
         self.rows
             .iter()
-            .map(|(ctx, (n, wins))| (ctx.clone(), *n, wins.iter().map(|(&k, &v)| (k, v)).collect()))
+            .map(|(ctx, (n, wins))| {
+                (
+                    ctx.clone(),
+                    *n,
+                    wins.iter().map(|(&k, &v)| (k, v)).collect(),
+                )
+            })
             .collect()
     }
 
@@ -40,7 +46,9 @@ impl Model {
                 || n == 0
                 || n > MAX_VISITS - model.visits
                 || counts.windows(2).any(|w| w[0].0 >= w[1].0)
-                || counts.iter().any(|(k, v)| !actions.contains(k) || *v == 0 || *v > n)
+                || counts
+                    .iter()
+                    .any(|(k, v)| !actions.contains(k) || *v == 0 || *v > n)
             {
                 return Err("invalid Stride statistics".into());
             }
@@ -58,6 +66,7 @@ impl Model {
             || graph.nodes.iter().any(|node| {
                 node.edges.len() != keys.len()
                     || node.keys.len() != keys.len()
+                    || node.edges.iter().any(|&i| i >= graph.nodes.len())
                     || !keys.iter().all(|k| node.keys.contains(k))
             })
             || graph.nodes.len() as u32 > MAX_VISITS - self.visits + 1

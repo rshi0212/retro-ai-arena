@@ -36,6 +36,7 @@ pub struct Memory {
 impl Memory {
     pub fn open(
         dir: &Path,
+        version: &str,
         host: &Path,
         sha: &str,
         singles: bool,
@@ -44,7 +45,7 @@ impl Memory {
         strict: bool,
     ) -> Result<Self, String> {
         let binary = host_hash(host)?;
-        let key = json!(["weave/1", sha, binary, singles, prior]).to_string();
+        let key = json!([version, sha, binary, singles, prior]).to_string();
         let (journal, history) = Journal::open(dir, key.as_bytes(), limit)?;
         Ok(Self {
             journal,

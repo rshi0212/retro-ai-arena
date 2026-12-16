@@ -83,7 +83,10 @@ fn main() {
         }
     }
     let encoded = serde_json::to_vec(&("stride/1", model.rows())).unwrap();
-    std::fs::write("target/stride-model.json", encoded).unwrap();
+    std::fs::write("target/stride-model.json", &encoded).unwrap();
+    for chunk in encoded.chunks(900) {
+        println!("Stride model {}", std::str::from_utf8(chunk).unwrap());
+    }
     println!("Stride fit {} {} {}", model.visits(), model.rows().len(), training);
     for id in 0u8..=255 {
         if TRAIN.contains(&id) { continue; }
@@ -100,5 +103,11 @@ fn main() {
         println!("Stride case {id} {} {} {} {} {} {first} {} {} {}",
             usize::from(known.contains(&route)), base.sinks().len(), route.len(), base.trials,
             base.frames, check(&scratch), check(&frozen), check(&live));
+        let milestones = [&base, &scratch, &frozen, &live].map(|g| {
+            (1..=route.len()).map(|d| {
+                g.nodes.iter().find(|node| node.route == route[..d]).unwrap().first
+            }).collect::<Vec<_>>()
+        });
+        println!("Stride path {}", serde_json::to_string(&(id, &route, milestones)).unwrap());
     }
 }
