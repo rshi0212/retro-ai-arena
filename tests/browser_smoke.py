@@ -24,6 +24,36 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('beacon')) {
+        const d=JSON.parse(get('beacon').textContent);
+        const select=(name,i)=>{get(name).selectedIndex=i;get(name).dispatchEvent(new Event('change'))};
+        check(get('cards').textContent.includes('63.9%') && d.cases.length===224,'Beacon totals');
+        check(get('case').value==='128' && get('events').children.length===2,'first trap');
+        check(get('shots').querySelectorAll('rect').length===4,'feature boxes');
+        check([...get('shots').querySelectorAll('img')].every(v=>v.naturalWidth===256),'cold PNGs');
+        get('toggle').click();check(get('shots').classList.contains('plain'),'raw');
+        get('toggle').click();check(!get('shots').classList.contains('plain'),'overlay');
+        get('metric').lastElementChild.click();
+        check(get('bars').textContent.includes('198,585'),'camera cost');
+        get('metric').firstElementChild.click();check(get('bars').textContent.includes('32,725'),'probes');
+        for(const [i,n] of [224,34,112].entries()){
+          select('scope',i);
+          check(get('case').options.length===n,'scope');
+          for(const index of [0, n-1]){
+            select('case',index);
+            const r=d.cases.find(x=>x.id===+get('case').value);
+            for(const [j,key] of ['first','visual','combined','blocked'].entries()){
+              get('rule').children[j].click();
+              const a=r[key];
+              check(get('events').children.length===a.checks.length,'check count');
+              check(get('total').textContent.includes(String(a.probes)+' /'),'trial cost');
+              check(get('status').textContent.includes(a.correct===null?'全图':a.correct?'通过':'误停'),'verdict');
+              check(doc.documentElement.scrollWidth<=width,'Beacon overflow '+width);
+            }
+          }
+        }
+        frame.remove();continue;
+      }
       if (get('stride')) {
         const data=JSON.parse(get('stride').textContent);
         const select=(id,i)=>{get(id).selectedIndex=i;get(id).dispatchEvent(new Event('change'))};
@@ -457,7 +487,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["stride"]:
+    if sys.argv[2:] == ["beacon"]:
+        assert 'id="beacon"' in Path(sys.argv[1]).read_text()
+        print("Beacon UI passed: seven widths, two PNGs, overlays, filters, costs and controls")
+    elif sys.argv[2:] == ["stride"]:
         assert 'id="stride"' in Path(sys.argv[1]).read_text()
         print("Stride UI passed: seven widths, four cohorts, budget, map, milestones and controls")
     elif sys.argv[2:] == ["recall"]:

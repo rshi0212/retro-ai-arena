@@ -4,11 +4,11 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · 第十六轮开发 · 自适应试键**
+> **项目阶段 · 第十七轮开发 · 终点识别与提前停止**
 >
-> Stride 从按键与状态变化中学习试键顺序。32 个原创 Weave 变体积累经验，另用 224 个测试。历史统计加在线反馈将平均首次到达从 137.38 次提前到 111.09 次，其中 86 个变体变慢。全图探索量不变。
+> Beacon 从历史画面学习候选终点。224 个原创 Weave 测试变体上，结合 Stride 后，试按从 90,608 次降至 32,725 次。提前提交的路线均通过独立测试矩阵复核。默认仍为完整搜索。
 
-**[运行第十六轮策略对照](docs/sixteenth-round.md) · [运行第十五轮断点续跑](docs/fifteenth-round.md) · [复现第十四轮快照对照](docs/fourteenth-round.md) · [复现第十三轮混合输入和模型轮换](docs/thirteenth-round.md) · [复现第十二轮时机实验](docs/twelfth-round.md) · [运行第十一轮组合键对照](docs/eleventh-round.md) · [复现第十轮按键实验](docs/tenth-round.md) · [复现第九轮双模型对照](docs/ninth-round.md) · [复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[运行第十七轮提前停止实验](docs/seventeenth-round.md) · [运行第十六轮策略对照](docs/sixteenth-round.md) · [运行第十五轮断点续跑](docs/fifteenth-round.md) · [复现第十四轮快照对照](docs/fourteenth-round.md) · [复现第十三轮混合输入和模型轮换](docs/thirteenth-round.md) · [复现第十二轮时机实验](docs/twelfth-round.md) · [运行第十一轮组合键对照](docs/eleventh-round.md) · [复现第十轮按键实验](docs/tenth-round.md) · [复现第九轮双模型对照](docs/ninth-round.md) · [复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --locked` 可单独构建本项目。
 

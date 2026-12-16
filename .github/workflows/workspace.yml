@@ -373,6 +373,19 @@ jobs:
           echo '02da3d1e0f056cf59f986a58222cd1ed1200f2f5c348098083e784d644099687  target/beacon/Beacon.json' | sha256sum -c -
           python3 tests/beacon_smoke.py target/debug/arena-studio target/rae/target/release/rae-host target/beacon
           sha256sum target/beacon/*
+      - name: Inspect real terminal images and verify the offline viewer
+        run: |
+          python3 examples/beacon_report.py target/beacon
+          python3 tests/browser_smoke.py target/beacon/Beacon.html beacon
+          sha256sum target/beacon/*
+      - name: Publish Beacon results and reusable research inputs
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Beacon
+          path: target/beacon/
+          if-no-files-found: error
+          retention-days: 30
       - name: Verify formatting
         if: always()
         run: cargo fmt --all -- --check

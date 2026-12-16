@@ -1,4 +1,4 @@
-//! The player receives only masked controller probes and anonymous RAM.
+//! Probe with anonymous RAM and optionally check candidate images.
 //! Freeze the search before looking up any registered scoring rule.
 use crate::beacon::Gate;
 use crate::recall::{Memory, Probes};

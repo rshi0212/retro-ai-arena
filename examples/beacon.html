@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Beacon · 何时停止探索 | Retro AI Arena</title>
+<style>
+:root{--ink:#152244;--soft:#576782;--bg:#eff3f9;--border:#d9e3f0;--mint:#6ce4c1;--violet:#6244d0;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}h2{font-size:20px;letter-spacing:-.4px}h3{font-size:15px}
+button,select{border:1px solid #c9d4e7;font-family:inherit;font-size:14px;font-weight:600;line-height:1.5;color:inherit;border-radius:8px;cursor:pointer;background:#fff;padding:8px 12px;min-height:40px;max-width:100%}
+button:hover:not(:disabled),select:hover{border-color:#9284ed}
+button[aria-pressed=true]{color:#4a31ad;background:#eeeaff;border-color:#bdadff}
+button:disabled{opacity:.5;cursor:auto}
+:focus-visible{outline:3px solid #3184f6;outline-offset:3px}
+header>div,main,footer{width:min(1160px,93%);margin:auto}
+header{background:#131f3d;color:white;border-bottom:4px solid var(--mint)}
+header>div{padding:21px 0 28px}
+.flex,.brand,.tools,.legend{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.flex{justify-content:space-between}
+.brand,.tag{font:700 12px/1.5 var(--mono);letter-spacing:1.5px}
+.tag{display:block;color:var(--violet);margin-bottom:5px}
+header .tag{color:#c3d0ef;margin:0}
+h1{margin:22px 0 10px;font-size:clamp(26px,4.5vw,42px);letter-spacing:-1px;line-height:1.22}
+h1 b{font-family:var(--mono);color:var(--mint)}
+header p{color:#d5dff3;font-size:14px}
+.small,small,footer{font-size:13px;color:var(--soft)}
+.cards,.grid,.shots{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:20px}
+.card,article{background:white;padding:20px 22px;border:1px solid var(--border);border-radius:15px;min-width:0}
+.card{padding:16px 20px}.card strong{font:700 clamp(25px,3.2vw,34px)/1.5 var(--mono);display:block}
+.card:first-child strong{color:#08725d}
+.grid{grid-template-columns:1.18fr 1fr;margin-top:16px}
+.night{background:#1b2949;color:#fff;border-color:#1b2949}
+.night .tag{color:var(--mint)}.night small,.night .small{color:#cad6ec}
+.night button{background:#2b3a5a;color:white;border-color:#516185;font-size:13px}
+.night button[aria-pressed=true]{color:#d4ffef;background:#174449;border-color:#5cc8b0}
+.shots{grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 4px}
+.shot{min-width:0;border-radius:10px;padding:10px;background:#101a32}
+.screen{position:relative}
+.screen img{display:block;width:100%;aspect-ratio:256/240;image-rendering:pixelated;background:#0b1121}
+.screen svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.plain svg{display:none}
+.shot .flex{font-weight:650;font-size:14px;padding:8px 2px 0;gap:4px}
+.result{color:#8eefce}.fail{color:#ffb090}
+.shot p{font-size:13px;color:#d4ddf2;margin-top:6px}
+.night>.small{margin-top:13px}
+.night .legend{margin-top:12px;font-size:13px;color:#e5ecfc}
+.legend i{display:inline-block;border:2px solid #69e1ff;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.tools{gap:6px}
+.tools button{font-size:13px;padding:6px 11px;min-height:36px}
+#bars{margin:16px 0;display:grid;gap:13px}
+.name{font-size:14px;font-weight:620}
+.num{font:700 17px/1.4 var(--mono)}
+.track{background:#eaf0f8;height:10px;border-radius:4px;margin:6px 0}
+.track i{height:100%;border-radius:4px;background:#a7b8d4;display:block}
+#bars>div:nth-child(2) i{background:#ef9368}
+#bars>div:nth-child(3) i{background:#9078e9}
+#bars>div:last-child i{background:#16a58a}
+#cost{border-top:1px solid var(--border);padding-top:12px}
+.case{margin-top:16px}
+.case .tools{gap:9px}
+.case select{min-width:0}
+#caption{margin:14px 0 9px}
+.case h3{font-size:16px}
+#rule{margin-top:17px;gap:7px}
+.line{height:14px;background:#ebf0f7;border-radius:5px;margin:8px 0 16px;display:flex;overflow:hidden}
+.line i{display:block;height:100%;background:#9277e8}
+.line i:first-child{background:#627dba}
+.line i.danger{background:#ed8757}
+.line i.good{background:#18a58a}
+#events{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:12px}
+.event{padding:15px;background:#f4f6fb;border-radius:10px;border-left:4px solid #b8c5dc}
+.event strong{font:700 16px var(--mono)}
+.event.bad{border-color:#e78654}.event.good{border-color:#1ba88f}
+.event p{font-size:14px;margin-top:5px}
+#after{margin-top:14px}
+details{padding:13px 0 0;margin-top:19px;border-top:1px solid var(--border)}
+summary{cursor:pointer;font-weight:600;font-size:14px}
+details p{margin-top:8px;font-size:14px}
+code{font:13px/1.6 var(--mono);overflow-wrap:anywhere}
+footer{padding:18px 0 32px}
+@media(max-width:920px){.grid{grid-template-columns:1fr}.cards{gap:8px}.card{padding:14px}.shots{max-width:630px;margin:18px auto 0}.shot img{max-width:100%}}
+@media(max-width:650px){article{padding:16px}.cards{grid-template-columns:1fr}.card{display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px 15px}.card strong{font-size:21px}.card small{grid-column:1/-1}.case .tools{width:100%}.case select{flex:1;max-width:100%}.case .tools button{font-size:13px}.shots{gap:8px}.shot{padding:7px}.shot .flex{font-size:13px}.result,.fail{font-size:12px}.brand,header .tag{font-size:11px}}
+@media(max-width:430px){.shots{grid-template-columns:1fr}.shot{padding:10px}.shot .screen{max-width:256px;margin:auto}.case select{flex:1 1 100%}.card strong{font-size:19px}.card h3{font-size:14px}.tools button{font-size:12px;padding:6px 9px}}
+</style></head>
+<body>
+<header><div>
+<div class="flex"><div class="brand"><svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path fill="#a995ff" d="M0 3h4v20H0zM26 3h4v20h-4zM5 7h4v12H5zM21 7h4v12h-4z"/><path fill="#6ce4c1" d="M11 9h8v8h-8z"/></svg>RETRO AI ARENA</div><span class="tag">STUDIO / 17</span></div>
+<h1><b>Beacon</b> 什么时候可以停？</h1>
+<p>在 224 个原创 Weave 测试变体中，先检测所有按键都无法离开的状态，再用历史画面判断是否值得提交复核。</p>
+</div></header>
+<main>
+<section class="cards" id="cards" aria-label="测试结果"></section>
+<div class="grid">
+<article class="night">
+<div class="flex"><div><span class="tag">01 / WEAVE 128</span><h2>两条走不出去的路线</h2></div><button id="toggle" aria-pressed="true">隐藏特征框</button></div>
+<div class="shots" id="shots"></div>
+<div class="legend"><span><i></i>模板像素所在区域</span><span>·　原始冷启动重放画面</span></div>
+<p class="small" id="demoText"></p>
+</article>
+<article>
+<div class="flex"><div><span class="tag">02 / COST</span><h2>224 个样本合计</h2></div><div id="metric" class="tools"><button aria-pressed="true">试按</button><button aria-pressed="false">逻辑帧</button></div></div>
+<div id="bars"></div>
+<p class="small" id="cost"></p>
+</article></div>
+<article class="case">
+<div class="flex"><div><span class="tag">03 / DECISIONS</span><h2>逐次查看停止依据</h2></div>
+<div class="tools"><select id="scope" aria-label="筛选测试样本"><option>全部样本</option><option>先遇到失败终点</option><option>只有一个终点</option></select><select id="case" aria-label="选择测试变体"></select></div></div>
+<div class="tools" id="rule"><button>遇到首个就停</button><button>画面识别</button><button>Stride ＋ 画面识别</button><button>遮挡 1 个像素</button></div>
+<div class="flex" id="caption"><h3 id="status" aria-live="polite"></h3><span class="small" id="total"></span></div>
+<div class="line" id="timeline" aria-hidden="true"></div>
+<div id="events"></div>
+<p class="small" id="after"></p>
+<details><summary>学习方法、复核边界与成本口径</summary>
+<p id="train"></p>
+<p>单条路线的最后一帧与之后两帧松键画面必须在所有模板像素上颜色一致，并且每个位置此前都没出现过目标颜色。遮挡对照只修改送给识别器的末帧中一个模板像素。画面不匹配就继续扫描。</p>
+<p>首次发现状态时还无法判断能否离开。对同一按键前缀追加全部 35 种合法输入，稳定 RAM 均回到该状态，才检查画面。部分图不会导出动作或用于策略训练。</p>
+<p>矩阵复用相同按键路径的原始 RAM。各策略仅能按请求读取一条观察。搜索冻结后，测试程序在新的模拟器中核对完整通关图标。普通 Studio 仅对已登记的卡带签发复核结论。未知卡带仅提供候选。</p>
+<p>画面相同的失败状态可能骗过识别器，画面位置或配色变化也可能导致漏检。四种方法的试按量包含起点校准，逻辑帧计入图像检查，训练、宿主副本校验、最终裁判冷启动与耗时另计。逻辑帧按每条输入从头累计，使用快照时实际推进帧会更少。</p>
+<p>画面模板 SHA-256</p><code id="hash"></code>
+</details>
+</article>
+</main>
+<footer>Retro AI Arena · Beacon / 1　离线复盘 · 单一 NES 测试程序的参数变体</footer>
+<script type="application/json" id="beacon">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id), data=JSON.parse($('beacon').textContent);
+const {cases,demo,regions,points}=data;
+const sum=f=>cases.reduce((a,r)=>a+f(r),0),fmt=v=>v.toLocaleString('zh-CN');
+const pct=(a,b)=>((1-b/a)*100).toFixed(1)+'%';
+const wrong=sum(r=>r.first.correct===false),success=sum(r=>r.combined.correct===true);
+const card=(t,n,x)=>'<div class="card"><h3>'+t+'</h3><strong>'+n+'</strong><small>'+x+'</small></div>';
+$('cards').innerHTML=card('试按次数减少',pct(sum(r=>r.full),sum(r=>r.combined.probes)),'Stride ＋ 画面识别，相对完整搜索')+
+ card('冷启动复核通过',success+' / '+cases.length,'独立测试矩阵 · 提前提交的路线')+
+ card('避免误停',wrong+' 次','只看是否还能离开会停在失败画面');
+const sample=cases.find(r=>r.id===demo.id),checks=sample.visual.checks;
+const box=regions.map(([x,y,w,h])=>'<rect x="'+(x-4)+'" y="'+(y-4)+'" width="'+(w+8)+'" height="'+(h+8)+'" fill="none" stroke="#69e1ff" stroke-width="1.7"/>').join('');
+for(const [i,frame] of [demo.trap,demo.goal].entries()){
+ const [length,at,score,ok]=checks[i];
+ const node=document.createElement('div');node.className='shot';
+ node.innerHTML='<div class="screen"><img alt="Weave 128 '+(ok?'通关':'失败')+'终点"><svg viewBox="0 0 256 240" aria-hidden="true">'+box+'</svg></div>'+
+   '<div class="flex"><span>第 '+at+' 次</span><span class="'+(ok?'result':'fail')+'">'+(ok?'提交复核':'继续探索')+'</span></div>'+
+   '<p>匹配 '+score+' / '+points+' 像素 · '+length+' 帧路线</p>';
+ node.querySelector('img').src='data:image/png;base64,'+frame.image;
+ $('shots').appendChild(node)
+}
+$('toggle').onclick=()=>{
+ const show=!$('shots').classList.toggle('plain');$('toggle').setAttribute('aria-pressed',String(show));
+ $('toggle').textContent=show?'隐藏特征框':'显示特征框'
+};
+$('demoText').textContent='固定顺序下，第 '+checks[0][1]+' 次遇到的状态无法离开，但画面不符。再试 '+(checks[1][1]-checks[0][1])+' 次，才找到与模板一致的终点。128 号未在 Studio 登记，图中结论由隔离测试矩阵核验。';
+const keys=['first','visual','combined','blocked'];
+function pressed(id,k){[...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))}
+function costs(k){
+ pressed('metric',k);
+ const values=[sum(r=>k?r.frames:r.full),...keys.slice(0,3).map(s=>sum(r=>k?r[s].frames+r[s].visual_frames:r[s].probes))];
+ const names=['完整搜索','遇到首个就停','画面识别','Stride ＋ 画面识别'];
+ $('bars').innerHTML=values.map((v,i)=>'<div><div class="flex"><span class="name">'+names[i]+'</span><span class="num">'+fmt(v)+'</span></div><div class="track"><i style="width:'+100*v/values[0]+'%"></i></div><small>'+
+ (i===0?'对照组 · 扫描全部可达状态':i===1?'误停 '+wrong+' 次 · 风险对照':('减少 '+pct(values[0],v)+' · 误停 '+sum(r=>r[keys[i-1]].correct===false)+' 次'))+'</small></div>').join('');
+ $('cost').textContent=k?'按每条路径从起点计算帧数。后两组分别包含 '+fmt(sum(r=>r.visual.visual_frames))+' 和 '+fmt(sum(r=>r.combined.visual_frames))+' 帧额外画面检查。未折算成运行时间。':'试按按提交给搜索器的输入序列计数。视觉检查、完整图训练和裁判重放另计。切换到逻辑帧可查看包含画面检查的成本。'
+}
+let rows,idx=1;
+function filter(){
+ const mode=$('scope').selectedIndex,id=+$('case').value;
+ rows=cases.filter(r=>[true,r.first.correct===false,r.sinks===1][mode]);
+ $('case').replaceChildren(...rows.map(r=>new Option('Weave '+r.id,r.id)));
+ $('case').value=rows.find(r=>r.id===id)?.id??rows[0].id;
+ update()
+}
+function update(){
+ const r=rows.find(x=>x.id===+$('case').value),a=r[keys[idx]];
+ pressed('rule',idx);
+ $('status').textContent=a.correct==null?'没有命中 · 完成全图扫描':a.correct?'候选通过矩阵复核':'误停 · 路线未通关';
+ $('total').textContent='实际试按 '+a.probes+' / '+r.full+' 次 · 额外画面检查 '+a.visual_frames+' 帧';
+ let last=0;
+ $('events').replaceChildren();$('timeline').replaceChildren();
+ for(const [n,at,score,ok] of a.checks){
+   const stop=idx===0||score===points;
+   const cls=stop?(ok?'good':'bad'):'';
+   const part=document.createElement('i');part.className=cls||'danger';part.style.width=100*(at-last)/r.full+'%';last=at;
+   $('timeline').appendChild(part);
+   const el=document.createElement('div');el.className='event '+cls;
+   el.innerHTML='<div class="flex"><strong>第 '+at+' 次</strong><span class="small">'+n+' 帧路线</span></div>'+
+     '<p>'+(idx===0?'跳过画面检查':'匹配 '+score+' / '+points+' 像素')+' · '+(stop?'停止并提交':'不提交，继续扫描')+'</p>'+
+     '<small>独立复核显示该路线'+(ok?'已通关':'进入失败终点')+'</small>';
+   $('events').appendChild(el)
+ }
+ if(last<r.full && a.correct==null){
+   const end=document.createElement('i');end.style.width=100*(r.full-last)/r.full+'%';end.style.background='#8496bc';$('timeline').appendChild(end)
+ }
+ $('after').textContent=idx===3?'对照实验遮掉了最后一帧中的一个模板像素，原始游戏画面保持不变。即使路线正确，证据不足时也会继续扫描。':
+ a.correct===false?'该状态对所有输入都没有反应，单凭这一点无法判断是否通关。切换到画面识别可查看后续探索。':
+ '比全图扫描少试 '+(r.full-a.probes)+' 次。'+(idx===2?'Stride 使用训练集学到的试键顺序，本局随反馈更新。':'起点校准和按键顺序沿用固定策略。')
+}
+$('train').textContent='在 '+data.train.length+' 个训练变体中，只有 '+data.examples.length+' 个具有唯一候选终点并提供训练画面。取所有样本的共同变化，得到 '+points+' 个像素。训练用掉 '+fmt(data.training_probes)+' 次试按和 '+data.training_visual_frames+' 帧额外观察。';
+$('hash').textContent=data.template_sha256;
+$('scope').onchange=filter;$('case').onchange=update;
+[...$('rule').children].forEach((b,i)=>b.onclick=()=>{idx=i;update()});
+[...$('metric').children].forEach((b,i)=>b.onclick=()=>costs(i));
+costs(0);filter();$('case').value=demo.id;update()
+</script></body></html>
