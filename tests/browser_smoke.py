@@ -24,6 +24,27 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('tempo')) {
+        const sets = JSON.parse(get('tempo').textContent).sets;
+        check(sets.length===28&&get('runs').options.length===28,'timing runs');
+        check(get('totals').children.length===5,'four strategies');
+        for(const [i,s] of sets.entries()){
+          get('runs').selectedIndex=i;
+          get('runs').dispatchEvent(new Event('change'));
+          check(get('screen').src.startsWith('data:image/png;base64,iVBOR'),'verified frame');
+          check(get('sequence').children.length===18,'input frames');
+          for (const [j,b] of s.beats.entries()){
+            get('beats').children[j].click();
+            check(get('traces').children[b.hold-1].classList.contains('picked'),'highlight hold');
+            check(get('sequence').querySelectorAll('span:not(.dim)').length===b.hold+b.gap+1,'segment');
+            check(get('attempts').children.length===b.attempts.length,'attempts');
+            check(get('attempts').lastElementChild.classList.contains('win'),'tap');
+          }
+          check(doc.documentElement.scrollWidth<=width,'timing overflow '+width);
+        }
+        frame.remove();
+        continue;
+      }
       if (get('chords')) {
         const report = JSON.parse(get('chords').textContent);
         const sets = report.sets || [report];
@@ -278,7 +299,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["chords"]:
+    if sys.argv[2:] == ["tempo"]:
+        assert 'id="tempo"' in Path(sys.argv[1]).read_text()
+        print("Tempo UI passed: seven widths, 28 runs, segment and response checks")
+    elif sys.argv[2:] == ["chords"]:
         assert 'id="chords"' in Path(sys.argv[1]).read_text()
         print("Duet UI passed: seven widths, four traces, lag highlight, false goal and replay")
     elif sys.argv[2:] == ["learn"]:

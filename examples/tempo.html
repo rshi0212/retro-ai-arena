@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tempo · 手柄时机实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1724;color:#edf3f6;font:15px/1.65 system-ui,sans-serif;--gold:#ffc683;--aqua:#5bdfcf;--gray:#a6bad0;--edge:#2f445b}
+main{max-width:1080px;margin:auto;padding:36px 24px 54px}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4.8vw,48px);line-height:1.25;letter-spacing:-.04em;margin:9px 0 12px}h2{font-size:19px}p,small{color:var(--gray)}small{font-size:13px}b{color:#fff}header>small{letter-spacing:.17em;color:var(--aqua);font-weight:700}
+section{background:#142336;border:1px solid var(--edge);border-radius:16px;padding:22px;margin-top:18px}
+header{margin-bottom:24px}.row,.info,.grid{display:grid;gap:16px;align-items:center}.row{grid-template-columns:145px 1fr 80px 100px;margin-top:12px;font-variant-numeric:tabular-nums}.row span:not(:first-child){text-align:right}.bar{height:12px;background:#263b52;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--aqua)}.row:nth-child(2) i{background:var(--gold)}
+.info{grid-template-columns:1fr auto}.grid{grid-template-columns:minmax(0,1fr) 225px;margin:22px 0 12px;align-items:start;gap:32px}
+button,select{background:#172f44;color:inherit;border:1px solid #405771;font:inherit;font-size:14px;border-radius:8px;padding:8px 13px;cursor:pointer;max-width:100%;min-width:0}button[aria-pressed=true],button:hover{color:#0d2633;background:var(--aqua);border-color:var(--aqua)}button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#beats{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}#screen{display:block;width:100%;image-rendering:pixelated;border-radius:8px;background:#081521}figure{padding:0;margin:0}figcaption{color:var(--gray);text-align:center;font-size:13px;margin:5px 0}
+#counts{color:var(--aqua);font-size:14px}#sequence{display:flex;gap:3px;margin:10px 0 6px}#sequence span{flex:1;min-width:0;font:bold 13px/2.5 monospace;text-align:center;border-radius:4px;background:#214958;color:#9cecdf}#sequence .wait{background:#304156;color:#bdcfdf}#sequence .tap{background:var(--gold);color:#1d2633}#sequence .dim{opacity:.37}
+#action{font-size:19px;color:var(--gold);font-weight:650;margin-top:9px}
+#attempts{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}#attempts span{padding:4px 10px;background:#2b3d53;border-radius:6px}#attempts .win{background:#155055;color:#8af9df}
+table{width:100%;border-collapse:collapse;text-align:center;table-layout:fixed;font:14px/2.2 ui-monospace,monospace;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid var(--edge)}td:first-child,th:first-child{font-family:system-ui,sans-serif;width:5.2em;text-align:left}th{color:var(--gray);font-weight:400}td{color:#d2e3f5}tr.picked{background:#1c424c}td.neutral{color:var(--gold)}.section-note{margin:8px 0 14px}footer{margin-top:22px;line-height:1.8;color:var(--gray);font-size:13px}code{color:var(--aqua)}
+@media(max-width:720px){main{padding:22px 12px}section{padding:16px}.grid,.info{grid-template-columns:minmax(0,1fr);gap:10px}figure{max-width:200px;margin:10px auto 0}.row{grid-template-columns:100px 1fr 36px 56px;gap:8px;font-size:13px}#sequence{gap:2px}#sequence span{font-size:11px}.info select{width:100%}table{font-size:12px}td:first-child,th:first-child{width:4em}}
+@media(max-width:400px){.row{grid-template-columns:84px 1fr 36px 50px;gap:5px;font-size:12px}section{padding:12px}#beats button{padding:6px 10px}#sequence span{font-size:10px}#sequence{gap:1px}}
+</style>
+<main>
+<header><small>RETRO AI ARENA　/　12</small><h1>Tempo · 什么时候松开手柄？</h1>
+<p>三份原创 NES 卡带，每份都要完成三段动作。控制器从 RAM 变化推断长按和松键的时长，模型决定优先尝试哪个接键。</p></header>
+<section><h2>优先试哪个接键，能少试几次？</h2>
+<p class="section-note">每种方法各跑 6 场，包含三份卡带和正反两种候选顺序。条形越短，累计试验越少。右侧统计 18 段动作中首次接键命中的次数。</p>
+<div id="totals"><div class="row"><small>方法</small><span></span><span>试验</span><span>首选命中</span></div></div>
+<p id="bias" class="section-note"></p>
+<p id="summary" class="section-note"></p><small id="origin"></small></section>
+<section><div class="info"><h2>逐段复盘</h2><select id="runs" aria-label="选择实验"></select></div>
+<div id="counts"></div>
+<div class="grid"><div>
+<div id="beats" aria-label="动作段"></div>
+<div id="action"></div><div id="sequence" aria-label="逐帧按键"></div>
+<small>每格一帧，短横线表示松开。金色格是接键，当前段高亮。</small>
+<h3 style="margin-top:20px">接键尝试顺序</h3>
+<div id="attempts"></div><p id="decision"></p><p id="timing"></p>
+</div><figure><img id="screen" alt="裁判复核的通关画面"><figcaption>冷启动回放 · 首次达标帧</figcaption></figure></div>
+<h2>哪次长按在松开后仍有反应？</h2><p class="section-note" id="ram"></p>
+<table><thead><tr><th>长按</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th></tr></thead><tbody id="traces"></tbody></table>
+<small>列号从每次长按开始计数。金色数值表示松键观察期，绿色底纹表示选中的时长。过长的按压可能在计数清零后触发新一轮计数。</small></section>
+<footer>试验次数包含等待对照、单键探测、时长搜索、接键尝试和停止前的检测。每次试验都从冷启动复跑一次，另做两次整条路线的复核。复跑和复核单独统计。迁移只保留按键对应关系，另做四场，未计入上方对比。样本使用同一款游戏的不同参数，结果仅适用于这组实验。</footer>
+</main>
+<script type="application/json" id="tempo">__TEMPO__</script>
+<script>
+const el=id=>document.getElementById(id), report=JSON.parse(el('tempo').textContent), sets=report.sets;
+const button=k=>({0:'–',1:'A',2:'B',4:'Se',8:'St',16:'↑',32:'↓',64:'←',128:'→'}[k]);
+const name=s=>s.model?s.model.split('-')[1]:({Transfer:'直接迁移',Screened:'筛选迁移',Second:'固定第二项',Rust:'固定第一项'})[s.label];
+const add=(parent,tag,txt,cls='')=>{let c=document.createElement(tag);c.textContent=txt;c.className=cls;parent.append(c);return c};
+const groups=new Map();
+sets.forEach((s,i)=>{
+  const option=add(el('runs'),'option',s.profile+'　'+name(s)+' · '+(s.reverse?'逆序':'正序'));option.value=i;
+  if(s.prior.length)return;
+  const k=name(s),g=groups.get(k)||[0,0];g[0]+=s.trials;g[1]+=s.beats.filter(b=>b.attempts.length===1).length;groups.set(k,g);
+});
+for(const [k,[n,hits]] of groups){
+  const r=add(el('totals'),'div','','row');add(r,'span',k);add(add(r,'div','','bar'),'i','').style.width=n/432*100+'%';
+  add(r,'span',n);add(r,'span',hits+'/18');
+}
+el('bias').textContent='模型选择第二项的次数为 '+[...groups.keys()].slice(2).map(k=>k+' '+sets.filter(s=>name(s)===k).flatMap(s=>s.beats).filter(b=>b.choice===1).length+'/18').join('，')+'。可与固定第二项的结果对照。';
+el('summary').textContent=sets.filter(s=>s.result.finish===18).length+' / '+sets.length+' 场经独立裁判确认在第 18 帧完成。两个模型均只提议第一键，失误后由 Rust 按顺序补试。';
+el('origin').textContent=report.live?'本次在 CPU 上执行模型推理。':'本次重新执行了手柄探索，逐次核对输入后复用了先前的 CPU 模型选择。推理耗时取自原始记录。';
+function draw(j=0){
+  const s=sets[el('runs').selectedIndex],b=s.beats[j],start=j?s.beats[j-1].frame:0;
+  for(const id of ['beats','attempts','traces','sequence'])el(id).replaceChildren();
+  el('screen').src='data:image/png;base64,'+s.result.png;
+  el('counts').textContent=s.trials+' 次试验　'+s.replays+' 次复跑　'+s.result.finish+' 帧完成';
+  s.beats.forEach((beat,i)=>{const c=add(el('beats'),'button','第 '+(i+1)+' 段');c.onclick=()=>draw(i);c.setAttribute('aria-pressed',String(j===i))});
+  el('action').textContent=button(b.key)+' 按住 '+b.hold+' 帧 → 松开 '+b.gap+' 帧 → '+button(b.tap);
+  s.route.forEach((k,i)=>{const t=add(el('sequence'),'span',button(k),!k?'wait':s.beats.some(x=>x.frame===i+1)?'tap':'');t.classList.toggle('dim',i<start||i>=b.frame);t.title='第 '+(i+1)+' 帧'});
+  b.attempts.forEach((k,i)=>add(el('attempts'),'span',(i+1)+' · '+button(k),k===b.tap?'win':''));
+  const first=b.attempts[0], src={prior:'迁移经验',second:'固定第二项',order:'固定顺序',model:name(s)}[b.source];
+  el('decision').textContent=src+' 首选 '+button(first)+(first===b.tap?'，一次命中。':'，补试 '+(b.attempts.length-1)+' 次后命中。');
+  el('timing').textContent=s.cpu?'CPU 前向计算 '+(s.cpu.calls[j].us/1000).toFixed(1)+' ms，输入 '+s.cpu.calls[j].tokens+' 个词元。':s.screened_at&&s.screened_at<=j+1?'第 '+s.screened_at+' 段未匹配，后续停用迁移。':s.prior.length&&b.source==='order'?'没有匹配的旧按键，本段跳过迁移。':'本段没有模型调用。';
+  el('ram').textContent='自动筛出的 RAM 偏移 0x'+b.offset.toString(16).toUpperCase().padStart(4,'0')+'。每种长按时长后都观察 4 帧，保留在松开后延续一段时间再恢复的连续信号。';
+  b.traces.forEach((row,i)=>{const tr=add(el('traces'),'tr','',i+1===b.hold?'picked':'');add(tr,'td',(i+1)+' 帧');for(let n=0;n<9;n++)add(tr,'td',row[n]??'',n>i?'neutral':'')});
+}
+el('runs').onchange=()=>draw();draw();
+</script>
+</html>

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       cpu_trial:
-        description: Run CPU trials for ECHO, Dock, Pulse and Relay, including two seeded SmolLM2 models
+        description: Run CPU trials for ECHO, Dock, Pulse, Relay and Tempo, including two seeded SmolLM2 models
         type: boolean
         default: false
   pull_request:
@@ -55,31 +55,104 @@ jobs:
           fi
           grep -F 'replay diverged at boundary 1' target/altered.err
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        if: github.ref == 'refs/heads/dev/twelfth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         with:
           python-version: '3.12'
       - name: Compare seeded policies and replay verified routes
-        if: github.ref == 'refs/heads/dev/twelfth-round' || github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
         run: |
           python3 -m venv target/cpu
           target/cpu/bin/python -m pip install --only-binary=:all: -r examples/cpu-requirements.txt
           sh examples/fetch-smollm.sh
           sh examples/fetch-360.sh target/large
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
-          target/cpu/bin/python examples/tempo.py target/debug/arena-studio target/rae/target/release/rae-host target/tempo --models target/smollm target/large
-          echo TEMPO12_START
-          cat target/tempo/decisions.json
-          echo TEMPO12_END
+          target/cpu/bin/python examples/tempo.py target/debug/arena-studio target/rae/target/release/rae-host target/tempo-live --models target/smollm target/large
+          python3 examples/tempo_report.py target/tempo-live
+          python3 tests/browser_smoke.py target/tempo-live/Tempo.html tempo
+          target/cpu/bin/python examples/seed_cpu.py target/debug/arena-studio target/rae/target/release/rae-host target/smollm target/large target/seeded.json
+          python3 examples/seed_report.py target/seeded.json target/seeded.html
+          python3 tests/browser_smoke.py target/seeded.html plans
+          target/cpu/bin/python examples/learn_trial.py target/debug/arena-studio target/rae/target/release/rae-host target/relay --models target/smollm target/large
+          python3 examples/learn_report.py target/relay/results.json target/relay.html
+          python3 tests/browser_smoke.py target/relay.html learn
+      - name: Original CPU language model trials
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        run: |
+          target/cpu/bin/python examples/plan_cpu.py target/debug/arena-studio target/rae/target/release/rae-host target/smollm target/planning
+          for page in target/planning/*.html; do
+            python3 tests/browser_smoke.py "$page" plans
+          done
+          target/cpu/bin/python examples/cpu_trial.py target/debug/arena-studio target/rae/target/debug/rae-host target/smollm target/real.html --echo
+          python3 tests/browser_smoke.py target/real.html cpu
+      - name: Reproduce 28 timing studies and verify every archived model input
+        run: |
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          python3 examples/tempo.py target/debug/arena-studio target/rae/target/release/rae-host target/tempo
+          python3 examples/tempo_report.py target/tempo
+          python3 tests/timing_smoke.py
+          python3 tests/browser_smoke.py target/tempo/Tempo.html tempo
+      - name: Re-run the public Duet experiment, validate controls and check the viewer
+        run: |
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          python3 examples/duet.py target/debug/arena-studio target/rae/target/release/rae-host target/duet
+          python3 tests/chords_smoke.py
+          python3 examples/duet.py --recorded target/duet-copy
+          cmp target/duet/Duet.html target/duet-copy/Duet.html
+          python3 tests/browser_smoke.py target/duet/Duet.html chords
+      - name: Recheck recorded decoder choices and render both cold and warm runs
+        run: |
+          python3 examples/seed_report.py tests/fixtures/seeded-37.json target/recorded-seed.html
+          python3 tests/browser_smoke.py target/recorded-seed.html plans
+      - name: Check matched RAM effects and partial-journal recovery
+        run: |
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          python3 examples/learn_report.py tests/fixtures/relay.json target/recorded-relay.html
+          python3 tests/browser_smoke.py target/recorded-relay.html learn
+          python3 tests/learning_smoke.py
+      - name: Survey anonymous cartridges across cold starts and both observation channels
+        run: |
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          python3 tests/survey_smoke.py
+      - name: Compare planning policies and replay each endpoint
+        run: python3 tests/planning_smoke.py
+      - name: Replay archived public CPU actions and test the telemetry view without weights
+        run: python3 tests/recorded_trial.py
+      - name: Verify long exploration, visual events and cold route replay
+        run: python3 tests/quest_smoke.py
+      - name: Verify offline export, loopback model and spectator HTTP
+        run: python3 tests/watch_smoke.py
+      - name: Play challenge trials, test slow models and check cohort isolation
+        run: python3 tests/league_smoke.py
+      - name: Verify Studio, local cartridge probes and concurrent model endpoints
+        run: python3 tests/studio_smoke.py
+      - name: Verify all 256 variants of CHALLENGE, LAB, ECHO, QUEST, Relay, Duet and Tempo
+        run: sh tests/paired.sh
       - name: Verify formatting
         if: always()
         run: |
           cargo fmt --all
           git diff --exit-code -- '*.rs'
-      - name: Save timing experiment
+      - name: Publish the reproducible Duet viewer and measurements
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Duet
+          path: target/duet/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish the timing viewer and measurements
         if: github.event_name == 'push'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: Retro-AI-Arena-Tempo
           path: target/tempo/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish new CPU results on manual inference runs
+        if: github.event_name == 'workflow_dispatch' && inputs.cpu_trial
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Tempo-Live
+          path: target/tempo-live/
           if-no-files-found: error
           retention-days: 30

@@ -49,16 +49,22 @@ pub fn preference(prior: &[[u8; 2]], key: u8, buttons: &[u8]) -> Option<usize> {
 }
 
 pub fn valid_prior(pairs: &[[u8; 2]]) -> bool {
-    pairs.len() <= 8 && pairs.iter().enumerate().all(|(i, &[a,b])| {
-        a.is_power_of_two() && b.is_power_of_two() && a != b &&
-            pairs[..i].iter().all(|p| p[0] != a)
-    })
+    pairs.len() <= 8
+        && pairs.iter().enumerate().all(|(i, &[a, b])| {
+            a.is_power_of_two()
+                && b.is_power_of_two()
+                && a != b
+                && pairs[..i].iter().all(|p| p[0] != a)
+        })
 }
 
 fn cue(idle: &[u8], singles: &[Vec<u8>]) -> Option<(u8, usize)> {
     let mut result = None;
     for at in 0..RAM_BYTES {
-        let mut response = singles.iter().enumerate().filter(|(_, row)| row[at] != idle[at]);
+        let mut response = singles
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| row[at] != idle[at]);
         if let Some((index, _)) = response.next() {
             if response.next().is_none() && result.replace((KEYS[index], at)).is_some() {
                 return None;
@@ -69,7 +75,7 @@ fn cue(idle: &[u8], singles: &[Vec<u8>]) -> Option<(u8, usize)> {
 }
 
 fn interval(row: &[u8], idle: &[u8], hold: usize) -> Option<usize> {
-    let different: Vec<_> = row.iter().zip(idle).map(|(a,b)| a != b).collect();
+    let different: Vec<_> = row.iter().zip(idle).map(|(a, b)| a != b).collect();
     let active = different.iter().take_while(|&&b| b).count();
     if active <= hold || active == row.len() || different[active..].iter().any(|&b| b) {
         return None;
@@ -142,13 +148,25 @@ pub fn discover(
         let samples = probe(&keys)?;
         // Two neutral frames reject transient button echoes. The effect must
         // begin at the tap and hold the same value through both observations.
-        let changes: Vec<_> = (0..RAM_BYTES).filter(|&at| {
-            at != offset && (n..n+3).all(|i| {
-                samples[i][at] == samples[n][at] && samples[i][at] != idle[i][at]
+        let changes: Vec<_> = (0..RAM_BYTES)
+            .filter(|&at| {
+                at != offset
+                    && (n..n + 3)
+                        .all(|i| samples[i][at] == samples[n][at] && samples[i][at] != idle[i][at])
             })
-        }).collect();
+            .collect();
         if !changes.is_empty() {
-            return Ok(Some(Beat {key, hold, gap, offset, traces, menu, choice, attempts, changes}));
+            return Ok(Some(Beat {
+                key,
+                hold,
+                gap,
+                offset,
+                traces,
+                menu,
+                choice,
+                attempts,
+                changes,
+            }));
         }
     }
     Ok(None)
@@ -167,27 +185,37 @@ mod tests {
         }
         assert_eq!(cue(&idle, &singles), None);
         singles[4][75] = 1;
-        assert_eq!(cue(&idle, &singles), Some((16,75)));
+        assert_eq!(cue(&idle, &singles), Some((16, 75)));
         singles[4][74] = 1;
         assert_eq!(cue(&idle, &singles), None);
     }
 
     #[test]
     fn reject_interrupted_or_truncated_windows() {
-        assert_eq!(interval(&[1,2,3,0,0], &[0;5], 2), Some(1));
-        for row in [[1,2,0,0,0], [1,2,3,4,5], [1,0,1,2,0], [1,2,3,0,1]] {
-            assert_eq!(interval(&row, &[0;5], 2), None);
+        assert_eq!(interval(&[1, 2, 3, 0, 0], &[0; 5], 2), Some(1));
+        for row in [
+            [1, 2, 0, 0, 0],
+            [1, 2, 3, 4, 5],
+            [1, 0, 1, 2, 0],
+            [1, 2, 3, 0, 1],
+        ] {
+            assert_eq!(interval(&row, &[0; 5], 2), None);
         }
         assert!(discover(|_| Ok(vec![]), false, |_| unreachable!()).is_err());
     }
 
     #[test]
     fn transfer_is_conditional_and_excludes_invalid_buttons() {
-        let pairs = [[4,8],[16,1]];
+        let pairs = [[4, 8], [16, 1]];
         assert!(valid_prior(&pairs));
-        assert_eq!(preference(&pairs, 4, &[1,2,8]), Some(2));
-        assert_eq!(preference(&pairs, 2, &[1,4,8]), None);
-        for bad in [vec![[1,1]], vec![[0,2]], vec![[4,3]], vec![[4,8],[4,2]]] {
+        assert_eq!(preference(&pairs, 4, &[1, 2, 8]), Some(2));
+        assert_eq!(preference(&pairs, 2, &[1, 4, 8]), None);
+        for bad in [
+            vec![[1, 1]],
+            vec![[0, 2]],
+            vec![[4, 3]],
+            vec![[4, 8], [4, 2]],
+        ] {
             assert!(!valid_prior(&bad));
         }
     }

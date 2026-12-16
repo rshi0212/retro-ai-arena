@@ -74,6 +74,8 @@ def experiment(args, server, folder, records, models):
             flags = ["--reverse"] if reverse else []
             save = ["--save-prior", prior] if number == 37 and not reverse else []
             plain = play(flags + save, "Rust")
+            second = play(flags + ["--second"], "Second")
+            assert second["route"] == plain["route"]
             for name, digest in models.items():
                 server.calls = {name: []}
                 server.states = []
@@ -98,8 +100,9 @@ def experiment(args, server, folder, records, models):
                 data["cpu"] = row
             if number != 37 and not reverse:
                 warm = play(["--prior", prior], "Transfer")
-                assert warm["route"] == plain["route"]
-    assert len(results) == 20 and len(records) == 12
+                screened = play(["--prior", prior, "--screen-prior"], "Screened")
+                assert warm["route"] == plain["route"] == screened["route"]
+    assert len(results) == 28 and len(records) == 12
     return results
 
 

@@ -281,13 +281,22 @@ impl arena_model::Planner for Chat {
         self.menu(turn, options, false)
     }
 
-    fn choose_tap(&mut self, turn: usize, options: &[arena_model::Candidate]) -> Result<usize, String> {
+    fn choose_tap(
+        &mut self,
+        turn: usize,
+        options: &[arena_model::Candidate],
+    ) -> Result<usize, String> {
         self.menu(turn, options, true)
     }
 }
 
 impl Chat {
-    fn menu(&mut self, turn: usize, options: &[arena_model::Candidate], tap: bool) -> Result<usize, String> {
+    fn menu(
+        &mut self,
+        turn: usize,
+        options: &[arena_model::Candidate],
+        tap: bool,
+    ) -> Result<usize, String> {
         if !(2..=8).contains(&options.len()) || turn == 0 || turn > 16 {
             return Err("invalid planning menu".into());
         }

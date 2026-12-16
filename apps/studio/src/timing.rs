@@ -14,13 +14,15 @@ use std::{
     path::Path,
 };
 
-const HELP:&str="HOST --timing-rom FILE [--rounds 1..5] [--reverse] [--prior FILE | --node PORT MODEL | --local MODEL | --cloud MODEL] [--vision] [--save-prior NEW.json]";
+const HELP:&str="HOST --timing-rom FILE [--rounds 1..5] [--reverse] [--second | --prior FILE [--screen-prior] | --node PORT MODEL | --local MODEL | --cloud MODEL] [--vision] [--save-prior NEW.json]";
 
 struct Rules<'a> {
     host: &'a Path,
     cart: &'a Path,
     rounds: usize,
     reverse: bool,
+    second: bool,
+    screen: bool,
     vision: bool,
     model: Option<(bool, u16, &'a str)>,
     prior: Vec<[u8; 2]>,
@@ -36,11 +38,12 @@ fn parse(args: &[String]) -> Result<Rules<'_>, String> {
         cart: Path::new(file),
         rounds: 5,
         reverse: false,
+        second: false,
+        screen: false,
         vision: false,
         model: None,
         prior: vec![],
         save: None,
-
     };
     let mut seen = BTreeSet::new();
     let mut iter = tail.iter();
@@ -56,9 +59,15 @@ fn parse(args: &[String]) -> Result<Rules<'_>, String> {
         };
         match flag.as_str() {
             "--reverse" => rules.reverse = true,
+            "--second" => rules.second = true,
+            "--screen-prior" => rules.screen = true,
             "--vision" => rules.vision = true,
             "--local" | "--cloud" | "--node" if rules.model.is_none() => {
-                let port = if flag == "--node" { next()?.parse().map_err(|_| HELP)? } else { 11434 };
+                let port = if flag == "--node" {
+                    next()?.parse().map_err(|_| HELP)?
+                } else {
+                    11434
+                };
                 rules.model = Some((flag == "--cloud", port, next()?));
             }
             "--rounds" => rules.rounds = next()?.parse().map_err(|_| HELP)?,
@@ -79,6 +88,8 @@ fn parse(args: &[String]) -> Result<Rules<'_>, String> {
     if !(1..=5).contains(&rules.rounds)
         || !valid_prior(&rules.prior)
         || rules.vision && rules.model.is_none()
+        || rules.screen && !seen.contains("--prior")
+        || rules.second && (rules.model.is_some() || seen.contains("--prior"))
         || seen.contains("--prior") && rules.model.is_some()
         || rules.save.is_some_and(Path::exists)
     {
@@ -90,29 +101,44 @@ fn parse(args: &[String]) -> Result<Rules<'_>, String> {
 fn candidates(m: &Menu, prefix: &[u8], vision: bool) -> Result<Vec<Candidate>, String> {
     let (ram, picture) = m.sample.split_at(RAM_BYTES);
     let (idle, baseline) = m.control.split_at(RAM_BYTES);
-    let ram: Vec<_> = ram.iter().zip(idle).enumerate()
-        .filter(|(_, (a,b))| a != b)
-        .map(|(i,(&byte,_))| [i,usize::from(byte)]).collect();
-    let pixels = picture.iter().zip(baseline).filter(|(a,b)| a!=b).count();
+    let ram: Vec<_> = ram
+        .iter()
+        .zip(idle)
+        .enumerate()
+        .filter(|(_, (a, b))| a != b)
+        .map(|(i, (&byte, _))| [i, usize::from(byte)])
+        .collect();
+    let pixels = picture.iter().zip(baseline).filter(|(a, b)| a != b).count();
     let image = vision.then(|| display::encode(picture)).transpose()?;
-    Ok(m.buttons.iter().map(|&tap| Candidate {
-        route: [prefix, m.prepared, &[tap]].concat(),
-        ram: ram.clone(), pixels, image: image.clone(),
-    }).collect())
+    Ok(m.buttons
+        .iter()
+        .map(|&tap| Candidate {
+            route: [prefix, m.prepared, &[tap]].concat(),
+            ram: ram.clone(),
+            pixels,
+            image: image.clone(),
+        })
+        .collect())
 }
 
-fn review(r: &Rules, sha: &str, route: &[u8]) -> Result<Value,String> {
+fn review(r: &Rules, sha: &str, route: &[u8]) -> Result<Value, String> {
     if route.is_empty() {
         return Ok(json!({"finish":null,"replays":0,"png":null}));
     }
-    let a = trial(r.host,r.cart,route,1)?;
-    let b = trial(r.host,r.cart,route,1)?;
+    let a = trial(r.host, r.cart, route, 1)?;
+    let b = trial(r.host, r.cart, route, 1)?;
     if a.hash != b.hash || a.samples != b.samples {
         return Err("final timing replay diverged".into());
     }
-    let finish = a.samples.iter().position(|s| field_marker(sha, &s[RAM_BYTES..]) == Some(true)).map(|i| i+1);
-    let last = &a.samples[finish.unwrap_or(route.len())-1];
-    Ok(json!({"finish":finish,"replays":2,"png":STANDARD.encode(display::encode(&last[RAM_BYTES..])?)}))
+    let finish = a
+        .samples
+        .iter()
+        .position(|s| field_marker(sha, &s[RAM_BYTES..]) == Some(true))
+        .map(|i| i + 1);
+    let last = &a.samples[finish.unwrap_or(route.len()) - 1];
+    Ok(
+        json!({"finish":finish,"replays":2,"png":STANDARD.encode(display::encode(&last[RAM_BYTES..])?)}),
+    )
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {
@@ -120,42 +146,57 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let sha = fingerprint(r.cart)?;
     let budget = r.rounds as u32;
     let mut planner: Option<Box<dyn Planner>> = match r.model {
-        Some((true, _, name)) => Some(Box::new(arena_online_model::ollama(name,budget)?)),
-        Some((false, port, name)) => Some(Box::new(arena_local_model::ollama(name,port,budget)?)),
+        Some((true, _, name)) => Some(Box::new(arena_online_model::ollama(name, budget)?)),
+        Some((false, port, name)) => Some(Box::new(arena_local_model::ollama(name, port, budget)?)),
         None => None,
     };
     let mut route = vec![];
     let mut beats = vec![];
-    let mut evidence = BTreeMap::<u8,BTreeSet<u8>>::new();
+    let mut evidence = BTreeMap::<u8, BTreeSet<u8>>::new();
     let mut trials = 0usize;
     let mut stop = "limit";
+    let mut screened_at = None;
     for turn in 1..=r.rounds {
         let mut source = "order";
-        let beat = discover(|tail| {
-            let keys = [route.as_slice(),tail].concat();
-            let start = route.len()+1;
-            let a = trial(r.host,r.cart,&keys,start)?;
-            let b = trial(r.host,r.cart,&keys,start)?;
-            if a.hash != b.hash || a.samples != b.samples {
-                return Err("timing probe diverged".into());
-            }
-            trials += 1;
-            Ok(a.samples)
-        }, r.reverse, |menu| {
-            if let Some(p) = planner.as_mut() {
-                source = "model";
-                p.choose_tap(turn, &candidates(&menu,&route,r.vision)?)
-            } else if let Some(pick) = preference(&r.prior, menu.key, menu.buttons) {
-                source = "prior";
-                Ok(pick)
-            } else {
-                Ok(0)
-            }
-        })?;
+        let beat = discover(
+            |tail| {
+                let keys = [route.as_slice(), tail].concat();
+                let start = route.len() + 1;
+                let a = trial(r.host, r.cart, &keys, start)?;
+                let b = trial(r.host, r.cart, &keys, start)?;
+                if a.hash != b.hash || a.samples != b.samples {
+                    return Err("timing probe diverged".into());
+                }
+                trials += 1;
+                Ok(a.samples)
+            },
+            r.reverse,
+            |menu| {
+                if let Some(p) = planner.as_mut() {
+                    source = "model";
+                    p.choose_tap(turn, &candidates(&menu, &route, r.vision)?)
+                } else if r.second {
+                    source = "second";
+                    Ok(1)
+                } else if screened_at.is_some() {
+                    Ok(0)
+                } else if let Some(pick) = preference(&r.prior, menu.key, menu.buttons) {
+                    source = "prior";
+                    Ok(pick)
+                } else {
+                    Ok(0)
+                }
+            },
+        )?;
         let Some(b) = beat else {
             stop = "no-evidence";
             break;
         };
+        // Once a prior fails to explain a key or first tap, do not reuse
+        // other associations from it in this run. No extra probes or labels.
+        if r.screen && screened_at.is_none() && (source != "prior" || b.attempts.len() > 1) {
+            screened_at = Some(turn);
+        }
         let inputs = b.inputs();
         let tap = *inputs.last().unwrap();
         route.extend(inputs);
@@ -165,18 +206,23 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "menu":b.menu,"choice":b.choice,"source":source,"attempts":b.attempts,
             "probe":trials,"frame":route.len()}));
     }
-    let pairs: Vec<_> = evidence.into_iter().filter(|(_,v)| v.len()==1)
-        .map(|(key,taps)| [key,*taps.first().unwrap()]).collect();
+    let pairs: Vec<_> = evidence
+        .into_iter()
+        .filter(|(_, v)| v.len() == 1)
+        .map(|(key, taps)| [key, *taps.first().unwrap()])
+        .collect();
     let result = review(&r, &sha, &route)?;
     if fingerprint(r.cart)? != sha {
         return Err("cartridge changed during timing study".into());
     }
     let data = json!({"format":"timing/1","profile":field_profile(&sha),"sha256":sha,
         "reverse":r.reverse,"rounds":r.rounds,"model":r.model.map(|x| x.2),
-        "vision":r.vision,"prior":r.prior,"pairs":pairs,"trials":trials,
+        "vision":r.vision,"second":r.second,"screen":r.screen,"screened_at":screened_at,
+        "prior":r.prior,"pairs":pairs,"trials":trials,
         "replays":trials,"route":route,"beats":beats,"stop":stop,"result":result});
     if let Some(path) = r.save {
-        File::create_new(path).and_then(|mut f| f.write_all(data["pairs"].to_string().as_bytes()))
+        File::create_new(path)
+            .and_then(|mut f| f.write_all(data["pairs"].to_string().as_bytes()))
             .map_err(|e| e.to_string())?;
     }
     println!("{data}");

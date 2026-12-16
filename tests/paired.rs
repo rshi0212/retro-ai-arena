@@ -153,11 +153,13 @@ fn main() {
         check_echo(id, effect.button, effect.offset);
         first.push(check_quest(id).0);
         check_duet(id);
+        check_tempo(id);
         assert!(check_relay(id, true), "adaptive Relay {id}");
         let fixed = check_relay(id, false);
         assert_eq!(fixed, id < 128, "fixed Relay {id}");
         rare += usize::from(fixed);
     }
+    println!("Tempo matrix passed: 256 variants, 768 hold/gap/tap sequences and cold replays");
     println!("Duet matrix passed: 256 variants, 768 delayed transitions matched using only RAM");
     println!("Relay matrix passed: 256 paired RAM discoveries, adaptive 256/256, fixed rare {rare}/256");
     assert_eq!(completions, [0, 0, 256]);
@@ -284,4 +286,48 @@ fn check_duet(id: u8) {
         let white = x == 0 || x == 7 || y == 0 || y == 7 || x == y || x + y == 7;
         image[(29+y)*256+200+x] == if white { 48 } else { 42 }
     })));
+}
+
+// Run the production search with RAM only. In-process clones save time in
+// this matrix. The separate Studio trials use fresh host processes instead.
+fn check_tempo(id: u8) {
+    use arena_training::timing::discover;
+    use rae_nes::field::Game;
+    let cart = load(&Game::Tempo.image(id)).unwrap();
+    let mut start = Nes::cold(cart.clone());
+    let mut route = vec![];
+    let mut found = vec![];
+    for _ in 0..4 {
+        let result = discover(
+            |keys| {
+                let mut branch = start.clone();
+                Ok(keys.iter().map(|&key| {
+                    branch.frame(key).unwrap();
+                    branch.ram().to_vec()
+                }).collect())
+            },
+            id % 2 == 0,
+            |_| Ok(0),
+        ).unwrap();
+        let Some(beat) = result else { break };
+        for key in beat.inputs() {
+            start.frame(key).unwrap();
+            route.push(key);
+        }
+        found.push(beat);
+    }
+    assert_eq!(found.len(), 3, "Tempo {id}");
+    for (i, beat) in found.iter().enumerate() {
+        assert_eq!(beat.hold, 2 + (usize::from(id >> 5) + i) % 3);
+        assert_eq!(beat.gap, 1 + (usize::from(id >> 4) + 2 * i) % 3);
+        assert_eq!(beat.offset, 0x40 + usize::from(id & 31));
+        assert_eq!(beat.changes, [0x60 + usize::from(id % 91)]);
+    }
+    assert_eq!(route.len(), 18);
+    let mut cold = Nes::cold(cart);
+    for key in route {
+        cold.frame(key).unwrap();
+    }
+    assert!(cold == start);
+    assert_eq!(cold.video()[29 * 256 + 200], 48);
 }
