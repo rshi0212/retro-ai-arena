@@ -126,7 +126,10 @@ fn study(
     let mut results: Vec<Value> = vec![];
     // Cache exact-route observations only. Every arm creates its own graph,
     // pays full logical costs and requests its own probes before lookup.
-    for depth in 0..=9 {
+    for depth in 0..=10 {
+        // Cascade only adds work after a residual conflict. Keep a separate
+        // study record so prior serialized baselines stay byte-identical.
+        if depth==10 && results.last().unwrap()["prism"]["reason"]!="residual" { break; }
         if control.is_some() && depth < 8 {
             continue;
         }
@@ -136,7 +139,7 @@ fn study(
         let mut used = BTreeSet::new();
         let (mut calls, mut cost) = (0, 0);
         let mut observe = |keys: &[u8]| {
-            assert!(used.insert(keys.to_vec()) || depth == 9);
+            assert!(used.insert(keys.to_vec()) || depth >= 9);
             calls += 1;
             cost += keys.len();
             if let Some(state) = states.get(keys) {
@@ -176,6 +179,8 @@ fn study(
         let g = if depth >= 8 {
             let (graph, report) = if depth == 8 {
                 pivot::search(limit, &mut observe, &mut inspect)
+            } else if depth==10 {
+                prism::cascade(limit, &mut observe, &mut inspect)
             } else {
                 prism::search(limit, &mut observe, &mut inspect)
             }
@@ -240,7 +245,7 @@ fn study(
            "control_frames":controls,"stop":g.stop,"hits":hits,"checks":checked.len()});
         if let Some(p) = pivot_result {
             assert_eq!(p.hits.len(), hits.len());
-            if let Some(a) = &p.prism {
+            if let Some(a) = p.cascade.as_ref().or(p.prism.as_ref()) {
                 let baseline = results.last().unwrap();
                 assert_eq!(baseline["trials"], a.start);
                 assert_eq!(baseline["frames"], a.frames);
@@ -307,7 +312,14 @@ fn study(
                 assert!(hits.len() == 2 || f.open == 0);
             }
         }
-        results.push(arm);
+        if depth==10 {
+            let baseline=results.last_mut().unwrap();
+            assert_eq!(baseline["hits"],arm["hits"]);
+            assert_eq!(arm["prism"]["reason"],"repaired");
+            let i=arm["prism"]["nodes"].as_array().unwrap().iter().position(|id|*id==arm["prism"]["selected"]).unwrap();
+            assert_eq!(arm["hits"][i][2],true);
+            baseline["cascade"]=arm;
+        } else {results.push(arm);}
     }
     let prism = results.pop().unwrap();
     let pivot = results.pop().unwrap();
@@ -355,7 +367,7 @@ fn experiment(id: u8, regions: &Regions, model: &Model, dir: &Path) -> String {
     let mut data = json!({"id":id});
     let mut horizon = json!({"id":id});
     let mut pivot = json!({"id":id});
-    let mut prism = json!({"id":id});
+    let mut cascade=json!({"id":id}); let mut prism = json!({"id":id});
     for style in STYLES.into_iter().chain(["fork5", "fork6"]) {
         let image = match style.strip_prefix("fork") {
             Some(d) => fork(id, d.parse().unwrap()),
@@ -389,10 +401,13 @@ fn experiment(id: u8, regions: &Regions, model: &Model, dir: &Path) -> String {
         } else {
             new["baseline"] = old;
         }
+        if style=="double" {
+           cascade["double"]=new.as_object_mut().unwrap().remove("cascade").unwrap();
+        }
         prism[style] = new;
         if [1, 37, 165].contains(&id) || (id == 17 && style == "early") {
             fs::write(dir.join(format!("{style}-{id}.nes")), image).unwrap();
         }
     }
-    format!("Challenge {data}\nHorizon {horizon}\nPivot {pivot}\nPrism {prism}")
+    format!("Challenge {data}\nHorizon {horizon}\nPivot {pivot}\nPrism {prism}\nCascade {cascade}")
 }

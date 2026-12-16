@@ -32,14 +32,15 @@ fn follow(graph: &Graph, keys: &[u8]) -> usize {
 
 // Remove all evidence from the suspect button at the fork. The same
 // candidate must still be the only one consistent with the other steps.
-fn supported(rows: &[String], split: usize, bit: usize) -> bool {
+fn supported(rows: &[String], split: usize, masked: u8) -> bool {
     let reference = &rows[usize::from(split == 0)];
     reference.contains('+')
         && reference.contains('x')
         && rows.iter().enumerate().all(|(i, row)| {
             (0..8).any(|shift| {
                 row.bytes().enumerate().all(|(j, v)| {
-                    (i == split && j == bit) || v == reference.as_bytes()[(j + shift) % 8]
+                    (i == split && masked & (1 << j) != 0)
+                        || v == reference.as_bytes()[(j + shift) % 8]
                 })
             })
         })
@@ -76,7 +77,15 @@ fn repair(
         return Ok("states");
     }
     let split = e.fork.ok_or("missing Pivot fork")? - 1;
-    let failed = &e.tests.last().ok_or("missing substitution")?.keys;
+    // The second pass starts at the first unexplained replay. Never
+    // replace an observation already contradicted by the same input.
+    let previous = e.prism.as_ref();
+    let prior_tests = previous.map_or(&e.tests, |a| &a.replay);
+    let failure = prior_tests.last().ok_or("missing substitution")?;
+    if previous.is_some() && prior_tests.len() <= e.tests.len() {
+        return Ok("residual");
+    }
+    let failed = &failure.keys;
     let parent = follow(graph, &failed[..split]);
     // Some substitutions are self-loops. A later key in the retained
     // suffix can be the first actual departure from the fork. Test that
@@ -86,7 +95,8 @@ fn repair(
         return Ok("unlocalized");
     };
     let key = failed[exit];
-    if key == 0 {
+    let masked = previous.and_then(|a| a.split.as_ref()).map_or(0, |s| s.key);
+    if key == 0 || key & masked != 0 {
         return Ok("unlocalized");
     }
     let bit = key.trailing_zeros() as usize;
@@ -149,7 +159,7 @@ fn repair(
     }
     // A stationary split must explain the *recorded* failure as well as
     // fresh replays. Never erase a transient contradiction by retrying.
-    if e.tests.last().and_then(|t| t.observed) != Some(original) {
+    if failure.observed != Some(original) {
         return Ok("unexplained");
     }
     let added = graph.nodes.len();
@@ -176,7 +186,7 @@ fn repair(
         .hits
         .iter()
         .zip(&profiles)
-        .filter_map(|(&id, rows)| supported(rows, split, bit).then_some(id))
+        .filter_map(|(&id, rows)| supported(rows, split, masked | key).then_some(id))
         .collect();
     if remaining.len() != 1 || Some(remaining[0]) != e.proposal {
         return Ok("uncertain");
@@ -196,17 +206,19 @@ fn repair(
         }
         let expected = follow(graph, &keys);
         let observed = probe(graph, &keys, &mut observe)?;
-        let class = if expected == added {
-            original
-        } else {
-            expected
-        };
+        // Both redirected edges can now point to distinct logical
+        // nodes with the same underlying observation.
+        let class = graph
+            .nodes
+            .iter()
+            .position(|n| n.ram == graph.nodes[expected].ram)
+            .unwrap();
         audit.replay.push(Intervention {
             keys,
             expected,
             observed,
         });
-        let prior = e.tests.get(audit.replay.len() - 1);
+        let prior = prior_tests.get(audit.replay.len() - 1);
         if observed != Some(class) || prior.is_some_and(|t| t.observed != observed) {
             return Ok("residual");
         }
@@ -250,6 +262,33 @@ pub fn search(
         };
     }
     e.prism = Some(audit);
+    Ok((graph, e))
+}
+
+/// Run Prism unchanged, then permit one more independently verified
+/// entrance if a later substitution still contradicts the first split.
+pub fn cascade(
+    limit: usize,
+    mut observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
+    mut check: impl FnMut(&[u8], usize) -> Result<bool, String>,
+) -> Result<(Graph, Evidence), String> {
+    let (mut graph, mut e) = search(limit, &mut observe, &mut check)?;
+    let mut audit = Audit {
+        start: graph.trials,
+        frames: graph.frames,
+        split: None,
+        diagnostics: vec![],
+        replay: vec![],
+    };
+    if e.reason == "residual" {
+        e.reason = repair(&mut graph, &mut e, &mut audit, limit, observe, check)?;
+        graph.stop = match e.reason {
+            "budget" | "states" => e.reason,
+            "repaired" => "candidate",
+            _ => "ambiguous",
+        };
+    }
+    e.cascade = Some(audit);
     Ok((graph, e))
 }
 
@@ -420,5 +459,58 @@ mod tests {
         );
         assert_eq!(e.selected, prev.selected);
         assert!(e.prism.unwrap().split.is_none());
+    }
+
+    fn twin(keys: &[u8]) -> Result<Vec<u8>, String> {
+        // A third sibling of B and Select shares their observed destination.
+        let normalized: Vec<_> = keys.iter().map(|&k| if k == 8 { 4 } else { k }).collect();
+        let mut bytes = sample(&normalized)?;
+        bytes[24] = *keys.last().unwrap();
+        Ok(bytes)
+    }
+
+    #[test]
+    fn cascade_retests_both_entrances_under_one_budget() {
+        let (old, first) = search(MAX_TRIALS, twin, accept).unwrap();
+        assert_eq!(first.reason, "residual");
+        let (g, e) = cascade(MAX_TRIALS, twin, accept).unwrap();
+        assert_eq!(e.reason, "repaired");
+        assert_eq!(g.trials, old.trials + 36);
+        assert_eq!(g.nodes.len(), old.nodes.len() + 1);
+        let a = follow(&g, &[1, 1, 4]);
+        let b = follow(&g, &[1, 1, 8]);
+        assert_ne!(a, b);
+        assert_eq!(g.nodes[a].ram, g.nodes[b].ram);
+        for cap in old.trials..g.trials {
+            let (cut, report) = cascade(cap, twin, accept).unwrap();
+            assert_eq!(cut.trials, cap);
+            assert_eq!(report.reason, "budget");
+            assert!(report.selected.is_none());
+        }
+    }
+
+    #[test]
+    fn second_split_cannot_hide_a_new_hit_or_a_late_conflict() {
+        let (_, many) =
+            cascade(MAX_TRIALS, twin, |r, _| Ok(r.len() == 4 || r == [1, 1, 8])).unwrap();
+        assert_eq!(many.reason, "many");
+        assert!(many.selected.is_none());
+        let (g, _) = cascade(MAX_TRIALS, twin, accept).unwrap();
+        let mut n = 0;
+        let (_, bad) = cascade(
+            MAX_TRIALS,
+            |r| {
+                n += 1;
+                let mut observation = twin(r)?;
+                if n == g.trials {
+                    observation[13] = 99;
+                }
+                Ok(observation)
+            },
+            accept,
+        )
+        .unwrap();
+        assert_eq!(bad.reason, "residual");
+        assert!(bad.selected.is_none());
     }
 }

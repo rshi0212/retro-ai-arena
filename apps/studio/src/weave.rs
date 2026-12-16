@@ -20,7 +20,7 @@ use std::{
     path::Path,
 };
 
-const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json] [--policy collect|online|frozen [--load-policy FILE] [--save-policy NEW.json]] [--goal FILE [--goal-mode exact|regions|fusion] [--context MODEL.json] [--finish-map | --challenge auto|pivot|prism|DEPTH]] [--memory DIR [--verify-memory]]";
+const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json] [--policy collect|online|frozen [--load-policy FILE] [--save-policy NEW.json]] [--goal FILE [--goal-mode exact|regions|fusion] [--context MODEL.json] [--finish-map | --challenge auto|pivot|prism|cascade|DEPTH]] [--memory DIR [--verify-memory]]";
 
 fn review(host: &Path, cart: &Path, sha: &str, route: &[u8]) -> Result<Value, String> {
     let a = trial(host, cart, route, 1)?;
@@ -77,7 +77,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "--context" => context = Some(Path::new(next()?)),
             "--challenge" => match next()?.as_str() {
                 "auto" => challenge = Some(ChallengeMode::Auto),
-                mode @ ("pivot" | "prism") => intervention = Some(mode),
+                mode @ ("pivot" | "prism" | "cascade") => intervention = Some(mode),
                 n => challenge = Some(ChallengeMode::Fixed(n.parse().map_err(|_| HELP)?)),
             },
             "--policy" => policy = Some(next()?.as_str()),
@@ -166,7 +166,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let graph = match (&mut gate, policy, challenge) {
         (Some(g), None, None) if intervention.is_some() => {
             let check = |route: &[u8], at| g.check(host, cart, route, at);
-            let (map, report) = if intervention == Some("prism") {
+            let (map, report) = if intervention == Some("cascade") {
+                prism::cascade(limit, observe, check)
+            } else if intervention == Some("prism") {
                 prism::search(limit, observe, check)
             } else {
                 pivot::search(limit, observe, check)

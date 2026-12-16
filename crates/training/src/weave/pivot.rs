@@ -28,6 +28,7 @@ pub struct Evidence {
     pub planned: usize,
     pub tests: Vec<Intervention>,
     pub prism: Option<super::prism::Audit>,
+    pub cascade: Option<super::prism::Audit>,
 }
 
 impl Evidence {
@@ -237,6 +238,7 @@ pub fn search(
         planned: 0,
         tests: vec![],
         prism: None,
+        cascade: None,
     };
     e.reason = resolve(&mut graph, &mut e, limit, observe)?;
     graph.stop = match e.status() {

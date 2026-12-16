@@ -321,11 +321,15 @@ impl Gate {
         // and replaying the complete intervention plan.
         let selected = if let Some(p) = pivot {
             let complete = if p.reason == "repaired" {
-                p.prism.as_ref().is_some_and(|a| {
-                    a.split.as_ref().and_then(|s| s.added).is_some()
-                        && a.replay.len() == p.planned
-                        && p.planned > 0
-                })
+                p.cascade
+                    .as_ref()
+                    .filter(|a| a.split.is_some())
+                    .or(p.prism.as_ref())
+                    .is_some_and(|a| {
+                        a.split.as_ref().and_then(|s| s.added).is_some()
+                            && a.replay.len() == p.planned
+                            && p.planned > 0
+                    })
             } else {
                 p.tests.len() == p.planned
             };
@@ -370,10 +374,14 @@ impl Gate {
                 "map_trials":p.map_trials,"map_frames":p.map_frames,
                 "extra_probes":graph.trials-p.map_trials,"extra_frames":graph.frames-p.map_frames,
                 "planned":p.planned,"tests":tests});
-            if let Some(a) = &p.prism {
+            for (mode, field, audit) in [
+                ("prism", "refinement", &p.prism),
+                ("cascade", "second", &p.cascade),
+            ] {
+                let Some(a) = audit else { continue };
                 let row = &mut info["challenge"];
-                row["format"] = "prism/1".into();
-                row["mode"] = "prism".into();
+                row["format"] = format!("{mode}/1").into();
+                row["mode"] = mode.into();
                 let split = a.split.as_ref().map(|s| {
                     json!({
                         "parent":s.parent,"key":s.key,"original":s.original,
@@ -389,7 +397,7 @@ impl Gate {
                         })
                     })
                     .collect();
-                row["refinement"] = json!({"start":a.start,"frames":a.frames,
+                row[field] = json!({"start":a.start,"frames":a.frames,
                     "split":split,"diagnostics":a.diagnostics,"replay":replay});
             }
         }
