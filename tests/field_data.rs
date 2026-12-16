@@ -12,7 +12,11 @@ pub const TRAIN: [u8; 32] = [
 pub type Samples = BTreeMap<Vec<u8>, Vec<u8>>;
 
 pub fn collect(id: u8) -> (Graph, Samples) {
-    let cart = load(&Game::Weave.image(id)).unwrap();
+    collect_game(Game::Weave, id)
+}
+
+pub fn collect_game(game: Game, id: u8) -> (Graph, Samples) {
+    let cart = load(&game.image(id)).unwrap();
     let mut states = BTreeMap::new();
     let mut samples = BTreeMap::new();
     let graph = explore(&[], false, MAX_TRIALS, |route| {

@@ -378,6 +378,12 @@ jobs:
           python3 examples/beacon_report.py target/beacon
           python3 tests/browser_smoke.py target/beacon/Beacon.html beacon
           sha256sum target/beacon/*
+      - name: Transfer the frozen Weave template to new layouts and games
+        run: |
+          BEACON_GOAL=target/beacon/Beacon-goal.json sh tests/paired.sh target/rae regions > target/regions.log
+          python3 examples/regions.py target/regions.log target/beacon target/regions
+          echo '0a0d9913fae8c2ab9b9a3dbf1358e74f5c242cf90f270193b1fbb65530884c29  target/regions/Regions.json' | sha256sum -c -
+          python3 tests/regions_smoke.py target/debug/arena-studio target/rae/target/release/rae-host target/regions target/region-samples
       - name: Publish Beacon results and reusable research inputs
         if: github.event_name == 'push'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
