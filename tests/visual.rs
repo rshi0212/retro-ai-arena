@@ -4,7 +4,11 @@ use rae_nes::{field::Game, load, Nes};
 // Cold replay on the unmodified counterpart, independent of palette, layout,
 // template and matcher. Verify every pixel of the original completion icon.
 pub fn judge(game: Game, id: u8, route: &[u8]) -> bool {
-    let mut nes = Nes::cold(load(&game.image(id)).unwrap());
+    judge_image(&game.image(id), route)
+}
+
+pub fn judge_image(image: &[u8], route: &[u8]) -> bool {
+    let mut nes = Nes::cold(load(image).unwrap());
     for &key in route {
         nes.frame(key).unwrap();
     }

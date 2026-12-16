@@ -8,7 +8,7 @@ use arena_training::beacon::{
     Points, Template, HOLD,
 };
 use arena_training::weave::{
-    challenge_candidate, until_single_candidate, ChallengeMode, MAX_TRIALS,
+    challenge_candidate, pivot, until_single_candidate, ChallengeMode, MAX_TRIALS,
 };
 use rae_nes::{field::Game, load, Nes};
 use relay::{artwork, check, TRAIN};
@@ -18,7 +18,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-use visual::{judge, replay};
+use visual::{judge, judge_image, replay};
 
 const STYLES: [&str; 7] = ["clean", "badge", "copy", "twin", "fork2", "fork3", "fork4"];
 
@@ -45,16 +45,71 @@ fn fork(id: u8, depth: usize) -> Vec<u8> {
     image
 }
 
-fn study(id: u8, image: &[u8], regions: &Regions, model: &Model) -> (Value, Value) {
+// Change only the last latch's action partition. Apply the same wiring to
+// the honest counterpart for the independent, post-search pixel judge.
+fn rewire(mut image: Vec<u8>, style: &str) -> Vec<u8> {
+    let index = |key: usize| 16 + 0x1000 + (key % 8) * 32 + 5;
+    let start = (0..8)
+        .find(|&k| image[index(k)] == 6 && image[index(k + 7)] == 5)
+        .unwrap();
+    let n = (0..8).filter(|&k| image[index(k)] == 6).count();
+    assert!(n == 1 || n == 3);
+    match style {
+        "equal" | "drift" => {
+            let width = if style == "equal" { 2 } else { 4 - n };
+            for i in 0..4 {
+                image[index(start + i)] = if i < width { 6 } else { 13 };
+            }
+        }
+        "shuffle" => image.swap(index(start), index(start + 5)),
+        _ => unreachable!(),
+    }
+    image
+}
+
+// A noncanonical substitute produces the same frame and stable RAM as
+// the intended state, but no longer advances on the following input.
+fn alias(id: u8) -> Vec<u8> {
+    let mut image = fork(id, 2);
+    let indices: Vec<_> = (0..8).map(|k| 16 + 0x1000 + k * 32 + 4).collect();
+    let target = if indices.iter().filter(|&&i| image[i] == 5).count() == 3 {
+        5
+    } else {
+        12
+    };
+    let i = indices
+        .into_iter()
+        .filter(|&i| image[i] == target)
+        .nth(1)
+        .unwrap();
+    image[i] = 19;
+    image[16 + 0x1100 + 19] = image[16 + 0x1100 + usize::from(target)];
+    for slot in 0..24 {
+        let table = 16 + 0x2000 + slot * 32;
+        image[table + 19] = image[table + usize::from(target)];
+    }
+    image
+}
+
+fn study(
+    id: u8,
+    image: &[u8],
+    regions: &Regions,
+    model: &Model,
+    control: Option<&[u8]>,
+) -> (Value, Value, Value) {
     let cart = load(image).unwrap();
     let mut states: BTreeMap<Vec<u8>, Nes> = BTreeMap::new();
     let mut outcomes = BTreeMap::new();
     let mut results: Vec<Value> = vec![];
     // Cache exact-route observations only. Every arm creates its own graph,
     // pays full logical costs and requests its own probes before lookup.
-    for depth in 0..=7 {
+    for depth in 0..=8 {
+        if control.is_some() && depth != 8 {
+            continue;
+        }
         let full = depth == 5;
-        let auto = depth > 5;
+        let auto = matches!(depth, 6 | 7);
         let limit = if depth == 7 { 100 } else { MAX_TRIALS };
         let mut used = BTreeSet::new();
         let mut observe = |keys: &[u8]| {
@@ -92,7 +147,12 @@ fn study(id: u8, image: &[u8], regions: &Regions, model: &Model) -> (Value, Valu
             checked.push((keys.to_vec(), at, *hit));
             Ok(*hit && !full)
         };
-        let g = if depth == 0 || full {
+        let mut pivot_result = None;
+        let g = if depth == 8 {
+            let (graph, report) = pivot::search(limit, &mut observe, &mut inspect).unwrap();
+            pivot_result = Some(report);
+            Ok(graph)
+        } else if depth == 0 || full {
             until_single_candidate(MAX_TRIALS, &mut observe, &mut inspect)
         } else {
             challenge_candidate(
@@ -118,7 +178,11 @@ fn study(id: u8, image: &[u8], regions: &Regions, model: &Model) -> (Value, Valu
             assert!(used.contains(route));
             assert_eq!(states[route].ram().as_slice(), outcomes[route].2);
             if *hit {
-                hits.push(json!([route, at, judge(Game::Relay, id, route)]));
+                let win = match control {
+                    Some(image) => judge_image(image, route),
+                    None => judge(Game::Relay, id, route),
+                };
+                hits.push(json!([route, at, win]));
             }
         }
         if let Some(active) = &g.challenge {
@@ -126,7 +190,7 @@ fn study(id: u8, image: &[u8], regions: &Regions, model: &Model) -> (Value, Valu
             assert_eq!(hits.len() == 2, active.rival.is_some());
             assert_eq!(results[0]["frames"], active.frames);
         }
-        if full {
+        if full || control.is_some() {
             assert_eq!(hits.iter().filter(|r| r[2] == true).count(), 1);
             if hits.len() == 2 {
                 let pictures: Vec<_> = hits
@@ -144,6 +208,23 @@ fn study(id: u8, image: &[u8], regions: &Regions, model: &Model) -> (Value, Valu
         }
         let mut arm = json!({"trials":g.trials,"frames":g.frames,"visual_frames":visual,
            "control_frames":controls,"stop":g.stop,"hits":hits,"checks":checked.len()});
+        if let Some(p) = pivot_result {
+            assert_eq!(p.hits.len(), hits.len());
+            assert_eq!(p.map_trials + p.tests.len(), g.trials);
+            assert_eq!(
+                p.map_frames + p.tests.iter().map(|t| t.keys.len()).sum::<usize>(),
+                g.frames
+            );
+            let tests: Vec<_> = p
+                .tests
+                .iter()
+                .map(|t| json!([t.keys, t.expected, t.observed]))
+                .collect();
+            arm["pivot"] = json!({"status":p.status(),"reason":p.reason,"nodes":p.hits,
+                "fork":p.fork,"profiles":p.profiles,"counts":p.counts,"proposal":p.proposal,
+                "selected":p.selected,"map_trials":p.map_trials,"map_frames":p.map_frames,
+                "planned":p.planned,"tests":tests});
+        }
         if auto {
             let f = g.frontier();
             let steps: Vec<_> = g
@@ -170,10 +251,14 @@ fn study(id: u8, image: &[u8], regions: &Regions, model: &Model) -> (Value, Valu
         }
         results.push(arm);
     }
+    let pivot = results.pop().unwrap();
+    if control.is_some() {
+        return (Value::Null, Value::Null, pivot);
+    }
     let limited = results.pop().unwrap();
     let auto = results.pop().unwrap();
     let horizon = json!([results[0], results[1], results[4], auto, results[5], limited]);
-    (json!(results), horizon)
+    (json!(results), horizon, pivot)
 }
 
 fn main() {
@@ -193,21 +278,38 @@ fn main() {
         }
         let mut data = json!({"id":id});
         let mut horizon = json!({"id":id});
+        let mut pivot = json!({"id":id});
         for style in STYLES.into_iter().chain(["fork5", "fork6"]) {
             let image = match style.strip_prefix("fork") {
                 Some(d) => fork(id, d.parse().unwrap()),
                 None => artwork(id, style),
             };
-            let (fixed, adaptive) = study(id, &image, &regions, &model);
+            let (fixed, adaptive, resolved) = study(id, &image, &regions, &model, None);
             if STYLES.contains(&style) {
                 data[style] = fixed;
             }
             horizon[style] = adaptive;
+            pivot[style] = resolved;
+            if [1, 37, 165].contains(&id) {
+                fs::write(dir.join(format!("{style}-{id}.nes")), image).unwrap();
+            }
+        }
+        for style in ["equal", "drift", "shuffle", "alias"] {
+            let (image, control) = if style == "alias" {
+                (alias(id), Game::Relay.image(id))
+            } else {
+                (
+                    rewire(artwork(id, "twin"), style),
+                    rewire(Game::Relay.image(id), style),
+                )
+            };
+            pivot[style] = study(id, &image, &regions, &model, Some(&control)).2;
             if [1, 37, 165].contains(&id) {
                 fs::write(dir.join(format!("{style}-{id}.nes")), image).unwrap();
             }
         }
         println!("Challenge {data}");
         println!("Horizon {horizon}");
+        println!("Pivot {pivot}");
     }
 }
