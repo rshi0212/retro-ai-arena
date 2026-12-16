@@ -1,6 +1,7 @@
 //! Test-only visual transfer. Search reads anonymous RAM and rendered frames.
 //! Only this harness knows how to build the fixtures or verify their endings.
 mod field_data;
+mod fusion;
 use arena_training::beacon::{regions::Regions, Points, Template, HOLD};
 use arena_training::weave::{until_candidate, MAX_TRIALS};
 use field_data::{collect, collect_game, Samples, TRAIN};
@@ -138,32 +139,37 @@ fn decoy(id: u8, failed: &[u8], regions: &Regions) -> [usize; 2] {
     assert_eq!(failed.len(), 1);
     let route = [0, failed[0]];
     assert!(!judge(Game::Weave, id, &route));
-    let mut image = artwork(Game::Weave, id, "mixed");
     let mut nes = Nes::cold(load(&Game::Weave.image(id)).unwrap());
     for key in route {
         nes.frame(key).unwrap();
     }
     let expected = *nes.ram();
-    // Move the loss badge away from existing text, into the header.
-    // Keep its own palette so this tests color classes, not RGB values.
-    for attr in [0, 3] {
-        let i = 16 + 0x2000 + attr * 32;
-        image[i + 12 * 32 + 4] = image[i + 20 * 32 + 3];
-    }
     [false, true].map(|both| {
-        if both {
-            // Copy one lit lamp into the losing state's OAM table.
-            for attr in 0..4 {
-                let i = 16 + 0x2000 + (8 + attr) * 32;
-                image[i + 4] = image[i + 3];
-            }
-        }
+        let image = decoy_image(id, both);
         let video = watch(&image, &route, &expected);
         support(
             regions,
             &video.iter().map(Vec::as_slice).collect::<Vec<_>>(),
         )
     })
+}
+
+fn decoy_image(id: u8, both: bool) -> Vec<u8> {
+    let mut image = artwork(Game::Weave, id, "mixed");
+    // Move the loss badge away from existing text, into the header.
+    // Keep its own palette so this tests color classes, not RGB values.
+    for attr in [0, 3] {
+        let i = 16 + 0x2000 + attr * 32;
+        image[i + 12 * 32 + 4] = image[i + 20 * 32 + 3];
+    }
+    if both {
+        // Copy one lit lamp into the losing state's OAM table.
+        for attr in 0..4 {
+            let i = 16 + 0x2000 + (8 + attr) * 32;
+            image[i + 4] = image[i + 3];
+        }
+    }
+    image
 }
 
 fn main() {
@@ -192,6 +198,7 @@ fn main() {
                 let moved = run(game, id, &image, &samples, &goal, Some(&regions));
                 results.push((style, exact, moved));
             }
+            fusion::study(game, id, &graph, &samples, &regions, demos);
             let mut wins = 0;
             let mut challenge = None;
             for sink in graph.sinks() {
@@ -217,4 +224,5 @@ fn main() {
             );
         }
     }
+    fusion::relay_controls(&regions, demos);
 }

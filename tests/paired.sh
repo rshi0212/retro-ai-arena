@@ -11,7 +11,7 @@ mkdir -p "$tmp/emulator" "$tmp/experiment/src"
 cp -R "$host/Cargo.toml" "$host/crates" "$host/platforms" "$tmp/emulator/"
 host="$tmp/emulator"
 cp "tests/${2:-paired}.rs" "$tmp/experiment/src/main.rs"
-cp tests/field_data.rs "$tmp/experiment/src/field_data.rs"
+cp tests/field_data.rs tests/fusion.rs "$tmp/experiment/src/"
 cat > "$tmp/experiment/Cargo.toml" <<TOML
 [workspace]
 
