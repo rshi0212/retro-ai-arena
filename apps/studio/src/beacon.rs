@@ -320,14 +320,21 @@ impl Gate {
         // Pivot may choose one of two hits only after closing the graph
         // and replaying the complete intervention plan.
         let selected = if let Some(p) = pivot {
+            let complete = if p.reason == "repaired" {
+                p.prism.as_ref().is_some_and(|a| {
+                    a.split.as_ref().and_then(|s| s.added).is_some()
+                        && a.replay.len() == p.planned
+                        && p.planned > 0
+                })
+            } else {
+                p.tests.len() == p.planned
+            };
             if supported != p.hits
                 || self.finish_map
                 || challenge.is_some()
                 || p.selected.is_some() != (graph.stop == "candidate")
                 || p.selected.is_some_and(|id| {
-                    !supported.contains(&id)
-                        || graph.frontier().open != 0
-                        || p.tests.len() != p.planned
+                    !supported.contains(&id) || graph.frontier().open != 0 || !complete
                 })
             {
                 return Err("inconsistent Pivot results".into());
@@ -361,8 +368,30 @@ impl Gate {
                 "status":p.status(),"reason":p.reason,"nodes":supported,
                 "fork":p.fork,"profiles":p.profiles,"counts":p.counts,"proposal":p.proposal,
                 "map_trials":p.map_trials,"map_frames":p.map_frames,
-                "extra_probes":tests.len(),"extra_frames":graph.frames-p.map_frames,
+                "extra_probes":graph.trials-p.map_trials,"extra_frames":graph.frames-p.map_frames,
                 "planned":p.planned,"tests":tests});
+            if let Some(a) = &p.prism {
+                let row = &mut info["challenge"];
+                row["format"] = "prism/1".into();
+                row["mode"] = "prism".into();
+                let split = a.split.as_ref().map(|s| {
+                    json!({
+                        "parent":s.parent,"key":s.key,"original":s.original,
+                        "trigger":s.trigger,"witness":s.witness,"added":s.added
+                    })
+                });
+                let replay: Vec<_> = a
+                    .replay
+                    .iter()
+                    .map(|t| {
+                        json!({
+                            "keys":t.keys,"expected":t.expected,"observed":t.observed
+                        })
+                    })
+                    .collect();
+                row["refinement"] = json!({"start":a.start,"frames":a.frames,
+                    "split":split,"diagnostics":a.diagnostics,"replay":replay});
+            }
         }
         if let Some(mode) = challenge {
             let depth = match mode {

@@ -6,6 +6,7 @@ use arena_protocol::{legal, RAM_BYTES};
 use std::collections::VecDeque;
 
 pub mod pivot;
+pub mod prism;
 
 pub const MAX_STATES: usize = 32;
 pub const MAX_TRIALS: usize = MAX_STATES * 35 + 2;

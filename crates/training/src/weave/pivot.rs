@@ -27,12 +27,13 @@ pub struct Evidence {
     pub map_frames: usize,
     pub planned: usize,
     pub tests: Vec<Intervention>,
+    pub prism: Option<super::prism::Audit>,
 }
 
 impl Evidence {
     pub fn status(&self) -> &'static str {
         match self.reason {
-            "verified-pattern" => "resolved",
+            "verified-pattern" | "repaired" => "resolved",
             "single" => "unique",
             "budget" | "states" => "incomplete",
             "no-match" => "none",
@@ -41,7 +42,7 @@ impl Evidence {
     }
 }
 
-fn edge(graph: &Graph, from: usize, key: u8) -> usize {
+pub(super) fn edge(graph: &Graph, from: usize, key: u8) -> usize {
     // Only called after all nine entries of each menu have been observed.
     graph.nodes[from].edges[if key == 0 {
         0
@@ -50,7 +51,7 @@ fn edge(graph: &Graph, from: usize, key: u8) -> usize {
     }]
 }
 
-fn roles(graph: &Graph, route: &[u8]) -> Vec<String> {
+pub(super) fn roles(graph: &Graph, route: &[u8]) -> Vec<String> {
     let mut from = 0;
     route
         .iter()
@@ -102,6 +103,21 @@ fn pick(e: &Evidence, ordered: bool) -> Option<usize> {
     matches.next().is_none().then_some(id)
 }
 
+pub(super) fn substitutions(left: &[u8], right: &[u8], split: usize) -> Vec<Vec<u8>> {
+    let mut plan = vec![];
+    for route in [left, right] {
+        for bit in 0..8 {
+            let mut keys = route.to_vec();
+            keys[split] = 1 << bit;
+            keys.extend([0; HOLD]);
+            if !plan.contains(&keys) {
+                plan.push(keys);
+            }
+        }
+    }
+    plan
+}
+
 fn resolve(
     graph: &mut Graph,
     e: &mut Evidence,
@@ -141,17 +157,7 @@ fn resolve(
     // Substitute every single key and keep both remaining suffixes. Equal
     // suffixes share the same experiment. Include release frames so a
     // transient RAM match at the fork cannot by itself validate the route.
-    let mut plan = vec![];
-    for route in [left, right] {
-        for bit in 0..8 {
-            let mut keys = route.clone();
-            keys[split] = 1 << bit;
-            keys.extend([0; HOLD]);
-            if !plan.contains(&keys) {
-                plan.push(keys);
-            }
-        }
-    }
+    let plan = substitutions(left, right, split);
     e.planned = plan.len();
     for keys in plan {
         if graph.trials == limit {
@@ -230,6 +236,7 @@ pub fn search(
         map_frames: graph.frames,
         planned: 0,
         tests: vec![],
+        prism: None,
     };
     e.reason = resolve(&mut graph, &mut e, limit, observe)?;
     graph.stop = match e.status() {
