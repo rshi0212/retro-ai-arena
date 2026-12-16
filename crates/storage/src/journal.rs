@@ -130,7 +130,8 @@ impl Journal {
             if path.extension().is_some_and(|s| s == "part") {
                 continue;
             }
-            if paths.len() >= MAX_RECORDS || !entry.file_type().map_err(|e| e.to_string())?.is_file()
+            if paths.len() >= MAX_RECORDS
+                || !entry.file_type().map_err(|e| e.to_string())?.is_file()
             {
                 return Err("invalid memory directory".into());
             }

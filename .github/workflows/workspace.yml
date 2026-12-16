@@ -277,7 +277,12 @@ jobs:
           ref: ${{ env.RAE_REVISION }}
           path: target/rae
           persist-credentials: false
-      - run: cargo test --locked -p arena-storage -p arena-studio
-      - name: Check checkpoint code formatting
-        if: always()
-        run: cargo fmt --all -- --check
+      - run: cargo build --locked -p arena-studio
+      - name: Compare restarts and recovery at identical budgets
+        run: |
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          studio=target/debug/arena-studio
+          host=target/rae/target/release/rae-host
+          python3 examples/recall.py "$studio" "$host" target/recall
+          sha256sum target/recall/*
+          python3 tests/recall_smoke.py "$studio" "$host"

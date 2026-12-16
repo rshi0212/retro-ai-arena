@@ -182,7 +182,12 @@ impl<'a> Probes<'a> {
     }
 
     pub fn finish(&mut self, trials: usize) -> Result<(), String> {
-        if self.count != trials || self.memory.as_ref().is_some_and(|m| m.history.len() > trials) {
+        if self.count != trials
+            || self
+                .memory
+                .as_ref()
+                .is_some_and(|m| m.history.len() > trials)
+        {
             return Err("unaccounted probes or unused memory".into());
         }
         self.seal()
