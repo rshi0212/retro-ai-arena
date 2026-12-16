@@ -10,3 +10,4 @@ publish.workspace = true
 [dependencies]
 arena-protocol.workspace = true
 arena-results.workspace = true
+ring = "0.17.14"

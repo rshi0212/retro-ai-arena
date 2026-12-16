@@ -6,3 +6,6 @@ pub mod artifacts {}
 
 /// 区分私有任务记录、可公开摘要和修订历史。
 pub mod records;
+
+/// 分批保存跨会话探索的只读观察。
+pub mod journal;

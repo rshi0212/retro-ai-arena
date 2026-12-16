@@ -4,6 +4,7 @@ mod journey;
 mod learn;
 mod options;
 mod planning;
+mod recall;
 mod standings;
 mod study;
 mod survey;

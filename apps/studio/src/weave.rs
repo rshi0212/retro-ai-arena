@@ -1,12 +1,12 @@
 //! The player receives only masked controller probes and anonymous RAM.
 //! Freeze the whole graph before looking up any registered scoring rule.
+use crate::recall::{Memory, Probes};
 use crate::survey::{fingerprint, trial};
 use arena_protocol::RAM_BYTES;
 use arena_referee::{field_marker, field_profile};
-use arena_rust_emulator::{display, research::Research, Host};
+use arena_rust_emulator::display;
 use arena_training::weave::{explore, valid_phrases, MAX_TRIALS};
 use base64::{engine::general_purpose::STANDARD, Engine};
-use ring::digest::{Context, SHA256};
 use serde_json::{json, Value};
 use std::{
     collections::BTreeSet,
@@ -15,7 +15,7 @@ use std::{
     path::Path,
 };
 
-const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json]";
+const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json] [--memory DIR [--verify-memory]]";
 
 fn review(host: &Path, cart: &Path, sha: &str, route: &[u8]) -> Result<Value, String> {
     let a = trial(host, cart, route, 1)?;
@@ -44,6 +44,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut engine = "cold";
     let mut seen = BTreeSet::new();
     let mut prior: Vec<Vec<u8>> = vec![];
+    let mut directory = None;
     let mut save = None;
     let mut flags = tail.iter();
     while let Some(flag) = flags.next() {
@@ -57,7 +58,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 .ok_or(HELP)
         };
         match flag.as_str() {
-            "--singles" => (),
+            "--singles" | "--verify-memory" => (),
+            "--memory" => directory = Some(Path::new(next()?)),
             "--engine" => engine = next()?.as_str(),
             "--probes" => limit = next()?.parse().map_err(|_| HELP)?,
             "--save-prior" => save = Some(Path::new(next()?)),
@@ -76,6 +78,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let singles = seen.contains("--singles");
     if !matches!(engine, "cold" | "session" | "snapshot")
+        || directory.is_none() && seen.contains("--verify-memory")
         || save.is_some_and(Path::exists)
         || !valid_phrases(&prior)
         || singles && seen.contains("--prior")
@@ -83,31 +86,22 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return Err(HELP.into());
     }
     let sha = fingerprint(cart)?;
-    let mut research = match engine {
-        "cold" => None,
-        _ => Some(Research::open(host, cart, engine == "snapshot")?),
-    };
-    let mut trace = Context::new(&SHA256);
-    let mut reuse = vec![];
-    let graph = explore(&prior, singles, limit, |route| {
-        let (ram, used) = match &mut research {
-            Some(conn) => conn.probe(route)?,
-            None => (Host::rom(host, cart)?.probe_ram(route)?, 0),
-        };
-        // Include every mask and the full RAM, even counters and echoes
-        // filtered out by the learner. Frame this sequence unambiguously.
-        trace.update(&[route.len() as u8]);
-        trace.update(route);
-        trace.update(&ram);
-        reuse.push(used);
-        Ok(ram)
-    })?;
-    if let Some(conn) = research {
-        conn.finish()?;
-    }
-    if reuse.len() != graph.trials {
-        return Err("unaccounted probes".into());
-    }
+    let memory = directory
+        .map(|dir| {
+            Memory::open(
+                dir,
+                host,
+                &sha,
+                singles,
+                &prior,
+                limit,
+                seen.contains("--verify-memory"),
+            )
+        })
+        .transpose()?;
+    let mut probes = Probes::new(host, cart, engine, memory);
+    let graph = explore(&prior, singles, limit, |route| probes.observe(route))?;
+    probes.finish(graph.trials)?;
     let phrases = graph.phrases();
     let sinks = graph.sinks();
     let nodes: Vec<_> = graph
@@ -128,6 +122,13 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if fingerprint(cart)? != sha {
         return Err("cartridge changed during mixed-input exploration".into());
     }
+    let mut report = json!({"format":"weave/1","profile":field_profile(&sha),"sha256":sha,
+        "singles":singles,"prior":prior,"phrases":phrases,"excluded":graph.excluded,
+        "limit":limit,"trials":graph.trials,"replays":graph.trials,"frames":graph.frames,
+        "stop":graph.stop,"nodes":nodes,"sinks":sinks,"reviews":reviews});
+    if seen.contains("--engine") || directory.is_some() {
+        probes.report(graph.frames, &mut report)?;
+    }
     if let Some(path) = save {
         if phrases.is_empty() {
             return Err("no unambiguous phrases to save".into());
@@ -135,27 +136,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
         File::create_new(path)
             .and_then(|mut f| f.write_all(json!(phrases).to_string().as_bytes()))
             .map_err(|e| e.to_string())?;
-    }
-    let mut report = json!({"format":"weave/1","profile":field_profile(&sha),"sha256":sha,
-        "singles":singles,"prior":prior,"phrases":phrases,"excluded":graph.excluded,
-        "limit":limit,"trials":graph.trials,"replays":graph.trials,"frames":graph.frames,
-        "stop":graph.stop,"nodes":nodes,"sinks":sinks,"reviews":reviews});
-    if seen.contains("--engine") {
-        let hash: String = trace
-            .finish()
-            .as_ref()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        let reused: usize = reuse.iter().sum();
-        let executed = graph.frames - reused;
-        let processes = if engine == "cold" { graph.trials } else { 1 };
-        report["execution"] = json!({
-            "engine":engine, "probe_sha256":hash, "probe_processes":processes,
-            "prefix_hits":reuse.iter().filter(|&&n| n > 0).count(),
-            "reused":reused, "advanced":executed, "checked":executed,
-            "prefix_lengths":reuse
-        });
     }
     println!("{report}");
     Ok(())

@@ -21,3 +21,5 @@
 
 # Local evidence contains raw RAM.
 *.rae
+
+**/recall-v1/
