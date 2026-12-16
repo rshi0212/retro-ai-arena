@@ -1,6 +1,7 @@
 //! RAE/1 diagnostic stdio client. Only launch a trusted local rae-host binary.
 
 pub mod display;
+pub mod research;
 
 use arena_environment::Environment;
 use arena_protocol::{legal, Observation, LIMIT, RAM_BYTES};
@@ -50,7 +51,19 @@ impl Host {
         profile: Option<(&str, u8)>,
         file: Option<&Path>,
     ) -> Result<Self, String> {
+        Self::connect(path, profile, file, false)
+    }
+
+    fn connect(
+        path: &Path,
+        profile: Option<(&str, u8)>,
+        file: Option<&Path>,
+        research: bool,
+    ) -> Result<Self, String> {
         let mut command = Command::new(path);
+        if research {
+            command.arg("--research");
+        }
         if let Some((name, id)) = profile {
             command
                 .arg(format!("--{}", name.to_ascii_lowercase()))
@@ -89,7 +102,11 @@ impl Host {
         if let Some((name, id)) = profile {
             host.expect(&format!("{name}/1 {id}"))?;
         }
-        host.expect(HELLO)?;
+        if research {
+            host.expect("RAE/1 RESEARCH RAM 2048")?;
+        } else {
+            host.expect(HELLO)?;
+        }
         Ok(host)
     }
 
