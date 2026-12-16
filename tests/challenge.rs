@@ -7,7 +7,9 @@ use arena_training::beacon::{
     regions::Regions,
     Points, Template, HOLD,
 };
-use arena_training::weave::{challenge_candidate, until_single_candidate, MAX_TRIALS};
+use arena_training::weave::{
+    challenge_candidate, until_single_candidate, ChallengeMode, MAX_TRIALS,
+};
 use rae_nes::{field::Game, load, Nes};
 use relay::{artwork, check, TRAIN};
 use serde_json::{json, Value};
@@ -22,7 +24,7 @@ const STYLES: [&str; 7] = ["clean", "badge", "copy", "twin", "fork2", "fork3", "
 
 // Original Relay has six latches, with traps at states 8..13. Starting at
 // a chosen trap, let each non-idle press advance the illusion of progress.
-// Idle holds and the real winning path remain untouched. New states 14..16
+// Idle holds and the real winning path remain untouched. New states 14..18
 // are unused in the generator and already self-loop for every key.
 fn fork(id: u8, depth: usize) -> Vec<u8> {
     let mut image = Game::Relay.image(id);
@@ -43,15 +45,17 @@ fn fork(id: u8, depth: usize) -> Vec<u8> {
     image
 }
 
-fn study(id: u8, image: &[u8], regions: &Regions, model: &Model) -> Value {
+fn study(id: u8, image: &[u8], regions: &Regions, model: &Model) -> (Value, Value) {
     let cart = load(image).unwrap();
     let mut states: BTreeMap<Vec<u8>, Nes> = BTreeMap::new();
     let mut outcomes = BTreeMap::new();
     let mut results: Vec<Value> = vec![];
     // Cache exact-route observations only. Every arm creates its own graph,
     // pays full logical costs and requests its own probes before lookup.
-    for depth in 0..=5 {
+    for depth in 0..=7 {
         let full = depth == 5;
+        let auto = depth > 5;
+        let limit = if depth == 7 { 100 } else { MAX_TRIALS };
         let mut used = BTreeSet::new();
         let mut observe = |keys: &[u8]| {
             assert!(used.insert(keys.to_vec()));
@@ -95,8 +99,12 @@ fn study(id: u8, image: &[u8], regions: &Regions, model: &Model) -> Value {
                 &[],
                 None,
                 true,
-                MAX_TRIALS,
-                depth,
+                limit,
+                if auto {
+                    ChallengeMode::Auto
+                } else {
+                    ChallengeMode::Fixed(depth)
+                },
                 &mut observe,
                 &mut inspect,
             )
@@ -113,7 +121,7 @@ fn study(id: u8, image: &[u8], regions: &Regions, model: &Model) -> Value {
                 hits.push(json!([route, at, judge(Game::Relay, id, route)]));
             }
         }
-        if let Some(active) = g.challenge {
+        if let Some(active) = &g.challenge {
             assert_eq!(hits[0][1], active.trials);
             assert_eq!(hits.len() == 2, active.rival.is_some());
             assert_eq!(results[0]["frames"], active.frames);
@@ -134,12 +142,38 @@ fn study(id: u8, image: &[u8], regions: &Regions, model: &Model) -> Value {
                 assert_eq!(pictures[0], pictures[1], "different visual histories");
             }
         }
-        results.push(
-            json!({"trials":g.trials,"frames":g.frames,"visual_frames":visual,
-           "control_frames":controls,"stop":g.stop,"hits":hits,"checks":checked.len()}),
-        );
+        let mut arm = json!({"trials":g.trials,"frames":g.frames,"visual_frames":visual,
+           "control_frames":controls,"stop":g.stop,"hits":hits,"checks":checked.len()});
+        if auto {
+            let f = g.frontier();
+            let steps: Vec<_> = g
+                .challenge
+                .iter()
+                .flat_map(|a| &a.stages)
+                .map(|s| {
+                    json!({"depth":s.depth, "anchor":s.anchor, "at":s.at, "open":s.frontier.open,
+                    "min_extra":s.frontier.min_extra})
+                })
+                .collect();
+            arm["stages"] = json!(steps);
+            arm["open"] = json!(f.open);
+            arm["min_extra"] = json!(f.min_extra);
+            if g.stop == "budget" {
+                assert!(
+                    g.trials <= limit && (g.challenge.is_none() || g.trials + f.min_extra > limit)
+                );
+            } else {
+                assert_eq!(hits.len(), results[5]["hits"].as_array().unwrap().len());
+                assert_eq!(g.stop == "ambiguous", hits.len() == 2);
+                assert!(hits.len() == 2 || f.open == 0);
+            }
+        }
+        results.push(arm);
     }
-    json!(results)
+    let limited = results.pop().unwrap();
+    let auto = results.pop().unwrap();
+    let horizon = json!([results[0], results[1], results[4], auto, results[5], limited]);
+    (json!(results), horizon)
 }
 
 fn main() {
@@ -158,16 +192,22 @@ fn main() {
             continue;
         }
         let mut data = json!({"id":id});
-        for style in STYLES {
+        let mut horizon = json!({"id":id});
+        for style in STYLES.into_iter().chain(["fork5", "fork6"]) {
             let image = match style.strip_prefix("fork") {
                 Some(d) => fork(id, d.parse().unwrap()),
                 None => artwork(id, style),
             };
-            data[style] = study(id, &image, &regions, &model);
+            let (fixed, adaptive) = study(id, &image, &regions, &model);
+            if STYLES.contains(&style) {
+                data[style] = fixed;
+            }
+            horizon[style] = adaptive;
             if [1, 37, 165].contains(&id) {
                 fs::write(dir.join(format!("{style}-{id}.nes")), image).unwrap();
             }
         }
         println!("Challenge {data}");
+        println!("Horizon {horizon}");
     }
 }
