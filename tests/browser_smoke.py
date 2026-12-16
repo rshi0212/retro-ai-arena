@@ -38,7 +38,11 @@ checks = """
           for(const [i,b] of [...styles].entries()){
             b.click();
             const key=d.styles[i],imgs=[...get('shots').querySelectorAll('img')];
-            await Promise.all(imgs.map(img=>img.decode()));
+            // Chrome can exhaust its virtual time budget before decode()
+            // schedules a paint. Wait for loading, then verify the PNG size.
+            await Promise.all(imgs.map(img=>img.complete ? null : new Promise(resolve=>{
+              img.onload=img.onerror=resolve;
+            })));
             check(imgs.length===2 && imgs.every(img=>img.naturalWidth===256),'region frame');
             check(imgs[1].src.endsWith(d.demo[game][key].image),'region image switch');
             check(get('shots').querySelectorAll('rect').length===(key==='damaged'?3:4),'region boxes');
