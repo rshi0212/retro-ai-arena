@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pivot · 替换按键实验 | Retro AI Arena Studio</title>
+<style>
+:root{--ink:#102037;--slate:#516580;--border:#d9e3ef;--teal:#006656;--mint:#70f5cc;--yellow:#ffd296;--rust:#984007}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#edf2f7;font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,figure{margin:0}
+header{background:var(--ink);color:white;padding:23px 0 96px}
+main,header>div{width:min(1110px,94%);margin:auto}
+main{margin-top:-78px}
+.bar,nav,figcaption,.play,.tabs,.pair,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.bar,figcaption,.pair{justify-content:space-between}
+.brand{font:700 12px monospace;letter-spacing:1.5px;color:#a6bedb;padding-bottom:16px;border-bottom:1px solid #354860}
+.brand b,h1 span,.dark strong{color:var(--mint)}
+.brand b:before{display:inline-block;content:"";width:8px;height:8px;background:var(--mint);box-shadow:4px -4px #328579;margin-right:11px}
+h1{font-size:clamp(26px,4vw,39px);margin:13px 0 4px}header p{color:#c6d6e8}
+section{margin-bottom:17px;border-radius:15px;padding:22px 24px;border:1px solid var(--border);background:white}
+h2{font-size:21px;line-height:1.4}h2 small{font:600 13px monospace;color:#7285a1;margin-right:9px}h3{font-size:15px;margin-bottom:8px}
+label,.note,footer{font-size:13px;color:var(--slate)}.note{margin-top:12px}
+button,select{border-radius:7px;border:1px solid #bccbdb;background:white;padding:6px 10px;min-height:37px;max-width:100%;font:inherit;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer}
+select{margin-left:6px}button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid #4f9cf8;outline-offset:2px}
+input{cursor:pointer;accent-color:var(--mint);min-width:55px;flex:1}
+.dark{background:#192e49;color:white;border-color:#304862}
+.dark label,.dark .note,.dark small{color:#c3d4e9}.dark button,.dark select{background:#213c5e;color:white;border-color:#4d6684}
+.dark [aria-pressed=true],.dark button:enabled:hover{border-color:var(--mint);color:var(--mint);background:#143f47}
+.dark [aria-pressed=true].bad{background:#503a33;color:var(--yellow);border-color:var(--yellow)}
+#lab{display:grid;grid-template-columns:1.22fr 1fr;gap:25px;align-items:center;margin-top:18px}
+.screens,.profiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+figure{background:#102037;border-radius:10px;overflow:hidden;min-width:0}
+figcaption{padding:7px 12px;font-size:14px;background:#2b4566}
+img{width:100%;height:auto;display:block;image-rendering:pixelated;background:#070e1a}
+figcaption span{font:700 14px monospace}figure p{text-align:center;padding:7px;color:#c2d4e9;font-size:13px}
+.play{margin-top:12px;gap:6px}.play button{padding:5px 9px}.play output{min-width:42px;font:700 13px monospace}
+.tabs{gap:6px}.tabs button{flex:1}.tabs button:only-child{flex:initial}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:13px}
+.keys button{min-height:61px;font-size:16px;padding:5px 0}.keys span{display:block;font-size:12px;font-weight:500;color:#cedff3}
+.bad span,.alert{color:var(--yellow)}
+#explain{background:#11243d;border-left:3px solid var(--mint);margin-top:15px;padding:12px 14px;font-size:14px;border-radius:0 7px 7px 0}
+#explain.alert{border-color:var(--yellow)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:15px 0}
+.metrics div{padding:13px 15px;background:#eff4f8;border-radius:10px;color:var(--slate);font-size:14px}
+.metrics div:first-child{background:#dbf7ee}.metrics b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.4;color:var(--ink)}
+.metrics div:first-child b,.ok{color:var(--teal)}.err{color:var(--rust)}
+table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}
+td,th{border-bottom:1px solid var(--border);padding:9px 6px}
+th{font-weight:500;color:var(--slate)}tr>:first-child{text-align:left}
+tbody tr:last-child{font-weight:650;background:#eefaf6}
+.track{display:flex;width:100%;height:10px;border-radius:8px;overflow:hidden}
+.track i,.legend i{background:#11977e}.track i:nth-child(2),.legend i:nth-of-type(2){background:#ea863e}.track i:nth-child(3),.legend i:nth-of-type(3){background:#a9b9ca}
+.legend{font-size:13px;color:var(--slate);gap:6px}.legend i{width:9px;height:9px;border-radius:2px;margin-left:8px}
+.legend i:first-child{margin-left:0}
+#contextNote{margin-top:12px;background:#f0f5fa;padding:10px 13px;border-radius:9px;font-size:14px}
+.profiles{margin-top:14px;gap:18px}.profile{min-width:0;border:1px solid var(--border);border-radius:10px;padding:14px}
+.profile.chosen{border-color:#149980}.profile .pair{font-size:14px;margin-bottom:11px}
+.profile .pair span{color:var(--slate)}.profile .pair strong{font-size:13px}
+.strip{display:grid;grid-template-columns:65px repeat(8,minmax(0,1fr));gap:3px;font-size:12px;align-items:center;margin-top:4px}
+.strip span{font-weight:600;color:#52627a}.strip b,.strip i{text-align:center;padding:4px 0;font-weight:600;font-style:normal}
+.strip b{background:#e8eef6;color:#546781;border-radius:4px}
+.strip b.plus{background:#bbefdf;color:#075b4e}.strip b.other{background:#ffe0b9;color:#783807}
+.strip.fork{outline:2px solid #37495f;outline-offset:1px;border-radius:4px}
+#decision{margin-top:16px;font-size:14px}footer{padding:0 0 26px;text-align:center}
+[hidden]{display:none!important}
+@media(max-width:950px){section{padding:17px}#lab{gap:16px;grid-template-columns:1.1fr 1fr}.strip{grid-template-columns:51px repeat(8,minmax(0,1fr));font-size:11px}.profile{padding:10px}.profiles{gap:10px}}
+@media(max-width:810px){#lab,.profiles{grid-template-columns:minmax(0,1fr)}.screenBox{width:min(555px,100%);margin:auto}.keys button{min-height:53px}.strip{grid-template-columns:64px repeat(8,minmax(0,1fr))}}
+@media(max-width:590px){section{padding:13px}.screens{gap:6px}h2{font-size:18px}.play{gap:5px}.play button{padding:4px 6px}button,select{font-size:13px}.play output{min-width:34px;font-size:12px}
+figcaption,figure p{font-size:11px;padding:6px 4px;text-align:center}figcaption{gap:3px;justify-content:center}
+.metrics{gap:5px}.metrics div{padding:9px;font-size:12px}.metrics b{font-size:21px}.bars{display:none}
+td,th{font-size:12px;padding:9px 2px}.keys button{font-size:14px}.strip{grid-template-columns:48px repeat(8,minmax(0,1fr));gap:2px;font-size:10px}
+.strip i:nth-child(4),.strip i:nth-child(5){font-size:9px;letter-spacing:-.4px}.profile{padding:8px}.profile .pair{font-size:13px}}
+@media(max-width:355px){.metrics div{font-size:11px;padding:7px}.play button{font-size:12px}.strip{font-size:9px}.strip i:nth-child(4),.strip i:nth-child(5){font-size:8px}}
+</style>
+<header><div>
+<div class="brand bar"><b>RETRO AI ARENA STUDIO</b><span>23 / RELAY</span></div>
+<h1><span>Pivot</span> · 换键后会怎样？</h1>
+<p>两条路线都像通关。回到分叉点，只换一个按键，检查游戏能否走到预期的状态。</p>
+</div></header>
+<main>
+<section class="dark">
+<div class="bar"><h2><small>01</small>替换实验 · Relay 1 号</h2>
+<label>场景<select id="scene"></select></label></div>
+<div id="lab">
+<div class="screenBox">
+<div class="screens">
+<figure><figcaption>对照按键 <span id="baseKey"></span></figcaption><img id="base" width="256" height="240" alt="对照输入的真实重放"><p id="baseInfo"></p></figure>
+<figure><figcaption>替换按键 <span id="testKey"></span></figcaption><img id="test" width="256" height="240" alt="替换输入的真实重放"><p id="testInfo"></p></figure>
+</div>
+<div class="play"><button id="prev" aria-label="上一帧">◀</button><input type="range" id="frame" min="1" max="8" aria-label="重放帧"><button id="next" aria-label="下一帧">▶</button><output id="clock"></output><button id="fork">分叉帧</button><button id="last">末帧</button></div>
+</div>
+<div>
+<h3 id="prompt"></h3>
+<div class="tabs" id="tails"></div>
+<div class="keys" id="keys"></div>
+<p id="explain" aria-live="polite"></p>
+</div></div>
+<p id="caption" class="note"></p>
+</section>
+<section>
+<div class="bar"><h2><small>02</small>哪些判断经得起复核？</h2><label>统计范围<select id="group"><option value="prior">上轮九组</option><option value="controls">新增四组</option><option value="all" selected>全部十三组</option></select></label></div>
+<div class="metrics" id="summary"></div>
+<div class="legend"><i></i>复核通过<i></i>误停<i></i>保留判断</div>
+<table><thead><tr><th>选择方法</th><th class="bars" style="width:38%">结果占比</th><th>通过</th><th>误停</th><th>保留</th></tr></thead><tbody id="totals"></tbody></table>
+<p id="contextNote"></p>
+<p class="note">每组复用同一批 224 个留出编号。前三行在实测记录上比较选择规则。Pivot 的总试按包含完整建图和额外重放。独立裁判在搜索结束后复核，搜索器看不到胜负。</p>
+</section>
+<section>
+<div class="bar"><h2><small>03</small>逐步检查按键规律</h2><nav><label>条件<select id="style"></select></label><label>编号<select id="seed"></select></label></nav></div>
+<p class="note">每行是一条路线中的一步。绿色 + 到达该步的目标状态，橙色 × 走向别处，灰色 · 留在原处。深色框标出首次分叉。若每行的符号只需循环平移就能重合，按键规律一致。</p>
+<div class="profiles" id="profiles"></div>
+<p id="decision"></p>
+</section>
+<footer>RETRO AI ARENA STUDIO　·　原创 NES 诊断程序　·　离线复盘</footer>
+</main>
+<script id="pivot" type="application/json">__DATA__</script>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),{rows,examples,images,clips}=JSON.parse($('pivot').textContent);
+const scene=$('scene'),slider=$('frame'),style=$('style'),group=$('group'),seed=$('seed');
+const labels=['原版','第二道锁补图','第二道锁复制末帧','最后一步分叉',...[2,3,4,5,6].map(n=>'倒数 '+n+' 步分叉'),'两边各两个键','末步按键数量反转','末步按键换位','隐藏状态'];
+const methods=['首个即停','只看数量','检查相对位置','Pivot 实测替换'];
+const keys=['A','B','Select','Start','↑','↓','←','→'],btn=k=>keys[Math.log2(k)];
+const fmt=n=>n.toLocaleString('en-US'),styles=Object.keys(rows);
+styles.forEach((s,i)=>{
+  for(const el of [style,group,...(clips[s]?[scene]:[])])el.add(new Option(labels[i],s));
+});
+rows.clean.forEach(r=>seed.add(new Option(r.id,r.id)));
+let arm,record,reference,current;
+function seek(n){
+  slider.value=n;
+  const i=+slider.value-1;
+  $('prev').disabled=!i;$('next').disabled=i===7;
+  $('clock').textContent=(i+1)+' / 8';
+  for(const [img,j] of [['base',reference],['test',current]]){
+    $(img).src='data:image/png;base64,'+images[clips[scene.value][j][i]];
+  }
+  const same=clips[scene.value][reference][i]===clips[scene.value][current][i];
+  $('caption').textContent='第 '+(i+1)+' 帧 · '+(same?'两幅画面相同':'两幅画面不同')+'。每条路线含 6 帧输入和 2 帧松键。编号代表末帧的稳定内存状态。灰色按键尚未试到。';
+}
+function choose(index){
+  current=index;
+  const i=record.fork-1;
+  const [route,expected,actual]=arm.tests[index];
+  $('baseKey').textContent=btn(arm.tests[reference][0][i]);
+  $('testKey').textContent=btn(route[i]);
+  for(const [id,j] of [['baseInfo',reference],['testInfo',index]]){
+    const [,a,b]=arm.tests[j];
+    $(id).textContent='预测 '+a+'  ·  实测 '+(b??'未知');
+    $(id).classList.toggle('alert',a!==b);
+  }
+  [...$('keys').children].forEach((b,k)=>b.setAttribute('aria-pressed',k===index%8));
+  const mismatch=expected!==actual;
+  $('explain').classList.toggle('alert',mismatch);
+  $('explain').textContent=mismatch?'第 5 帧看起来一样，第 6 帧却走向不同状态。预测与实测不符，Pivot 撤回选择，停止试按。':
+    (scene.value==='alias'?'这次替换符合预测。试试左方向键，查看导致撤回选择的实验。':
+    '当前重放符合预测。共 '+arm.tests.length+' 次替换全部吻合，Pivot 选择了候选 '+record.choices[3]+'，经事后复核通过。');
+  seek(6);
+}
+function menu(n){
+  [...$('tails').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===n));
+  const start=n*8,alias=scene.value==='alias';
+  const original=record.hits[n][0][record.fork-1];
+  reference=alias?5:start+Math.log2(original);
+  $('keys').innerHTML=keys.map((k,i)=>{
+    const test=arm.tests[start+i];
+    return '<button '+(!test?'disabled':test[1]!==test[2]?'class="bad"':'')+'>'+k+
+      '<span>'+(!test?'未试':test[1]!==test[2]?'不符':'状态 '+test[2])+'</span></button>';
+  }).join('');
+  [...$('keys').children].forEach((b,i)=>b.onclick=()=>choose(start+i));
+  choose(alias?6:start+Math.log2(record.hits[1-n][0][record.fork-1]));
+}
+function show(){
+  const s=scene.value;
+  arm=examples[s];record=rows[s].find(r=>r.id===1);
+  $('prompt').textContent='在第 '+record.fork+' 步换键，其他按键不变';
+  $('tails').innerHTML=arm.tests.length>8?'<button>沿用路线 1 后续按键</button><button>沿用路线 2 后续按键</button>':
+    '<button>'+(s==='alias'?'沿用路线 1 后续按键':'两条路线共用一次测试')+'</button>';
+  [...$('tails').children].forEach((b,i)=>b.onclick=()=>menu(i));
+  menu(0);
+  style.value=s;seed.value='1';detail();
+}
+function totals(){
+  const s=group.value;
+  const list=(s==='all'?styles:s==='prior'?styles.slice(0,9):s==='controls'?styles.slice(9):[s]).flatMap(k=>rows[k]);
+  const scores=methods.map((_,i)=>['correct','wrong','abstain'].map(t=>list.filter(r=>r.results[i]===t).length));
+  $('summary').innerHTML=['Pivot 通过','Pivot 误停','Pivot 保留判断'].map((label,i)=>'<div>'+label+'<b>'+fmt(scores[3][i])+'</b></div>').join('');
+  $('totals').innerHTML=scores.map((counts,i)=>'<tr><td>'+methods[i]+'</td><td class="bars"><div class="track">'+
+    counts.map(n=>'<i style="width:'+100*n/list.length+'%"></i>').join('')+'</div></td>'+
+    counts.map((n,k)=>'<td class="'+(n&&k===1?'err':'')+'">'+fmt(n)+'</td>').join('')+'</tr>').join('');
+  const sum=k=>fmt(list.reduce((a,r)=>a+r[k],0));
+  $('contextNote').textContent='共 '+fmt(list.length)+' 例，Pivot 使用 '+sum('trials')+' 次试按，其中 '+sum('extra')+' 次用于按键替换。'+
+    (s==='prior'?'上轮因歧义暂缓提交的 1,344 例，本次均通过复核。':s==='all'||s==='controls'?'隐藏状态组的 224 条原始路线本可通过复核，但替换实验暴露了预测偏差。':'');
+}
+function detail(){
+  const r=rows[style.value][seed.selectedIndex];
+  $('profiles').innerHTML=r.hits.map(([route,at,win],i)=>{
+    const rows=r.profiles[i];
+    const tag=r.choices[3]===i+1?' · 已选':'';
+    return '<div class="profile '+(tag?'chosen':'')+'"><div class="pair"><b>候选 '+(i+1)+tag+'</b><span>第 '+at+' 次</span><strong class="'+(win?'ok':'err')+'">事后复核'+(win?'通过':'失败')+'</strong></div>'+
+      (rows?'<div class="strip"><span>步骤</span>'+keys.map(k=>'<i>'+k+'</i>').join('')+'</div>'+
+        rows.map((row,j)=>'<div class="strip '+(r.fork===j+1?'fork':'')+'"><span>'+(j+1)+' · '+btn(route[j])+'</span>'+
+          [...row].map(c=>'<b class="'+(c==='+'?'plus':c==='x'?'other':'')+'">'+(c==='x'?'×':c==='.'?'·':'+')+'</b>').join('')+'</div>').join(''):
+        '<p>输入顺序　'+route.map(btn).join('　')+'</p>')+'</div>';
+  }).join('');
+  const reason={single:'仅一个候选，无需额外实验。','no-consensus':'两条路线没有产生唯一且一致的按键规律，保留判断。',diverged:'按键替换后的实际状态与预测不同，撤回选择。','verified-pattern':'仅一条路线的按键规律一致，全部替换实验符合预测。'};
+  $('decision').textContent=reason[r.reason]+' 总试按 '+r.trials+' 次，含 '+r.extra+' 次替换。';
+}
+$('prev').onclick=()=>seek(+slider.value-1);$('next').onclick=()=>seek(+slider.value+1);
+$('fork').onclick=()=>seek(record.fork);$('last').onclick=()=>seek(8);slider.oninput=()=>seek(slider.value);
+scene.onchange=show;group.onchange=totals;style.onchange=detail;seed.onchange=detail;
+scene.value='alias';show();totals();
+})();
+</script>
+</html>

@@ -496,3 +496,19 @@ jobs:
           path: target/horizon/
           if-no-files-found: error
           retention-days: 30
+      - name: Challenge repeated action patterns with substitutions and four control conditions
+        run: |
+          python3 examples/pivot.py target/challenge.log target/horizon target/pivot
+          echo 'a472c310b194eab37bc4fd27f1225957e262c38852beb8a4e0611d4fb56cff6f  target/pivot/Pivot.json' | sha256sum -c -
+          python3 tests/pivot_smoke.py target/debug/arena-studio target/rae/target/release/rae-host target/pivot target/challenge-samples
+          python3 examples/pivot_report.py target/pivot
+          python3 tests/browser_smoke.py target/pivot/Pivot.html pivot
+          sha256sum target/pivot/*
+      - name: Publish Pivot controls, substitution replays and study inputs
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Pivot
+          path: target/pivot/
+          if-no-files-found: error
+          retention-days: 30

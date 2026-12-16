@@ -24,6 +24,53 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('pivot')) {
+        const d=JSON.parse(get('pivot').textContent);
+        const scene=get('scene'),group=get('group'),style=get('style'),seed=get('seed');
+        const select=(el,n)=>{el.value=n;el.dispatchEvent(new Event('change'))};
+        const png=async (s,index,i)=>{
+          const img=get('test');
+          if(!img.complete)await new Promise(done=>{img.onload=img.onerror=done});
+          check(img.naturalWidth===256 && img.naturalHeight===240 &&
+             img.src.endsWith(d.images[d.clips[s][index][i]]),'Pivot cold replay');
+        };
+        check(scene.length===7 && style.length===13 && seed.length===224,'Pivot cohorts');
+        check(scene.value==='alias' && get('keys').lastElementChild.disabled,'alias stops on disagreement');
+        await png('alias',6,5);
+        check(get('base').src!==get('test').src && get('testInfo').textContent.includes('实测 10'),'disagreement');
+        get('fork').click();
+        check(get('base').src===get('test').src && +get('frame').value===5,'hidden state');
+        check(get('summary').textContent.includes('2,016') && get('summary').textContent.includes('896'),'Pivot totals');
+        for(const [s,clips] of Object.entries(d.clips)){
+          select(scene,s);
+          check(get('tails').children.length===Math.ceil(clips.length/8),'suffix controls');
+          for(const [i,b] of [...get('tails').children].entries()){
+            b.click();
+            const keys=[...get('keys').children];
+            check(keys.filter(k=>!k.disabled).length===Math.min(8,clips.length-i*8),'tested keys');
+            keys[0].click();
+            get('last').click();
+            check(get('next').disabled,'release');
+            await png(s,i*8,7);
+            get('prev').click();
+            check(+get('frame').value===7,'seek back');
+            check(doc.documentElement.scrollWidth<=width,'Pivot viewer overflow '+width);
+          }
+        }
+        for(const [s,rows] of Object.entries(d.rows)){
+          select(group,s);select(style,s);select(seed,rows.at(-1).id);
+          const record=rows.at(-1);
+          check(get('profiles').children.length===record.hits.length,'all candidate routes');
+          check(get('profiles').querySelectorAll('.fork').length===record.profiles.length,'fork rows');
+          check(get('decision').textContent.includes(record.trials+' 次'),'per-variant cost');
+          check(doc.documentElement.scrollWidth<=width,'Pivot profile overflow '+width);
+        }
+        select(group,'controls');
+        check(get('totals').children[1].children[3].textContent==='224','count-only failures');
+        select(group,'prior');
+        check(get('contextNote').textContent.includes('289,216'),'prior group cost');
+        frame.remove();continue;
+      }
       if (get('horizon')) {
         const data=JSON.parse(get('horizon').textContent);
         const style=get('style'),seed=get('seed'),stages=get('stages'),frameNo=get('frame');
@@ -704,7 +751,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["horizon"]:
+    if sys.argv[2:] == ["pivot"]:
+        assert 'id="pivot"' in Path(sys.argv[1]).read_text()
+        print("Pivot UI passed: seven widths, thirteen conditions, fork inputs, aligned frames and profiles")
+    elif sys.argv[2:] == ["horizon"]:
         assert 'id="horizon"' in Path(sys.argv[1]).read_text()
         print("Horizon UI passed: seven widths, nine conditions, real replay frames, stages and budgets")
     elif sys.argv[2:] == ["crosscheck"]:
