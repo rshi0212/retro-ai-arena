@@ -10,7 +10,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/emulator" "$tmp/experiment/src"
 cp -R "$host/Cargo.toml" "$host/crates" "$host/platforms" "$tmp/emulator/"
 host="$tmp/emulator"
-cp tests/paired.rs "$tmp/experiment/src/main.rs"
+cp "tests/${2:-paired}.rs" "$tmp/experiment/src/main.rs"
 cat > "$tmp/experiment/Cargo.toml" <<TOML
 [workspace]
 
@@ -21,6 +21,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+serde_json = "1"
 rae-host = { path = '$host/crates/host' }
 rae-nes = { path = '$host/platforms/nes' }
 arena-environment = { path = '$root/crates/environment' }

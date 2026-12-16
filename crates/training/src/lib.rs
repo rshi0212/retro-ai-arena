@@ -8,6 +8,7 @@ pub mod chords;
 pub mod dataset {}
 pub mod explorer;
 pub mod impulse;
+pub mod stride;
 pub mod survey;
 pub mod timing;
 pub mod weave;

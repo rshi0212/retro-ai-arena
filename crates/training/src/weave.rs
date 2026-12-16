@@ -1,6 +1,7 @@
 //! Anonymous, bounded transition search. A state is the stable part of RAM.
 //! A sink is a hypothesis, never a score. No ROM metadata enters this module.
 use crate::chords::schedule;
+use crate::stride::{Model, Policy};
 use arena_protocol::{legal, RAM_BYTES};
 
 pub const MAX_STATES: usize = 32;
@@ -130,6 +131,26 @@ pub fn explore(
     prior: &[Vec<u8>],
     singles: bool,
     limit: usize,
+    observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
+) -> Result<Graph, String> {
+    search(prior, singles, limit, None, observe)
+}
+
+/// Start every run from the same immutable model, including journal replay.
+pub fn adaptive(
+    model: &Model,
+    online: bool,
+    limit: usize,
+    observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
+) -> Result<Graph, String> {
+    search(&[], false, limit, Some(Policy::new(model, online)), observe)
+}
+
+fn search(
+    prior: &[Vec<u8>],
+    singles: bool,
+    limit: usize,
+    mut policy: Option<Policy>,
     mut observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
 ) -> Result<Graph, String> {
     let actions = schedule(&[], singles)?;
@@ -182,6 +203,14 @@ pub fn explore(
         } else {
             break "complete";
         };
+        // Freeze one menu at its first expansion. Never reorder consumed
+        // keys when a deeper branch yields additional feedback.
+        if source != 0 && nodes[source].edges.is_empty() && trials < limit {
+            if let Some(p) = policy.as_ref() {
+                let node = &mut nodes[source];
+                p.rank(&node.route, &mut node.keys);
+            }
+        }
         let node = &nodes[source];
         let index = node.edges.len();
         let mut route = node.route.clone();
@@ -197,6 +226,7 @@ pub fn explore(
             (probe(&route)?, trials)
         };
         let ram = stable(sample);
+        let before = nodes.len();
         let target = if let Some(i) = nodes.iter().position(|n| n.ram == ram) {
             i
         } else {
@@ -213,6 +243,12 @@ pub fn explore(
             });
             nodes.len() - 1
         };
+        if source != 0 {
+            if let Some(p) = policy.as_mut() {
+                let node = &nodes[source];
+                p.feedback(&node.route, node.keys[index], target == before);
+            }
+        }
         nodes[source].edges.push(target);
     };
     Ok(Graph {
