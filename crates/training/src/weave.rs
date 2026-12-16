@@ -1,0 +1,271 @@
+//! Anonymous, bounded transition search. A state is the stable part of RAM.
+//! A sink is a hypothesis, never a score. No ROM metadata enters this module.
+use crate::chords::schedule;
+use arena_protocol::{legal, RAM_BYTES};
+
+pub const MAX_STATES: usize = 32;
+pub const MAX_TRIALS: usize = MAX_STATES * 35 + 2;
+
+pub fn valid_phrases(parts: &[Vec<u8>]) -> bool {
+    parts.len() <= 8
+        && parts.windows(2).all(|p| p[0] < p[1])
+        && parts.iter().all(|p| {
+            (1..=8).contains(&p.len())
+                && p.iter().any(|&k| k != 0)
+                && p.iter().all(|&k| legal(k) && k.count_ones() <= 2)
+        })
+}
+
+// A prefix can end inside a phrase or at any number of phrase boundaries.
+// No sequence of phrases is prescribed. Failed matches restore the full menu.
+fn menu(route: &[u8], parts: &[Vec<u8>], actions: &[u8]) -> Vec<u8> {
+    let mut reachable = vec![false; route.len() + 1];
+    reachable[0] = true;
+    let mut keys = vec![];
+    for start in 0..=route.len() {
+        if !reachable[start] {
+            continue;
+        }
+        let tail = &route[start..];
+        for part in parts {
+            if tail.starts_with(part) {
+                reachable[start + part.len()] = true;
+            } else if part.starts_with(tail) && !keys.contains(&part[tail.len()]) {
+                keys.push(part[tail.len()]);
+            }
+        }
+    }
+    for &key in actions {
+        if !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    keys
+}
+
+#[derive(Debug)]
+pub struct Node {
+    pub route: Vec<u8>,
+    pub first: usize,
+    pub keys: Vec<u8>,
+    pub edges: Vec<usize>,
+    ram: Vec<u8>,
+}
+
+#[derive(Debug)]
+pub struct Graph {
+    pub nodes: Vec<Node>,
+    pub excluded: Vec<usize>,
+    pub trials: usize,
+    pub frames: usize,
+    pub stop: &'static str,
+}
+
+impl Graph {
+    pub fn sinks(&self) -> Vec<usize> {
+        if self.stop != "complete" {
+            return vec![];
+        }
+        (1..self.nodes.len())
+            .filter(|&i| self.nodes[i].edges.iter().all(|&v| v == i))
+            .collect()
+    }
+
+    /// Most inputs return to an ancestor, including the current node at a
+    /// checkpoint. Abstain on partial coverage, sinks and non-majorities.
+    pub fn rollback(&self, id: usize) -> Option<usize> {
+        let node = self.nodes.get(id)?;
+        if self.stop != "complete" || node.edges.iter().all(|&e| e == id) {
+            return None;
+        }
+        let mut counts = [0usize; MAX_STATES];
+        for &end in &node.edges {
+            counts[end] += 1;
+        }
+        counts
+            .iter()
+            .position(|&n| n > node.keys.len() / 2)
+            .filter(|&i| node.route.starts_with(&self.nodes[i].route))
+    }
+
+    /// Split a route where the dominant rewind destination changes. Export
+    /// controller masks only. Never use a judge to choose between two sinks.
+    pub fn phrases(&self) -> Vec<Vec<u8>> {
+        let sinks = self.sinks();
+        let &[end] = sinks.as_slice() else {
+            return vec![];
+        };
+        let route = &self.nodes[end].route;
+        let mut parts = vec![];
+        let mut start = 0;
+        for n in 0..route.len() {
+            let Some(i) = self.nodes.iter().position(|v| v.route == route[..n]) else {
+                return vec![];
+            };
+            let Some(anchor) = self.rollback(i) else {
+                return vec![];
+            };
+            if anchor == i && n != 0 {
+                parts.push(route[start..n].to_vec());
+                start = n;
+            }
+            if self.nodes[anchor].route != route[..start] {
+                return vec![];
+            }
+        }
+        parts.push(route[start..].to_vec());
+        parts.sort();
+        parts.dedup();
+        if valid_phrases(&parts) {
+            parts
+        } else {
+            vec![]
+        }
+    }
+}
+
+/// Each observation is the RAM at the end of a fresh route. Require an idle
+/// start. The two extra neutral probes and full root scan count in the budget.
+pub fn explore(
+    prior: &[Vec<u8>],
+    singles: bool,
+    limit: usize,
+    mut observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
+) -> Result<Graph, String> {
+    let actions = schedule(&[], singles)?;
+    let initial = actions.len() + 2;
+    if !valid_phrases(prior)
+        || singles && !prior.is_empty()
+        || !(initial..=MAX_TRIALS).contains(&limit)
+    {
+        return Err("invalid mixed-input experiment".into());
+    }
+    let mut probe = |keys: &[u8]| {
+        let row = observe(keys)?;
+        if row.len() != RAM_BYTES {
+            return Err("invalid RAM sample".to_string());
+        }
+        Ok(row)
+    };
+    let idle = [probe(&[0, 0])?, probe(&[0, 0, 0])?];
+    let mut root = vec![];
+    for &key in &actions {
+        root.push(probe(&[key])?);
+    }
+    let excluded: Vec<_> = (0..RAM_BYTES)
+        .filter(|&i| {
+            idle.iter().any(|s| s[i] != root[0][i])
+                || root.iter().zip(&actions).all(|(s, &k)| s[i] == k)
+        })
+        .collect();
+    let stable = |mut ram: Vec<u8>| {
+        for &i in &excluded {
+            ram[i] = 0;
+        }
+        ram
+    };
+    // The root uses the same fixed calibration order in all conditions.
+    let mut nodes = vec![Node {
+        route: vec![],
+        first: 0,
+        keys: actions.clone(),
+        edges: vec![],
+        ram: stable(root[0].clone()),
+    }];
+    let mut trials = initial;
+    let mut frames = actions.len() + 5;
+    let stop = loop {
+        let source = if nodes[0].edges.len() < actions.len() {
+            0
+        } else if let Some(i) = nodes.iter().rposition(|n| n.edges.len() < actions.len()) {
+            i
+        } else {
+            break "complete";
+        };
+        let node = &nodes[source];
+        let index = node.edges.len();
+        let mut route = node.route.clone();
+        route.push(node.keys[index]);
+        let (sample, first) = if source == 0 {
+            (root[index].clone(), index + 3)
+        } else {
+            if trials == limit {
+                break "budget";
+            }
+            trials += 1;
+            frames += route.len();
+            (probe(&route)?, trials)
+        };
+        let ram = stable(sample);
+        let target = if let Some(i) = nodes.iter().position(|n| n.ram == ram) {
+            i
+        } else {
+            if nodes.len() == MAX_STATES {
+                break "states";
+            }
+            let keys = menu(&route, prior, &actions);
+            nodes.push(Node {
+                route,
+                first,
+                keys,
+                edges: vec![],
+                ram,
+            });
+            nodes.len() - 1
+        };
+        nodes[source].edges.push(target);
+    };
+    Ok(Graph {
+        nodes,
+        excluded,
+        trials,
+        frames,
+        stop,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn phrase_order_is_not_a_script() {
+        let p = vec![vec![3, 2], vec![8, 8, 0, 16]];
+        let base = schedule(&[], false).unwrap();
+        assert_eq!(menu(&[8, 8], &p, &base)[0], 0);
+        assert_eq!(menu(&[8, 8, 0, 16, 3], &p, &base)[0], 2);
+        assert_eq!(menu(&[3, 2, 8], &p, &base)[0], 8);
+        assert_eq!(menu(&[1], &p, &base), base);
+        assert!(!valid_phrases(&[vec![3], vec![1]]));
+        assert!(!valid_phrases(&[vec![48]]));
+        assert!(!valid_phrases(&[vec![7]]));
+        assert!(!valid_phrases(&[vec![0; 2]]));
+        assert!(explore(&[], false, 37, |_| Ok(vec![])).is_err());
+    }
+
+    #[test]
+    fn incomplete_and_ambiguous_maps_never_export_a_route_hint() {
+        let sample = |keys: &[u8]| {
+            let mut r = vec![0; RAM_BYTES];
+            r[4] = keys.len() as u8;
+            r[5] = *keys.last().unwrap();
+            r[8] = keys
+                .iter()
+                .copied()
+                .find(|&k| k == 3 || k == 5)
+                .unwrap_or(0);
+            Ok(r)
+        };
+        let partial = explore(&[], false, 37, sample).unwrap();
+        assert_eq!(partial.stop, "budget");
+        assert!(partial.sinks().is_empty() && partial.phrases().is_empty());
+        let full = explore(&[], false, MAX_TRIALS, sample).unwrap();
+        assert_eq!(full.excluded, [4, 5]);
+        assert_eq!(full.sinks().len(), 2);
+        assert_eq!(full.trials, 107);
+        assert!(full.phrases().is_empty());
+        let single = explore(&[], true, MAX_TRIALS, sample).unwrap();
+        assert_eq!(single.nodes.len(), 1);
+        assert!(single.sinks().is_empty());
+    }
+}

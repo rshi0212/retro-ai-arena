@@ -154,11 +154,13 @@ fn main() {
         first.push(check_quest(id).0);
         check_duet(id);
         check_tempo(id);
+        check_weave(id);
         assert!(check_relay(id, true), "adaptive Relay {id}");
         let fixed = check_relay(id, false);
         assert_eq!(fixed, id < 128, "fixed Relay {id}");
         rare += usize::from(fixed);
     }
+    println!("Weave matrix passed: 256 maps, 128 ambiguous pairs, 256 cold winning replays");
     println!("Tempo matrix passed: 256 variants, 768 hold/gap/tap sequences and cold replays");
     println!("Duet matrix passed: 256 variants, 768 delayed transitions matched using only RAM");
     println!("Relay matrix passed: 256 paired RAM discoveries, adaptive 256/256, fixed rare {rare}/256");
@@ -330,4 +332,46 @@ fn check_tempo(id: u8) {
     }
     assert!(cold == start);
     assert_eq!(cold.video()[29 * 256 + 200], 48);
+}
+
+// Exercise the production RAM-only search for every generator parameter.
+// Cache prefix machines only here. Studio uses cold subprocesses instead.
+fn check_weave(id: u8) {
+    use arena_training::weave::{explore, MAX_TRIALS};
+    use rae_nes::field::Game;
+    let cart = load(&Game::Weave.image(id)).unwrap();
+    let mut states = std::collections::BTreeMap::new();
+    states.insert(Vec::<u8>::new(), Nes::cold(cart.clone()));
+    let graph = explore(&[], false, MAX_TRIALS, |route| {
+        let (last, prefix) = route.split_last().unwrap();
+        let mut game = states.get(prefix).cloned().unwrap_or_else(|| {
+            let mut c = Nes::cold(cart.clone());
+            for &k in prefix { c.frame(k).unwrap(); }
+            c
+        });
+        game.frame(*last).unwrap();
+        let ram = game.ram().to_vec();
+        if states.len() < 500 { states.insert(route.to_vec(), game); }
+        Ok(ram)
+    }).unwrap();
+    assert_eq!(graph.stop, "complete");
+    let n = 9 + usize::from(id & 8 != 0) + usize::from(id & 16 != 0);
+    let trap = usize::from(id >= 128);
+    assert_eq!(graph.nodes.len(), 1 + n + trap, "Weave {id}");
+    assert_eq!(graph.sinks().len(), 1 + trap);
+    assert_eq!(graph.trials, 2 + 35 * graph.nodes.len());
+    assert_eq!(graph.phrases().len(), if trap == 0 { 3 } else { 0 });
+    let mut winners = 0;
+    for index in graph.sinks() {
+        let mut cold = Nes::cold(cart.clone());
+        let route = &graph.nodes[index].route;
+        for &k in route { cold.frame(k).unwrap(); }
+        if cold.video()[29 * 256 + 200] == 48 {
+            winners += 1;
+            assert_eq!(route.len(), n);
+        } else {
+            assert_eq!(route.len(), 1);
+        }
+    }
+    assert_eq!(winners, 1);
 }

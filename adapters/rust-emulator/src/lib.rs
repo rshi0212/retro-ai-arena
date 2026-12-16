@@ -111,6 +111,14 @@ impl Host {
         Ok(())
     }
 
+    /// RAM-only probe. SEAL re-executes the full route inside the host.
+    pub fn probe_ram(mut self, keys: &[u8]) -> Result<Vec<u8>, String> {
+        self.route(keys)?;
+        let ram = self.observe()?.ram.to_vec();
+        self.seal()?;
+        Ok(ram)
+    }
+
     /// Capture the terminal observation and require a complete host replay.
     pub fn probe(mut self, keys: &[u8]) -> Result<Vec<u8>, String> {
         self.route(keys)?;

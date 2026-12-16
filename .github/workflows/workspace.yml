@@ -122,8 +122,6 @@ jobs:
         run: python3 tests/league_smoke.py
       - name: Verify Studio, local cartridge probes and concurrent model endpoints
         run: python3 tests/studio_smoke.py
-      - name: Verify all 256 variants of CHALLENGE, LAB, ECHO, QUEST, Relay, Duet and Tempo
-        run: sh tests/paired.sh
       - name: Verify formatting
         if: always()
         run: |
@@ -161,12 +159,15 @@ jobs:
           path: target/rae
           persist-credentials: false
       - run: cargo build --locked -p arena-studio
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
       - name: Reproduce 28 timing studies and verify every archived model input
         run: |
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
           python3 examples/tempo.py target/debug/arena-studio target/rae/target/release/rae-host target/tempo
           python3 examples/tempo_report.py target/tempo
           python3 tests/timing_smoke.py
+          python3 examples/rotation.py target/debug/arena-studio target/rae/target/release/rae-host target/tempo/rotation
           python3 tests/browser_smoke.py target/tempo/Tempo.html tempo
       - name: Publish the timing viewer and measurements
         if: github.event_name == 'push'
@@ -177,37 +178,57 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  archive-rotation:
-    if: github.ref == 'refs/heads/dev/thirteenth-round'
+  matrix:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Verify the original run 49709599611 before recording the public fixture
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api repos/rshi0212/retro-ai-arena/actions/artifacts/16959296340/zip > rotation.zip
-          echo "6a9490362c2076419034467c794ba4ed8a3850840c2afcaa579c31d69a3979fa  rotation.zip" | sha256sum -c -
-          unzip -p rotation.zip rotation.json > tests/fixtures/rotation.json
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Check out the tested RAE host revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: rshi0212/rust-ai-emulator
           ref: ${{ env.RAE_REVISION }}
           path: target/rae
           persist-credentials: false
-      - name: Replay and audit public CPU observations, logits and votes
+      - run: cargo fetch --locked
+      - name: Verify 256 variants of each of the eight experiments
+        run: sh tests/paired.sh
+
+  weave:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check out the tested RAE host revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: rshi0212/rust-ai-emulator
+          ref: ${{ env.RAE_REVISION }}
+          path: target/rae
+          persist-credentials: false
+      - run: cargo build --locked -p arena-studio
+      - name: Explore mixed inputs, transfer phrases and review every sink
         run: |
-          cargo build --locked -p arena-studio
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
-          python3 examples/rotation.py target/debug/arena-studio target/rae/target/release/rae-host target/rotation
+          python3 examples/weave.py target/debug/arena-studio target/rae/target/release/rae-host target/weave
           python3 - <<'PY'
-          import json
-          for row in json.load(open('target/rotation/rotation.json')):
-              print('Decision record', json.dumps(row, separators=(',', ':')))
+          from pathlib import Path
+          import base64, zlib
+          trace = Path("target/weave/Weave.json").read_bytes()
+          print("Weave report bytes", len(trace))
+          encoded = base64.b64encode(zlib.compress(trace, 9)).decode()
+          for start in range(0, len(encoded), 4096):
+              print('Weave trace', start, encoded[start:start+4096])
           PY
+      - name: Publish the verified Weave measurements
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Weave
+          path: target/weave/
+          if-no-files-found: error
+          retention-days: 30

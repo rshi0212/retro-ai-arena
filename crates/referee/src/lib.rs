@@ -49,6 +49,10 @@ pub fn field_profile(sha: &str) -> Option<&'static str> {
         "0ec997697f13c3daa52a914d7b81363d1debe7c54d7ad7a2c9b5e9b6bb583802" => Some("Tempo 101"),
         "246f93d9ac35066165e44426c929072bd9bcd8c942bba9050ffe094a9e95d802" => Some("Tempo 37"),
         "963b499ca5ac0201be0b78e62bf230629adc7f7da2e4990d0cb9868d181695c1" => Some("Tempo 47"),
+        "a0fd124cb806643792d3fb4683a9f5a0286de9358753813a075737415dbac99b" => Some("Weave 101"),
+        "957151ed11f1a9a97deffad85149bd5f67883a9155f92a63aeddb2ad31b5c7d4" => Some("Weave 202"),
+        "fb6a3b784c598960589f603695544907f7d22b17dfff939fadb46a2ee4ec4b09" => Some("Weave 37"),
+        "a85122a1549e86a80f7d2f3a059586345eaaf0c3aca13c860c4d1b3fd01603de" => Some("Weave 47"),
         _ => None,
     }
 }
