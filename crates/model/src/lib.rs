@@ -42,3 +42,53 @@ pub trait Planner {
         self.choose(turn, options)
     }
 }
+
+/// Each candidate occupies each menu position once. Restore the original
+/// indices before voting. A tied lead means abstention.
+pub fn rotated_vote(
+    options: &[Candidate],
+    mut query: impl FnMut(usize, &[Candidate]) -> Result<usize, String>,
+) -> Result<(Option<usize>, Vec<usize>), String> {
+    let n = options.len();
+    if !(2..=8).contains(&n) {
+        return Err("invalid rotation width".into());
+    }
+    let mut rotated = options.to_vec();
+    let mut counts = vec![0; n];
+    for shift in 0..n {
+        let pick = query(shift, &rotated)?;
+        if pick >= n {
+            return Err("rotation choice outside menu".into());
+        }
+        counts[(pick + shift) % n] += 1;
+        rotated.rotate_left(1);
+    }
+    let maximum = *counts.iter().max().unwrap();
+    let mut leaders = (0..n).filter(|&i| counts[i] == maximum);
+    let top = leaders.next().filter(|_| leaders.next().is_none());
+    Ok((top, counts))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn position_only_abstains_and_button_preference_survives() {
+        let menu: Vec<_> = (0..7)
+            .map(|i| Candidate {
+                route: vec![1 << i],
+                ram: vec![],
+                pixels: 0,
+                image: None,
+            })
+            .collect();
+        assert_eq!(rotated_vote(&menu, |_, _| Ok(1)), Ok((None, vec![1; 7])));
+        let vote = rotated_vote(&menu, |_, v| {
+            Ok(v.iter().position(|c| c.route == [8]).unwrap())
+        });
+        assert_eq!(vote, Ok((Some(3), vec![0, 0, 0, 7, 0, 0, 0])));
+        assert!(rotated_vote(&menu, |_, _| Ok(7)).is_err());
+        assert!(rotated_vote(&menu, |_, _| Err("timeout".into())).is_err());
+    }
+}

@@ -14,7 +14,7 @@ use std::{
     path::Path,
 };
 
-const HELP:&str="HOST --timing-rom FILE [--rounds 1..5] [--reverse] [--second | --prior FILE [--screen-prior] | --node PORT MODEL | --local MODEL | --cloud MODEL] [--vision] [--save-prior NEW.json]";
+const HELP:&str="HOST --timing-rom FILE [--rounds 1..5] [--reverse] [--second | --prior FILE [--screen-prior] | --node PORT MODEL | --local MODEL | --cloud MODEL] [--vision] [--balanced] [--save-prior NEW.json]";
 
 struct Rules<'a> {
     host: &'a Path,
@@ -24,6 +24,7 @@ struct Rules<'a> {
     second: bool,
     screen: bool,
     vision: bool,
+    balanced: bool,
     model: Option<(bool, u16, &'a str)>,
     prior: Vec<[u8; 2]>,
     save: Option<&'a Path>,
@@ -41,6 +42,7 @@ fn parse(args: &[String]) -> Result<Rules<'_>, String> {
         second: false,
         screen: false,
         vision: false,
+        balanced: false,
         model: None,
         prior: vec![],
         save: None,
@@ -61,6 +63,7 @@ fn parse(args: &[String]) -> Result<Rules<'_>, String> {
             "--reverse" => rules.reverse = true,
             "--second" => rules.second = true,
             "--screen-prior" => rules.screen = true,
+            "--balanced" => rules.balanced = true,
             "--vision" => rules.vision = true,
             "--local" | "--cloud" | "--node" if rules.model.is_none() => {
                 let port = if flag == "--node" {
@@ -87,7 +90,7 @@ fn parse(args: &[String]) -> Result<Rules<'_>, String> {
     }
     if !(1..=5).contains(&rules.rounds)
         || !valid_prior(&rules.prior)
-        || rules.vision && rules.model.is_none()
+        || (rules.vision || rules.balanced) && rules.model.is_none()
         || rules.screen && !seen.contains("--prior")
         || rules.second && (rules.model.is_some() || seen.contains("--prior"))
         || seen.contains("--prior") && rules.model.is_some()
@@ -144,12 +147,17 @@ fn review(r: &Rules, sha: &str, route: &[u8]) -> Result<Value, String> {
 pub fn run(args: &[String]) -> Result<(), String> {
     let r = parse(args)?;
     let sha = fingerprint(r.cart)?;
-    let budget = r.rounds as u32;
-    let mut planner: Option<Box<dyn Planner>> = match r.model {
-        Some((true, _, name)) => Some(Box::new(arena_online_model::ollama(name, budget)?)),
-        Some((false, port, name)) => Some(Box::new(arena_local_model::ollama(name, port, budget)?)),
-        None => None,
-    };
+    let mut planners: Vec<Box<dyn Planner>> = vec![];
+    if let Some((cloud, port, name)) = r.model {
+        let budget = r.rounds as u32;
+        for _ in 0..if r.balanced { 7 } else { 1 } {
+            if cloud {
+                planners.push(Box::new(arena_online_model::ollama(name, budget)?));
+            } else {
+                planners.push(Box::new(arena_local_model::ollama(name, port, budget)?));
+            }
+        }
+    }
     let mut route = vec![];
     let mut beats = vec![];
     let mut evidence = BTreeMap::<u8, BTreeSet<u8>>::new();
@@ -158,6 +166,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut screened_at = None;
     for turn in 1..=r.rounds {
         let mut source = "order";
+        let mut votes = vec![];
         let beat = discover(
             |tail| {
                 let keys = [route.as_slice(), tail].concat();
@@ -172,7 +181,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
             },
             r.reverse,
             |menu| {
-                if let Some(p) = planner.as_mut() {
+                if r.balanced {
+                    let options = candidates(&menu, &route, r.vision)?;
+                    let (pick, counts) = arena_model::rotated_vote(&options, |i, items| {
+                        planners[i].choose_tap(turn, items)
+                    })?;
+                    votes = counts;
+                    source = if pick.is_some() { "vote" } else { "tie" };
+                    Ok(pick.unwrap_or(0))
+                } else if let Some(p) = planners.first_mut() {
                     source = "model";
                     p.choose_tap(turn, &candidates(&menu, &route, r.vision)?)
                 } else if r.second {
@@ -203,7 +220,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         evidence.entry(b.key).or_default().insert(tap);
         beats.push(json!({"key":b.key,"hold":b.hold,"gap":b.gap,"tap":tap,
             "offset":b.offset,"traces":b.traces,"changes":b.changes,
-            "menu":b.menu,"choice":b.choice,"source":source,"attempts":b.attempts,
+            "menu":b.menu,"votes":votes,"choice":b.choice,"source":source,"attempts":b.attempts,
             "probe":trials,"frame":route.len()}));
     }
     let pairs: Vec<_> = evidence
@@ -217,7 +234,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let data = json!({"format":"timing/1","profile":field_profile(&sha),"sha256":sha,
         "reverse":r.reverse,"rounds":r.rounds,"model":r.model.map(|x| x.2),
-        "vision":r.vision,"second":r.second,"screen":r.screen,"screened_at":screened_at,
+        "vision":r.vision,"balanced":r.balanced,"second":r.second,"screen":r.screen,"screened_at":screened_at,
         "prior":r.prior,"pairs":pairs,"trials":trials,
         "replays":trials,"route":route,"beats":beats,"stop":stop,"result":result});
     if let Some(path) = r.save {
