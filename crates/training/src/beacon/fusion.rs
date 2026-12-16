@@ -66,13 +66,12 @@ pub fn assess(
     {
         return Err("invalid Fusion observation".into());
     }
-    let end = route.len() - 1;
     let mut regions = template.locate(video)?;
     let strict = regions.iter().map(|r| r.pixels).sum();
     // Keep at least one change that has never appeared before. Other shapes
     // may have appeared earlier, but must change at the final transition.
     if strict > 0 && strict < template.pixels {
-        let recent = template.locate(&video[end - 1..])?;
+        let recent = template.locate_changes(video, true)?;
         if recent.iter().map(|r| r.pixels).sum::<usize>() == template.pixels {
             regions = recent;
         }
@@ -102,6 +101,7 @@ pub fn assess(
         }
         Ok(rows)
     };
+    let end = route.len() - 1;
     let mut keys = route.to_vec();
     keys[..end].fill(0);
     let prefix_off = control(keys)?;
@@ -161,6 +161,19 @@ mod tests {
         video[0].fill(0);
         video[4][0] = 0;
         assert!(!inspect(&video).matched());
+    }
+
+    #[test]
+    fn a_returning_pixel_cannot_displace_the_only_new_component() {
+        let (goal, mut video, ram) = scene();
+        video[0] = video[2].clone();
+        video[0][28] = 3;
+        for frame in &mut video[2..] {
+            frame[20..29].copy_from_slice(&[1, 2, 1, 2, 1, 2, 1, 2, 3]);
+        }
+        let result = assess(&goal, &[1, 2, 3], &refs(&video), &refs(&ram), |_| panic!()).unwrap();
+        assert_eq!(result.strict, 8);
+        assert!(!result.matched());
     }
 
     #[test]

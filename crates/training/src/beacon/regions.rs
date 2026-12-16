@@ -103,6 +103,17 @@ impl Regions {
     /// One observed component can satisfy at most one required occurrence.
     /// A full match accounts for exactly as many pixels as the source template.
     pub fn locate(&self, frames: &[&[u8]]) -> Result<Vec<Region>, String> {
+        self.locate_changes(frames, false)
+    }
+
+    // Relaxed matches must include a selected component whose final colors
+    // are all new. A nearby strict match can merge with a returning pixel
+    // and disappear from the final set of shapes.
+    pub(super) fn locate_changes(
+        &self,
+        frames: &[&[u8]],
+        allow_returns: bool,
+    ) -> Result<Vec<Region>, String> {
         let end = validate(frames)?;
         if frames.iter().any(|f| f.iter().any(|&v| v >= 64)) {
             return Err("invalid Beacon palette index".into());
@@ -110,22 +121,30 @@ impl Regions {
         if end == 0 {
             return Ok(vec![]); // No preceding observation to establish a change.
         }
+        let start = if allow_returns { end - 1 } else { 0 };
         let mask = frames[end]
             .iter()
             .enumerate()
-            .map(|(i, &color)| present(frames, end, (i, color)).then_some(color))
+            .map(|(i, &color)| present(&frames[start..], end - start, (i, color)).then_some(color))
             .collect();
         let mut remaining = self.required.clone();
         let mut found = vec![];
+        let mut anchored = !allow_returns;
         components(mask, |pattern, region| {
             if let Some(n) = remaining.get_mut(&pattern) {
                 if *n > 0 {
                     *n -= 1;
+                    let origin = region.bounds[1] * WIDTH + region.bounds[0];
+                    anchored = anchored
+                        || pattern.iter().all(|&(offset, _)| {
+                            let i = origin + offset;
+                            present(frames, end, (i, frames[end][i]))
+                        });
                     found.push(region);
                 }
             }
         });
-        Ok(found)
+        Ok(if anchored { found } else { vec![] })
     }
 }
 
