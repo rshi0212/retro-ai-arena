@@ -365,6 +365,7 @@ jobs:
         shell: bash
         run: sh tests/paired.sh target/rae beacon | tee target/beacon.log
       - run: cargo test --frozen -p arena-training
+      - run: cargo build --frozen -p arena-studio
       - name: Verify formatting
         if: always()
         run: cargo fmt --all -- --check

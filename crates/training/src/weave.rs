@@ -301,7 +301,11 @@ mod tests {
     fn only_confirmed_self_loops_can_pause_and_never_export() {
         let sample = |keys: &[u8]| {
             let mut ram = vec![0; RAM_BYTES];
-            ram[7] = keys.iter().copied().find(|&k| k == 1 || k == 2).unwrap_or(0);
+            ram[7] = keys
+                .iter()
+                .copied()
+                .find(|&k| k == 1 || k == 2)
+                .unwrap_or(0);
             Ok(ram)
         };
         let limited = until_candidate(&[], None, 71, sample, |_, _| panic!()).unwrap();
