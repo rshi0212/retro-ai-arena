@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rally · 双人回球实验 | Retro AI Arena</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1729;color:#edf4ff;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1060px,94%);margin:auto;padding:25px 0}section{background:#15273e;border:1px solid #304761;border-radius:15px;padding:20px;margin:16px 0}
+small,a,.mint,h1 span{color:#73efca}small{font:bold 13px monospace;letter-spacing:2px}
+h1,h2,h3,p{margin:6px 0 12px}h1{font-size:clamp(25px,4vw,38px)}h2{font-size:20px}
+p,footer{color:#b5c8dd}b,.peach{color:#ffbf85}
+button,select{font:inherit;color:inherit;padding:7px 11px;max-width:100%;border:1px solid #4d667f;background:#0b1b30;border-radius:7px;cursor:pointer}
+button:hover,select:hover{border-color:#73efca}button:disabled{opacity:.48}
+.row,.seek,.score{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.row{margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1.05fr 1fr;gap:24px}.grid>*{min-width:0}
+canvas{width:100%;display:block;image-rendering:pixelated;border-radius:6px;background:#091326}
+.seek{margin:10px 0;flex-wrap:nowrap}input{min-width:0;flex:1;accent-color:#73efca}
+.score{justify-content:space-between;padding:14px;background:#0d1c30;border-radius:9px;font-weight:700;font-size:17px}
+#score{font:bold 30px monospace}.stat{padding:10px 0;border-bottom:1px solid #304761}
+#events{display:flex;flex-wrap:wrap;gap:6px}#events button{font-size:13px;padding:5px 7px}
+#events button[aria-pressed=true]{border-color:#ffbf85}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:right;border-bottom:1px solid #304761}
+th{font-size:14px;color:#b5c8dd}td:first-child,th:first-child{text-align:left}tr.current{background:#193c4c}
+@media(max-width:750px){.grid{grid-template-columns:1fr;gap:5px}section{padding:13px}body{font-size:14px}th,td{padding:6px 2px;font-size:13px}.score{font-size:15px}#score{font-size:23px}.seek button{padding:6px}}
+</style>
+<main>
+<small>RETRO AI ARENA　 /　 27</small>
+<h1><span>Rally</span>　预测落点，还是追着球跑？</h1>
+<p>两款开源 NES 游戏，40 场双手柄实测。控制器只看画面，赛后从头重放两边的输入核对结果。</p>
+<section>
+<div class="row">
+<select id="game" aria-label="游戏"><option value="tennis">8-Bit Table Tennis</option><option value="pong">Pong</option></select>
+<select id="delay" aria-label="观察间隔"></select><select id="match" aria-label="左右策略"></select>
+</div>
+<div class="grid">
+<div>
+<canvas id="court" width="256" height="240" aria-label="双人对战实测画面"></canvas>
+<div class="seek"><button id="back">−4</button><input id="frame" aria-label="回放帧" type="range" min="4" max="360" step="4"><button id="next">+4</button><output id="counter"></output></div>
+<p>实测前 360 帧，每 4 帧采样一次。画面内比分对应当前时刻。</p>
+</div>
+<div>
+<h2>1,500 帧结束时</h2>
+<div class="score"><span class="mint" id="p1"></span><span id="score"></span><span id="p2" class="peach"></span></div>
+<div class="stat" id="streak"></div>
+<h3>当前画面之前的最近一次决策</h3>
+<div id="reading"></div><div id="left" class="stat"></div><div id="right" class="stat"></div>
+<h3>前 360 帧的回球与失分</h3><div id="events"></div>
+<p id="note"></p>
+<a id="source" target="_blank" rel="noreferrer">查看上游版本 ↗</a>
+</div>
+</div>
+</section>
+<section>
+<h2>同一观察间隔的 5 组对照</h2>
+<table><thead><tr><th>左 / 右</th><th>比分</th><th>回球数<br>左 / 右</th><th>最长连续<br>回球</th></tr></thead><tbody id="results"></tbody></table>
+<p id="comparison"></p>
+</section>
+<footer>两边每次同时观察，决定上下方向和按住时长。预测策略用相邻两次球心位置估计速度，计算来球在边界反弹后的落点。球场范围、颜色与球拍速度按游戏预先配置。双方都接住时比分保持不变。每场固定时长，未按整局胜负排名。</footer>
+</main>
+<script id="rally" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),data=JSON.parse($('rally').textContent);
+const words={Predict:'预测',Follow:'追球',Idle:'静止'},codes='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const colors=data.colors.map(s=>s.match(/../g).map(x=>parseInt(x,16)));
+const game=$('game'),delay=$('delay'),match=$('match'),slider=$('frame');
+const ctx=$('court').getContext('2d'),pixels=ctx.createImageData(256,240);
+const names=r=>r.policy.map(k=>words[k]).join(' / ');
+let run;
+for(const n of [4,12,24,36])delay.add(new Option('每 '+n+' 帧观察',n));
+data.runs.slice(0,5).forEach((r,i)=>match.add(new Option(names(r),i)));
+function seek(value){
+ slider.value=value;
+ const n=+slider.value;
+ $('counter').textContent=n+' / 360';
+ $('back').disabled=n===4;$('next').disabled=n===360;
+ for(let i=0;i<n/4;i++){
+  for(const [start,chars] of run.pictures[i]){
+   let pos=start*4;
+   for(const ch of chars){
+    const rgb=colors[codes.indexOf(ch)];
+    pixels.data[pos++]=rgb[0];pixels.data[pos++]=rgb[1];pixels.data[pos++]=rgb[2];pixels.data[pos++]=255;
+   }
+  }
+ }
+ ctx.putImageData(pixels,0,0);
+ const [t,ball,pads,targets,moves]=run.decisions[Math.floor((n-1)/run.interval)];
+ $('reading').textContent='观察第 '+t+' 帧 · '+(ball?'球心 ('+ball.join(', ')+')':'未定位球心');
+ ['left','right'].forEach((id,i)=>{
+  const f=moves[i],count=Math.min(Math.abs(f),run.interval);
+  $(id).textContent=(i?'右':'左')+'拍 Y '+(pads[i]??'—')+' → '+(targets[i]??'—')+' · '+(count?(f>0?'下':'上')+' '+count+' 帧':'不移动');
+ });
+ for(const b of $('events').children)b.setAttribute('aria-pressed',Math.ceil(+b.value/4)*4===n);
+}
+function loadMatch(){
+ const rows=data.runs.filter(x=>x.game===game.value&&x.interval===+delay.value);
+ run=rows[+match.value];
+ $('source').href=data.sources[game.value].source;
+ $('p1').textContent='左 · '+words[run.policy[0]];$('p2').textContent=words[run.policy[1]]+' · 右';
+ $('score').textContent=run.score.join(' ∶ ');
+ $('streak').textContent='左 / 右回球 '+run.returns.join(' / ')+'　最长连续 '+run.longest+' 次';
+ $('events').replaceChildren();
+ for(const [t,kind,side] of run.events){
+  if(t>360)break;
+  const b=document.createElement('button');b.value=t;b.textContent=t+' · '+(side?'右':'左')+(kind==='miss'?'失分':'回球');
+  b.className=kind==='miss'?'peach':'mint';b.onclick=()=>seek(Math.ceil(t/4)*4);$('events').append(b);
+ }
+ $('note').textContent=data.sources[game.value].mode+' · 点击事件跳到事后首个采样点。';
+ $('results').replaceChildren();
+ for(const r of rows){
+  const tr=$('results').insertRow();if(r===run)tr.className='current';
+  for(const value of [names(r),r.score.join(' ∶ '),r.returns.join(' / '),r.longest])tr.insertCell().textContent=value;
+ }
+ const p=rows[3].score[0]+rows[4].score[1],f=rows[3].score[1]+rows[4].score[0];
+ $('comparison').textContent='后两场互换左右位置，预测策略累计得 '+p+' 分，追球策略累计得 '+f+' 分。';
+ seek(+$('events').firstElementChild?.value?Math.ceil(+$('events').firstElementChild.value/4)*4:4);
+}
+game.onchange=delay.onchange=match.onchange=loadMatch;
+slider.oninput=()=>seek(+slider.value);
+$('back').onclick=()=>seek(+slider.value-4);$('next').onclick=()=>seek(+slider.value+4);
+delay.value=36;match.value=4;loadMatch();
+</script>
+</html>

@@ -4,11 +4,11 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **第二十六轮 · 从画面学习按键时长和移动距离**
+> **第二十七轮 · 双手柄视觉对战**
 >
-> Tracker 在 21 个开源 NES 样本中找到 5 个可重复控制局部移动的样本。限定在通过验证的 6 个轴上，自动选择时长或短按次数命中 36/36 个位移目标，固定按 6 帧命中 9/36。该实验测量短程移动，不评估通关。
+> Rally 在两款开源 NES 球拍游戏中测试静止、追球、预测三种策略。16 场交换位置的直接对战里，预测策略累计得 25 分，追球得 5 分。每场观察 1,500 帧，赛后冷启动复核输入和比分。
 
-**[运行第二十六轮 Tracker](docs/twenty-sixth-round.md) · [运行第二十五轮开源游戏测试和 Cascade](docs/twenty-fifth-round.md) · [运行第二十四轮 Prism 实验](docs/twenty-fourth-round.md) · [运行第二十三轮 Pivot 实验](docs/twenty-third-round.md) · [运行第二十二轮 Horizon 实验](docs/twenty-second-round.md) · [运行第二十一轮 Crosscheck 实验](docs/twenty-first-round.md) · [运行第二十轮 Context 实验](docs/twentieth-round.md) · [运行第十九轮 Fusion 实验](docs/nineteenth-round.md) · [运行第十八轮跨游戏对照](docs/eighteenth-round.md) · [运行第十七轮提前停止实验](docs/seventeenth-round.md) · [运行第十六轮策略对照](docs/sixteenth-round.md) · [运行第十五轮断点续跑](docs/fifteenth-round.md) · [复现第十四轮快照对照](docs/fourteenth-round.md) · [复现第十三轮混合输入和模型轮换](docs/thirteenth-round.md) · [复现第十二轮时机实验](docs/twelfth-round.md) · [运行第十一轮组合键对照](docs/eleventh-round.md) · [复现第十轮按键实验](docs/tenth-round.md) · [复现第九轮双模型对照](docs/ninth-round.md) · [复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[运行第二十七轮 Rally](docs/twenty-seventh-round.md) · [运行第二十六轮 Tracker](docs/twenty-sixth-round.md) · [运行第二十五轮开源游戏测试和 Cascade](docs/twenty-fifth-round.md) · [运行第二十四轮 Prism 实验](docs/twenty-fourth-round.md) · [运行第二十三轮 Pivot 实验](docs/twenty-third-round.md) · [运行第二十二轮 Horizon 实验](docs/twenty-second-round.md) · [运行第二十一轮 Crosscheck 实验](docs/twenty-first-round.md) · [运行第二十轮 Context 实验](docs/twentieth-round.md) · [运行第十九轮 Fusion 实验](docs/nineteenth-round.md) · [运行第十八轮跨游戏对照](docs/eighteenth-round.md) · [运行第十七轮提前停止实验](docs/seventeenth-round.md) · [运行第十六轮策略对照](docs/sixteenth-round.md) · [运行第十五轮断点续跑](docs/fifteenth-round.md) · [复现第十四轮快照对照](docs/fourteenth-round.md) · [复现第十三轮混合输入和模型轮换](docs/thirteenth-round.md) · [复现第十二轮时机实验](docs/twelfth-round.md) · [运行第十一轮组合键对照](docs/eleventh-round.md) · [复现第十轮按键实验](docs/tenth-round.md) · [复现第九轮双模型对照](docs/ninth-round.md) · [复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --locked` 可单独构建本项目。
 

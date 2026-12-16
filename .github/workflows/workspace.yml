@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  RAE_REVISION: 82f8dfd57dcd6ec47865b10e30e555fa066af817
+  RAE_REVISION: 2e1483652c116cb2d922f0ef6ea01aff2d11d884
 
 jobs:
   build:
@@ -581,5 +581,22 @@ jobs:
         with:
           name: Retro-AI-Arena-Tracker
           path: target/tracker/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Play visual controllers on both ports and independently replay the inputs
+        run: |
+          cargo fetch --locked
+          rustfmt --edition 2021 --check tests/rally.rs
+          python3 examples/rally.py prepare target/homebrew-cache target/rally-input
+          RALLY_DIR=target/rally-input sh tests/paired.sh target/rae rally > target/rally.log
+          python3 examples/rally.py export target/rally-input target/rally.log target/rally
+          echo 'd3baa36c108729170bf3454b72601a7b865a4d9c64321e4335ca908e35068d25  target/rally/Rally.json' | sha256sum -c -
+          python3 tests/browser_smoke.py target/rally/Rally.html rally
+          sha256sum target/rally/*
+      - name: Publish Rally decisions, score events and sampled replays
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Rally
+          path: target/rally/
           if-no-files-found: error
           retention-days: 30

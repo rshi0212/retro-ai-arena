@@ -24,6 +24,24 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('rally')) {
+        const select=(el,n)=>{el.value=n;el.dispatchEvent(new Event('change'))};
+        const image=()=>get('court').toDataURL();
+        check(get('results').rows.length===5 && get('events').children.length===3,'Rally schedule');
+        check(get('score').textContent==='1 ∶ 3' && get('right').textContent.includes('178'),'locked score and target');
+        const before=image();
+        get('events').children[1].click();
+        check(+get('frame').value===176 && image()!==before,'Rally seek to miss');
+        get('events').children[0].click();
+        check(image()===before,'Rally reconstruct earlier frame');
+        get('next').click();get('back').click();
+        check(+get('frame').value===60,'Rally step');
+        select(get('game'),'pong');select(get('delay'),12);select(get('match'),2);
+        check(get('streak').textContent.includes('14 次'),'Pong rally');
+        check(get('comparison').textContent.includes('5 分'),'Pong mirror');
+        check(doc.documentElement.scrollWidth<=width,'Rally phone overflow '+width);
+        frame.remove();continue;
+      }
       if (get('tracker')) {
         const game=get('game'),axis=get('axis');
         const select=(s,i)=>{s.value=i;s.dispatchEvent(new Event('change'))};
@@ -835,7 +853,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["tracker"]:
+    if sys.argv[2:] == ["rally"]:
+        assert 'id="rally"' in Path(sys.argv[1]).read_text()
+        print("Rally UI passed seven widths, both courts, mirrored scores and reversible seeking")
+    elif sys.argv[2:] == ["tracker"]:
         assert 'id="tracker"' in Path(sys.argv[1]).read_text()
         print("Tracker UI passed seven widths, 21 records, both axes, overlays and aligned idle controls")
     elif sys.argv[2:] == ["homebrew"]:
