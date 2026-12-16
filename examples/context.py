@@ -64,6 +64,8 @@ def export(log, goal, out):
     assert digest == "5fe9003c8304e0bd87f7e3ed65b29bf3c8c22dbf36e9feebc9378b99265146ff"
     model = encode(["context/1", digest, len(ids), training.pop("rows")])
     for row in rows:
+        keys, hit, decision = row["padded"]
+        assert len(keys) == 6 and keys[:4] == [0] * 4 and hit and decision == "conflict"
         for style in STYLES:
             verify(row[style], row["full"])
     out.mkdir(parents=True, exist_ok=False)

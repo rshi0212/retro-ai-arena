@@ -24,6 +24,52 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('context-study')) {
+        const d=JSON.parse(get('context-study').textContent);
+        const group=get('style'), map=get('map'), slider=get('frame');
+        check(map.children.length===224 && d.rows.length===224 && group.value==='copy','Context cohort');
+        check(get('limit').textContent.includes('55 / 224'),'visible counterexample');
+        const images=async (style,delta)=>{
+          const imgs=[get('win'),get('loss')];
+          await Promise.all(imgs.map(img=>img.complete ? null : new Promise(resolve=>{
+            img.onload=img.onerror=resolve;
+          })));
+          for(const [j,s] of ['clean',style].entries()){
+            const clip=d.demo[s], img=imgs[j];
+            check(img.naturalWidth===256 && img.naturalHeight===240 &&
+              img.src.endsWith(clip.frames[clip.route.length-1+delta]),'aligned replays');
+          }
+          check(doc.documentElement.scrollWidth<=width,'Context overflow '+width);
+        };
+        for(const b of get('scenarios').children){
+          b.click();
+          check(group.value===b.value && +slider.value===0,'condition');
+          await images(b.value,0);
+          check((get('win').src===get('loss').src)===(b.value!=='badge'),'identical endpoint');
+          get('prior').click();
+          await images(b.value,-1);
+          check((get('win').src===get('loss').src)===(b.value==='twin'),'distinguishing history');
+          slider.value=slider.min;slider.dispatchEvent(new Event('input'));
+          check(get('prev').disabled,'first aligned frame');
+          get('end').click();get('next').click();get('next').click();
+          check(get('next').disabled,'released frames');
+          await images(b.value,2);
+        }
+        for(const [index,s] of d.styles.entries()){
+          group.value=s;group.dispatchEvent(new Event('change'));
+          check(map.querySelectorAll('.saved').length===([0,90,90,0][index]),'corrected losses');
+          check(map.querySelectorAll('.missed').length===(s==='twin'?55:0),'unresolved losses');
+          check(get('cards').lastChild.querySelector('b').textContent===(s==='twin'?'224':'0')+' / 224','audit');
+          for(const i of [0,1,223]){
+            map.children[i].click();
+            const row=d.rows[i];
+            check(get('one').textContent.includes('Relay '+row[0]) &&
+              get('one').textContent.includes('Context 第 '+row[index+1][1][1]+' 次'),'per-case probes');
+          }
+          check(doc.documentElement.scrollWidth<=width,'Context map overflow '+width);
+        }
+        frame.remove();continue;
+      }
       if (get('fusion')) {
         const d=JSON.parse(get('fusion').textContent);
         const slider=get('frame');
@@ -563,7 +609,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["fusion"]:
+    if sys.argv[2:] == ["context"]:
+        assert 'id="context-study"' in Path(sys.argv[1]).read_text()
+        print("Context UI passed: seven widths, aligned video, 224 variants, four conditions and ambiguity")
+    elif sys.argv[2:] == ["fusion"]:
         assert 'id="fusion"' in Path(sys.argv[1]).read_text()
         print("Fusion UI passed: seven widths, six routes, controls, interventions and group totals")
     elif sys.argv[2:] == ["regions"]:

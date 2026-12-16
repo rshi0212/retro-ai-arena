@@ -158,6 +158,38 @@ fn search(
            "visual_frames":visual,"control_frames":control,"stop":graph.stop})
 }
 
+// Outside the costed searches, control for the short length of a second-lock
+// failure. Match both duration and final screen to a clean winning route.
+fn padded_loss(id: u8, graph: &Graph, regions: &Regions, model: &Model) -> Value {
+    let routes: Vec<_> = graph
+        .sinks()
+        .into_iter()
+        .map(|i| &graph.nodes[i].route)
+        .collect();
+    let short = routes.iter().find(|r| r.len() == 2).unwrap();
+    let longest = routes.iter().map(|r| r.len()).max().unwrap();
+    let mut keys = vec![0; longest - short.len()];
+    keys.extend_from_slice(short);
+    let original = Game::Relay.image(id);
+    let image = artwork(id, "copy");
+    let expected = replay(&original, &keys, None);
+    let c = check(&image, &keys, regions, expected.last().unwrap());
+    let decision = model.predict(&c.scene.unwrap());
+
+    assert!(!judge(Game::Relay, id, &keys));
+    let winner = routes
+        .into_iter()
+        .find(|r| judge(Game::Relay, id, r))
+        .unwrap();
+    assert_eq!(winner.len(), keys.len());
+    let (mut a, mut b) = (vec![], vec![]);
+    replay(&original, winner, Some(&mut a));
+    replay(&image, &keys, Some(&mut b));
+    assert_eq!(a.last(), b.last());
+    assert_ne!(a[longest - 2], b[longest - 2]);
+    json!([keys, c.matched, decision.status])
+}
+
 fn main() {
     let bytes = fs::read(std::env::var("BEACON_GOAL").unwrap()).unwrap();
     let (version, n, points): (String, usize, Points) = serde_json::from_slice(&bytes).unwrap();
@@ -192,6 +224,7 @@ fn main() {
                 fs::write(dir.join(format!("{style}-{id}.nes")), image).unwrap();
             }
         }
+        data["padded"] = padded_loss(id, &graph, &regions, &model);
         println!("Context {data}");
     }
 }
