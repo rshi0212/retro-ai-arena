@@ -17,7 +17,7 @@ use std::{
     path::Path,
 };
 
-const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json] [--policy collect|online|frozen [--load-policy FILE] [--save-policy NEW.json]] [--goal FILE [--finish-map]] [--memory DIR [--verify-memory]]";
+const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json] [--policy collect|online|frozen [--load-policy FILE] [--save-policy NEW.json]] [--goal FILE [--goal-mode exact|regions] [--finish-map]] [--memory DIR [--verify-memory]]";
 
 fn review(host: &Path, cart: &Path, sha: &str, route: &[u8]) -> Result<Value, String> {
     let a = trial(host, cart, route, 1)?;
@@ -47,6 +47,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut seen = BTreeSet::new();
     let mut prior: Vec<Vec<u8>> = vec![];
     let mut goal = None;
+    let mut goal_mode = "exact";
     let mut directory = None;
     let mut save = None;
     let mut policy = None;
@@ -66,6 +67,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         match flag.as_str() {
             "--singles" | "--verify-memory" | "--finish-map" => (),
             "--goal" => goal = Some(Path::new(next()?)),
+            "--goal-mode" => goal_mode = next()?.as_str(),
             "--policy" => policy = Some(next()?.as_str()),
             "--load-policy" => input = Some(Path::new(next()?)),
             "--save-policy" => output = Some(Path::new(next()?)),
@@ -88,7 +90,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let singles = seen.contains("--singles");
     if !matches!(engine, "cold" | "session" | "snapshot")
-        || goal.is_none() && seen.contains("--finish-map")
+        || !matches!(goal_mode, "exact" | "regions")
+        || goal.is_none() && (seen.contains("--finish-map") || seen.contains("--goal-mode"))
         || goal.is_some() && (singles || output.is_some() || save.is_some())
         || directory.is_none() && seen.contains("--verify-memory")
         || !matches!(policy, None | Some("collect" | "online" | "frozen"))
@@ -112,7 +115,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         Some(mode) => format!("weave/1/stride/1/{mode}/{digest}"),
     };
     let mut gate = goal
-        .map(|path| Gate::open(path, seen.contains("--finish-map")))
+        .map(|path| Gate::open(path, seen.contains("--finish-map"), goal_mode == "regions"))
         .transpose()?;
     if let Some(g) = &gate {
         version.push('/');

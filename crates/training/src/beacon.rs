@@ -1,6 +1,8 @@
 //! Beacon learns a stable end-of-route image change across examples.
 //! Training examples are selected by graph structure, never judge feedback.
 //! A match is a hypothesis. A visually identical loss remains ambiguous.
+pub mod regions;
+
 pub const PIXELS: usize = 256 * 240;
 pub const HOLD: usize = 2;
 pub const MAX_EXAMPLES: usize = 64;

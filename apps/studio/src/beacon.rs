@@ -3,6 +3,7 @@
 use crate::recall::Probes;
 use crate::survey::{fingerprint, trial};
 use arena_protocol::RAM_BYTES;
+use arena_training::beacon::regions::{Region, Regions};
 use arena_training::beacon::{Learner, Points, Template, HOLD, MAX_EXAMPLES};
 use arena_training::weave::{explore, Graph, MAX_TRIALS};
 use ring::digest::{digest, SHA256};
@@ -95,12 +96,20 @@ pub fn train(args: &[String]) -> Result<(), String> {
 
 pub struct Gate {
     goal: Template,
+    regions: Option<Regions>,
     finish_map: bool,
-    checks: Vec<(Vec<u8>, usize, usize)>,
+    checks: Vec<Check>,
+}
+
+struct Check {
+    route: Vec<u8>,
+    at: usize,
+    support: usize,
+    found: Vec<Region>,
 }
 
 impl Gate {
-    pub fn open(path: &Path, finish_map: bool) -> Result<Self, String> {
+    pub fn open(path: &Path, finish_map: bool, regions: bool) -> Result<Self, String> {
         let mut bytes = vec![];
         File::open(path)
             .and_then(|f| f.take(LIMIT + 1).read_to_end(&mut bytes))
@@ -113,15 +122,22 @@ impl Gate {
         if version != FORMAT {
             return Err("unknown Beacon version".into());
         }
+        let goal = Template::new(n, points)?;
         Ok(Self {
-            goal: Template::new(n, points)?,
+            regions: regions.then(|| Regions::new(&goal)).transpose()?,
+            goal,
             finish_map,
             checks: vec![],
         })
     }
 
     pub fn identity(&self) -> String {
-        format!("{FORMAT}/{}", checksum(&self.goal))
+        let suffix = if self.regions.is_some() {
+            "/regions/1"
+        } else {
+            ""
+        };
+        format!("{FORMAT}/{}{suffix}", checksum(&self.goal))
     }
 
     pub fn check(
@@ -132,8 +148,19 @@ impl Gate {
         at: usize,
     ) -> Result<bool, String> {
         let samples = watch(host, cart, route)?;
-        let support = self.goal.support(&pixels(&samples))?;
-        self.checks.push((route.to_vec(), at, support));
+        let frames = pixels(&samples);
+        let (support, found) = if let Some(regions) = &self.regions {
+            let found = regions.locate(&frames)?;
+            (found.iter().map(|r| r.pixels).sum(), found)
+        } else {
+            (self.goal.support(&frames)?, vec![])
+        };
+        self.checks.push(Check {
+            route: route.to_vec(),
+            at,
+            support,
+            found,
+        });
         Ok(!self.finish_map && support == self.goal.points().len())
     }
 
@@ -141,15 +168,23 @@ impl Gate {
         let mut checks = vec![];
         let mut frames = 0;
         let mut selected = None;
-        for (route, at, score) in &self.checks {
+        for check in &self.checks {
             let i = graph
                 .nodes
                 .iter()
-                .position(|n| n.route == *route)
+                .position(|n| n.route == check.route)
                 .ok_or("missing Beacon node")?;
-            let matched = *score == self.goal.points().len();
-            frames += route.len() + HOLD;
-            checks.push(json!({"node":i,"at":at,"support":score,"matched":matched}));
+            let matched = check.support == self.goal.points().len();
+            frames += check.route.len() + HOLD;
+            let mut row = json!({"node":i,"at":check.at,"support":check.support,"matched":matched});
+            if self.regions.is_some() {
+                row["regions"] = check
+                    .found
+                    .iter()
+                    .map(|r| json!({"bounds":r.bounds, "pixels":r.pixels}))
+                    .collect();
+            }
+            checks.push(row);
             if matched && !self.finish_map {
                 selected = Some(i);
             }
@@ -157,10 +192,13 @@ impl Gate {
         if selected.is_some() != (graph.stop == "candidate") {
             return Err("inconsistent Beacon stop".into());
         }
-        let info = json!({"format":FORMAT,"sha256":checksum(&self.goal),
+        let mut info = json!({"format":FORMAT,"sha256":checksum(&self.goal),
             "examples":self.goal.examples(),"points":self.goal.points().len(),
             "finish_map":self.finish_map,"checks":checks,"candidate":selected,
             "visual_frames":frames,"visual_processes":checks.len()});
+        if self.regions.is_some() {
+            info["mode"] = "regions/1".into();
+        }
         Ok((info, selected))
     }
 }
