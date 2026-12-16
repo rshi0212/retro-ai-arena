@@ -24,6 +24,29 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('compass')) {
+        const pick=(id,n)=>{get(id).selectedIndex=n;get(id).dispatchEvent(new Event('change'))};
+        const image=()=>get('action').toDataURL();
+        check(get('game').length===21 && get('choice').length===4,'Compass schedule');
+        const first=image();
+        get('mark').click();
+        check(image()!==first,'Compass boxes');
+        get('mark').click();
+        pick('choice',1);
+        check(image()!==first,'Compass sequence');
+        pick('mode',1);
+        check(get('result').textContent.includes('12'),'Chase single');
+        pick('mode',2);
+        check(get('note').textContent.includes('通过复测'),'delayed check');
+        pick('mode',3);
+        check(get('choice').length>=2 && get('result').textContent.includes('目标'),'route lookup');
+        pick('game',5);
+        check(get('viewer').hidden,'unsupported');
+        pick('game',6);pick('mode',0);
+        check(get('choice').length===16,'grid');
+        check(doc.documentElement.scrollWidth<=width,'Compass overflow '+width);
+        frame.remove();continue;
+      }
       if (get('scout')) {
         const select=(id,n)=>{get(id).value=n;get(id).dispatchEvent(new Event('change'))};
         const image=()=>get('screen').toDataURL();
@@ -870,10 +893,13 @@ with tempfile.TemporaryDirectory() as directory:
                            "--disable-background-networking", "--no-first-run",
                            "--user-data-dir=" + str(tmp / "profile"),
                            "--virtual-time-budget=8000", "--dump-dom", harness.as_uri()],
-                          capture_output=True, text=True, timeout=25)
+                          capture_output=True, text=True, timeout=60)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["scout"]:
+    if sys.argv[2:] == ["compass"]:
+        assert 'id="compass"' in Path(sys.argv[1]).read_text()
+        print("Compass UI passed seven widths, paired input probes, goal selection and grid routes")
+    elif sys.argv[2:] == ["scout"]:
         assert 'id="scout"' in Path(sys.argv[1]).read_text()
         print("Scout UI passed seven widths, both courts, probes, overlays and palette switch")
     elif sys.argv[2:] == ["rally"]:

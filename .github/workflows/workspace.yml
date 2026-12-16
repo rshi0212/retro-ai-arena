@@ -544,7 +544,7 @@ jobs:
   homebrew:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -612,5 +612,19 @@ jobs:
         with:
           name: Retro-AI-Arena-Scout
           path: target/scout/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Verify paired motion estimates and two-action route reuse on 21 NES samples
+        run: |
+          python3 examples/compass.py target/rae/target/release/rae-host target/homebrew-cache target/compass
+          echo 'c51edcfac45333b7184ce3b4b234ea1daa5cfe374e24b06024158d014a7da70d  target/compass/Compass.json' | sha256sum -c -
+          python3 tests/compass_smoke.py target/compass
+          python3 tests/browser_smoke.py target/compass/Compass.html compass
+          sha256sum target/compass/*
+      - name: Publish Compass observations, routes and target comparisons
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Compass
+          path: target/compass/
           if-no-files-found: error
           retention-days: 30

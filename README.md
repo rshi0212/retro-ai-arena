@@ -4,6 +4,10 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
+> **第二十九轮 · Compass 跨类型位移与路线复用**
+>
+> Compass 在 21 个开源 NES 样本中发现 10 个可重复位移的局部图形。更换起步时间后，查找实测路线命中 38 个已见目标中的 36 个，按单步位移相加选键命中 25 个。[查看逐项结果与离线复盘](docs/twenty-ninth-round.md)
+
 > **第二十八轮 · Scout 球场自动标定**
 >
 > 在两款开源 NES 游戏中，Scout 从试按画面测出球拍速度、颜色与球场边界。改变颜色编号后重新标定，8 组自战的逐帧按键全部与原色一致。[查看实验与离线复盘](docs/twenty-eighth-round.md)

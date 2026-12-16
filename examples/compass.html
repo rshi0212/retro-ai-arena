@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compass · 双步位移实验</title>
+<style>
+*{box-sizing:border-box}body{background:#091523;color:#edf5ff;font:15px/1.65 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{width:min(1110px,94%);margin:auto;padding:28px 0}
+small,h1 span,a,b{color:#70eec7}small{font:bold 13px monospace;letter-spacing:2px}
+h1,h2,p{margin:6px 0 12px}h1{font-size:clamp(23px,4vw,34px)}p,footer{color:#b4c7dd}h2{font-size:18px}
+.layout{display:grid;grid-template-columns:2.35fr 1fr;gap:16px}section,aside{min-width:0;background:#13253b;border-radius:14px;padding:20px;border:1px solid #294560}
+button,select{font:inherit;border:1px solid #48617e;border-radius:6px;padding:7px 11px;color:inherit;background:#0f2035;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:#74f3c9}button[aria-pressed=true]{background:#78ecca;color:#102038;font-weight:650}
+.row,.screens{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.screens{flex-wrap:nowrap;margin:16px 0}
+figure{margin:0;min-width:0;flex:1}canvas{width:100%;display:block;image-rendering:pixelated;border-radius:5px}
+figcaption{font-size:14px;margin-bottom:6px}strong{color:#ffbf83}
+#result{padding:12px;background:#09192c;border-radius:8px;margin-top:14px;font-size:16px;overflow-wrap:anywhere}
+#list{display:grid;max-height:620px;gap:6px;overflow:auto}#list button{text-align:left}#list span{display:block;opacity:.85;font-size:13px}
+footer{margin:15px 0;font-size:14px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}aside,section{padding:12px}#list{max-height:310px}.screens{gap:6px}body{font-size:14px}}
+</style>
+<main>
+<small>RETRO AI ARENA　 /　29</small>
+<h1><span>Compass</span>　两步能走多远？</h1>
+<p id="summary"></p>
+<div class="layout"><section>
+<div class="row"><select id="game" aria-label="游戏"></select><a id="source" target="_blank" rel="noreferrer">上游源码 ↗</a></div>
+<p id="meta"></p>
+<div id="viewer">
+<div class="row"><select id="mode" aria-label="实验"><option>连续两步</option><option>单步试按</option><option>延后复测</option><option>目标选键</option></select>
+<select id="choice" aria-label="按键序列"></select><label><input type="checkbox" id="mark" checked> 定位框</label></div>
+<div class="screens"><figure><figcaption>同期空输入</figcaption><canvas id="idle" width="256" height="240"></canvas></figure>
+<figure><figcaption id="title"></figcaption><canvas id="action" width="256" height="240"></canvas></figure></div>
+<div id="result" aria-live="polite"></div>
+<p id="note"></p>
+</div>
+</section><aside><h2>全部测试样本</h2><div id="list"></div></aside></div>
+<footer>位移单位为像素，向右、向下为正。两步预测直接相加，横纵误差绝对值之和不超过 2 算命中。全屏匹配不唯一时，若两次试按有共同不变的坐标轴，则限于该坐标附近 4 像素重试。仍无法定位计为未命中。图形可能是光标，实验未判断角色身份、得分或通关。</footer>
+</main>
+<script id="compass" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),data=JSON.parse($('compass').textContent);
+const colors=data.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16))),codes='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const key={16:'上',32:'下',64:'左',128:'右'},vec=v=>v?'('+v.join(', ')+')':'无法定位';
+const last=g=>g.attempts.at(-1),routes=g=>last(g)?.routes||[],hits=a=>a.filter(t=>t.hit).length;
+const choices=g=>last(g)?.choices||[];
+const tests=data.games.flatMap(choices),wins=p=>hits(tests.filter(t=>t.policy===p));
+const all=data.games.flatMap(routes),trials=data.games.flatMap(g=>last(g)?.trials||[]);
+$('summary').textContent=data.games.length+' 个样本　 /　'+data.games.filter(g=>routes(g).length).length+' 个检出位移　 /　单步复测 '+hits(trials)+' / '+trials.length+'　 /　两步命中 '+hits(all)+' / '+all.length;
+$('summary').textContent+='　 /　目标选键　相加 '+wins('sum')+'，记忆 '+wins('memory')+'，各测 '+tests.length/2+' 个目标';
+let g,items;
+function draw(id,index,box,origin,goal){
+ const ctx=$(id).getContext('2d'),img=ctx.createImageData(256,240),pixels=data.images[index];
+ for(let i=0;i<pixels.length;i++){img.data.set(colors[codes.indexOf(pixels[i])],i*4);img.data[i*4+3]=255}
+ ctx.putImageData(img,0,0);
+ if(!$('mark').checked)return;
+ function rect(pos,color,pad,dash){
+  if(!pos)return;
+  ctx.strokeStyle=color;ctx.setLineDash(dash);
+  ctx.strokeRect(pos[0]-pad+.5,pos[1]-pad+.5,box[2]-box[0]+2*pad,box[3]-box[1]+2*pad);
+ }
+ rect(goal,'#ffb452',4,[3,2]);rect(origin,'#62ffdb',2,[]);
+}
+function render(){
+ const item=items[$('choice').selectedIndex];
+ if(!item)return;
+ if($('mode').selectedIndex===3){
+  const r=routes(g)[item.route],obs=r.test;
+  draw('idle',obs.images[0],r.box,obs.origin);
+  draw('action',obs.images[1],r.box,obs.end,obs.origin?.map((x,i)=>x+item.target[i]));
+  $('title').textContent=r.keys.map(k=>key[k]).join(' → ')+' · '+2*r.time+' 帧';
+  $('result').innerHTML=(item.hit?'<b>命中</b>':'<strong>未命中</strong>')+'　目标 '+vec(item.target)+'　实测 '+vec(obs.delta);
+  $('note').textContent='目标来自延后 4 帧实测的非零位移。相加法按两次单步之和选键，记忆法查找实测路线。此处将起点延后 9 帧，比较两种方法。';
+ }else if($('mode').selectedIndex===0){
+  const r=item,goal=r.origin?.map((x,i)=>x+r.goal[i]);
+  draw('idle',r.images[0],r.box,r.origin);draw('action',r.images[1],r.box,r.end,goal);
+  $('title').textContent=r.keys.map(k=>key[k]).join(' → ')+' · '+2*r.time+' 帧';
+  $('result').innerHTML=(r.hit?'<b>命中</b>':'<strong>未命中</strong>')+'　预测 '+vec(r.goal)+'　实测 '+vec(r.delta);
+  $('note').textContent='绿色实框为匹配位置，橙色虚框为预测位置，可能越出画面。起点延后 4 帧。'+(r.time===8?'每步按住 8 帧，连续输入。':'每步按住 18 帧，再松开 12 帧。');
+ }else{
+  const {trial:t,i}=item,j=$('mode').selectedIndex-1,m=j?t.observed:t.estimate;
+  const v=m?.moves[i].vector,box=m?.box||t.estimate.box;
+  draw('idle',t.images[j][0],box,m?.box);draw('action',t.images[j][i+1],box,v?.map((x,k)=>x+box[k]));
+  $('title').textContent='按'+key[t.keys[i]]+' · 第 '+t.time+' 帧';
+  $('result').textContent='测得位移 '+vec(v)+'　共同变化 '+(m?.pixels??'—')+' 像素';
+  $('note').textContent='分别试按两个键，找出共同改变的区域。复测将起点推迟 4 帧。该组'+(t.hit?'通过':'未通过')+'复测。';
+ }
+}
+function choose(){
+ $('choice').replaceChildren();items=[];
+ if($('mode').selectedIndex===3){
+  items=choices(g);
+  for(const c of items)$('choice').add(new Option(vec(c.target)+' · '+(c.policy==='sum'?'相加':'记忆')+(c.hit?' ✓':' ×')));
+ }else if(!$('mode').selectedIndex){
+  items=routes(g);
+  for(const r of items)$('choice').add(new Option(r.keys.map(k=>key[k]).join(' → ')+(r.hit?' ✓':' ×')));
+ }else{
+  for(const trial of last(g)?.trials||[])for(const i of [0,1]){
+   items.push({trial,i});
+   $('choice').add(new Option(trial.keys.map(k=>key[k]).join('/')+' · '+trial.time+' 帧 · '+key[trial.keys[i]]));
+  }
+ }
+ render();
+}
+function select(index){
+ $('game').selectedIndex=index;g=data.games[index];$('source').href=g.source;
+ const a=routes(g);
+ $('meta').textContent=g.genre+' · '+g.mode+' · '+(a.length?'起点 '+g.attempts.length+' · 两步命中 '+hits(a)+' / '+a.length:g.error||'三个起点均未找到可区分的位移对');
+ $('viewer').hidden=!a.length;
+ $('mode').options[3].disabled=!choices(g).length;
+ if(!choices(g).length && $('mode').selectedIndex===3)$('mode').selectedIndex=0;
+ [...$('list').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+ choose();
+}
+data.games.forEach((game,i)=>{
+ $('game').add(new Option(game.name));
+ const b=document.createElement('button'),s=document.createElement('span'),a=routes(game);
+ b.textContent=game.name;s.textContent=game.genre+' · '+(a.length?hits(a)+' / '+a.length:game.error?'未加载':'未定位');
+ b.append(s);b.onclick=()=>select(i);$('list').append(b);
+});
+$('game').onchange=()=>select($('game').selectedIndex);
+$('mode').onchange=choose;$('choice').onchange=$('mark').onchange=render;
+select(data.games.findIndex(game=>game.name==='Chase'));
+</script>
+</html>
