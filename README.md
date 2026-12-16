@@ -4,11 +4,11 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · 第十三轮开发 · 混合按键与动作迁移**
+> **项目阶段 · 第十四轮开发 · 快照与分支试按**
 >
-> Weave 从匿名 RAM 识别回退点，逐帧尝试单键、双键、保持与松开。复用旧动作后，101 号的通关状态在第 47 次试验出现，独立探索为第 127 次。两者完整搜索均需 352 次。另有 252 次 Tempo 模型选择的位置对照。
+> Rewind 在研究模式复用同一输入前缀的完整 NES 快照。七组 Weave 实验的试按量不变，实际推进从 12,819 帧降至 2,335 帧。三种方式逐次核对原始 RAM，裁判独立冷启动。
 
-**[复现第十三轮混合输入和模型轮换](docs/thirteenth-round.md) · [复现第十二轮时机实验](docs/twelfth-round.md) · [运行第十一轮组合键对照](docs/eleventh-round.md) · [复现第十轮按键实验](docs/tenth-round.md) · [复现第九轮双模型对照](docs/ninth-round.md) · [复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[复现第十四轮快照对照](docs/fourteenth-round.md) · [复现第十三轮混合输入和模型轮换](docs/thirteenth-round.md) · [复现第十二轮时机实验](docs/twelfth-round.md) · [运行第十一轮组合键对照](docs/eleventh-round.md) · [复现第十轮按键实验](docs/tenth-round.md) · [复现第九轮双模型对照](docs/ninth-round.md) · [复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --locked` 可单独构建本项目。
 

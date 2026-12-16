@@ -24,6 +24,48 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('rewind')) {
+        const {cases}=JSON.parse(get('rewind').textContent);
+        const change=(id,i)=>{get(id).selectedIndex=i;get(id).dispatchEvent(new Event('change'))};
+        check(cases.length===7 && get('list').rows.length===7,'snapshot cases');
+        check(get('summary').textContent.includes('2,263'),'probe totals');
+        for(const [i,s] of cases.entries()){
+          change('case',i);
+          check(get('proof').textContent===s.probe_sha256,'RAM proof');
+          check(get('range').max===String(s.trials),'range');
+          check(get('frame').hidden===!s.reviews.length,'unscored control');
+          for(const [j,b] of [...get('metrics').children].entries()){
+            b.click();check(b.getAttribute('aria-pressed')==='true','metric');
+            check(get('bars').children.length===3,'three policies');
+            if(j===1)check(get('bars').lastElementChild.textContent.includes(
+              s.engines.snapshot.cost.advanced.toLocaleString('zh-CN')),'advanced frames');
+          }
+          if(s.finish){
+            get('jump').click();
+            check(get('cells').children.length===s.finish,'route length');
+            check(get('cells').querySelectorAll('.saved').length===s.probes[s.first-1][3],'reused prefix');
+            check(get('range').value===String(s.first),'first visit');
+            check(get('alternative').options.length===35,'siblings');
+            change('alternative',0);
+            check(get('alternative').selectedIndex===0,'alternate key');
+          }else check(get('jump').disabled,'single mask');
+          if(s.reviews.length===2){
+            get('swap').click();check(get('verdict').textContent.includes('失败'),'losing sink');
+            check(get('cells').children.length===1,'failed input');
+            get('swap').click();check(get('verdict').textContent.includes('通关'),'winning sink');
+          }
+          get('range').value=1;get('range').dispatchEvent(new Event('input'));
+          check(get('back').disabled && get('alternative').disabled,'calibration');
+          get('forward').click();check(get('cells').children.length===3,'second calibration');
+          get('back').click();check(get('range').value==='1','previous');
+          get('range').value=s.trials;get('range').dispatchEvent(new Event('input'));
+          check(get('forward').disabled,'end of trace');
+          check(doc.documentElement.scrollWidth<=width,'Rewind overflow '+width);
+        }
+        get('list').rows[0].querySelector('button').click();
+        check(get('case').selectedIndex===0,'table navigation');
+        frame.remove();continue;
+      }
       if (get('weave')) {
         const {sets,rotation}=JSON.parse(get('weave').textContent);
         check(sets.length===7 && get('run').options.length===7,'Weave runs');
@@ -349,7 +391,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["weave"]:
+    if sys.argv[2:] == ["rewind"]:
+        assert 'id="rewind"' in Path(sys.argv[1]).read_text()
+        print("Rewind UI passed: seven widths, seven cases, costs, branches, terminal and controls")
+    elif sys.argv[2:] == ["weave"]:
         assert 'id="weave"' in Path(sys.argv[1]).read_text()
         print("Weave UI passed: seven widths, frames, switches, trap, controls and 252 choices")
     elif sys.argv[2:] == ["tempo"]:

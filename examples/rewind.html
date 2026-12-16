@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rewind · Retro AI Arena</title>
+<style>
+*{box-sizing:border-box}
+:root{--navy:#17182c;--muted:#656782;--violet:#6541ce;--pale:#f0ecff;--line:#e2e3ee;--green:#137662}
+body{background:#f6f6fa;color:var(--navy);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;margin:0;font-variant-numeric:tabular-nums}
+header{background:var(--navy);color:#fff}
+main,nav{max-width:1152px;margin:auto;padding:0 26px}
+nav,.row,.brand,.tray,.choice,.scrub,.legend{display:flex;align-items:center;gap:12px}
+nav{min-height:66px;justify-content:space-between}
+.brand{font-size:20px;letter-spacing:-.5px;font-weight:760}
+.mark{display:flex;align-items:center;gap:3px;transform:skew(-20deg);margin:0 4px 3px 6px}
+.mark i{width:6px;height:24px;background:#c2a3ff;box-shadow:0 5px #8c60ff}
+.mark i:nth-child(2){height:15px;background:#57ebcb;box-shadow:0 5px #179f95}
+h1,h2,p,h3,figure{margin:0}h1{font-size:clamp(27px,3.2vw,36px);letter-spacing:-1px;font-weight:790}h2{font-size:19px}p,small{color:var(--muted)}small{font-size:13px}p{font-size:14px}
+button,select{color:inherit;font:600 14px/1.4 system-ui;cursor:pointer;padding:9px 13px;background:white;border:1px solid #dcddeb;border-radius:9px;min-height:39px;max-width:100%}
+button:disabled{opacity:.42;cursor:default}button:hover:enabled,select:hover{color:var(--violet);border-color:var(--violet)}
+:focus-visible{outline:3px solid #947bf8;outline-offset:2px}
+nav button{white-space:nowrap;background:none;border-color:#555770;color:white}
+nav button:hover:enabled{color:white;background:#373954}
+.row{justify-content:space-between;flex-wrap:wrap}
+.hero{padding:25px 0 20px}
+.hero select{min-width:230px}
+.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(295px,1fr);gap:18px}
+.card,.dark{border:1px solid var(--line);border-radius:17px;background:white;min-width:0;padding:22px 25px}
+.card{box-shadow:0 3px 10px #21183f04}
+.dark{background:#101026;color:#f5f2ff;border-color:#17162e;display:flex;flex-direction:column;justify-content:space-between}
+.dark p,.dark small{color:#bdbed5}
+.dark img{width:min(100%,256px);height:auto;image-rendering:pixelated;display:block;margin:auto}
+.dark figure{margin:13px auto;display:grid;place-items:center;background:#08091c;border-radius:10px;min-height:204px;width:100%;overflow:hidden}
+.dark #empty{padding:22px}
+.dark button{background:#2d2e50;border-color:#4e4e6f;color:#f3f0ff;font-size:13px;min-height:34px;padding:6px 10px}
+.dark button:hover:enabled{color:white;border-color:#a699fa}
+#verdict{font-weight:680;color:#83e3c7}
+#verdict.miss{color:#ffbc88}
+.choice{gap:2px;background:#f1f1f6;padding:3px;border-radius:9px}
+.choice button{min-height:32px;padding:5px 10px;background:none;color:var(--muted);border:0;font-size:13px}
+.choice button[aria-pressed=true]{color:var(--violet);background:white;box-shadow:0 1px 4px #15132817}
+#numbers{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:16px 0}
+#numbers b{display:block;font-size:clamp(25px,3.2vw,36px);line-height:1.3;letter-spacing:-1px;color:var(--violet)}
+#numbers div+div{border-left:1px solid var(--line);padding-left:21px}
+#numbers div+div b{color:var(--green)}
+#bars{display:grid;gap:14px;border-top:1px solid var(--line);padding-top:16px}
+.bar{display:grid;grid-template-columns:100px minmax(0,1fr) 103px;gap:14px;align-items:center;font-size:14px}
+.bar b{text-align:right}
+.track{height:17px;background:#efeff5;border-radius:4px;overflow:hidden}
+.track i{display:block;min-width:2px;height:100%;background:#9396b1;border-radius:4px}
+.bar:nth-child(2) i{background:#8360de}
+.bar:nth-child(3) i{background:#23aa8a}
+#note{margin-top:16px}
+.more{margin-top:18px}
+.legend{font-size:13px;color:var(--muted);gap:16px}
+.legend span::before{display:inline-block;width:10px;height:10px;margin-right:6px;content:"";border-radius:3px;background:#c9bafb}
+.legend span:last-child::before{background:#43c7a5}
+#cells{display:flex;gap:6px;margin:15px 0}
+#cells div{flex:1;min-width:0;background:#d8f6ee;color:#045c4b;border-radius:9px;padding:8px 1px;text-align:center;font:750 17px/1.4 ui-monospace,Consolas,monospace;border-bottom:4px solid #47b99c}
+#cells div.saved{background:var(--pale);border-color:#ad98ef;color:#543da3}
+#cells small{display:block;color:inherit;font-weight:400;font-size:12px}
+.scrub{margin:14px 0}
+.scrub input{flex:1;min-width:45px;accent-color:var(--violet);cursor:pointer}
+.scrub button{padding:6px 11px}
+#jump{background:var(--pale);color:var(--violet);border-color:transparent}
+#ordinal{font:650 14px ui-monospace,monospace;min-width:85px;text-align:center}
+#detail{font-weight:600;color:var(--navy)}
+#result{margin-top:4px}
+#alternative{min-width:130px}
+.table{overflow:auto}table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap;font-size:14px}
+td,th{padding:9px 11px;border-bottom:1px solid #ededf3}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--muted);font-size:13px;font-weight:500}
+td button{padding:2px 0;min-height:26px;border:0;background:transparent;color:var(--violet)}
+tr.sel{background:#f2effd}
+#summary{font-weight:700}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-size:14px;font-weight:600}code{overflow-wrap:anywhere;display:block;color:var(--muted);font:12px/1.6 ui-monospace,monospace}
+details p,details small{display:block;margin-top:10px}
+footer{padding:17px 0 32px;color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1.45fr) minmax(262px,1fr);gap:12px}.card,.dark{padding:18px}.bar{grid-template-columns:88px minmax(0,1fr) 85px;gap:7px;font-size:13px}main,nav{padding:0 16px}.choice button{padding:5px 8px}}
+@media(max-width:720px){.layout{grid-template-columns:minmax(0,1fr)}.hero{padding:17px 0}.hero select{width:100%;min-width:0}.more{margin-top:12px}.dark figure{margin:10px auto}.dark img{width:220px}#cells{gap:4px;flex-wrap:wrap}#cells div{font-size:13px;flex:1 0 47px}#cells small{font-size:10px}.scrub{flex-wrap:wrap;gap:6px}.scrub input{order:5;flex-basis:100%}#jump{margin-left:auto}.legend{gap:9px}#numbers{gap:10px}#numbers div+div{padding-left:12px}}
+@media(max-width:410px){main,nav{padding:0 11px}.card,.dark{padding:14px}.brand{font-size:17px}nav button{font-size:12px;padding:6px 9px}h2{font-size:17px}#cells div{font-size:11px;letter-spacing:-.6px}#numbers small{font-size:12px}.scrub button{padding:5px 8px;font-size:13px}.bar{grid-template-columns:78px minmax(0,1fr) 77px;}#ordinal{min-width:73px;font-size:13px}.choice button{font-size:12px}}
+</style>
+</head>
+<body>
+<header><nav><div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Retro AI Arena</div>
+<button id="save">↓ 导出记录</button></nav></header>
+<main>
+<div class="row hero"><div><h1>Rewind · 快照加速实验</h1><p>在同一组按键上，比较重启进程、重跑路线和复用快照的成本。</p></div>
+<select id="case" aria-label="选择卡带和试验策略"></select></div>
+<div class="layout">
+<section class="card">
+<div class="row"><h2>执行成本</h2><div class="choice" id="metrics">
+<button aria-pressed="true">耗时</button><button aria-pressed="false">执行帧</button><button aria-pressed="false">启动次数</button></div></div>
+<div id="numbers"><div><small>快照相对冷启动提速</small><b id="ratio"></b></div>
+<div><small>复用的输入帧占比</small><b id="percent"></b></div></div>
+<div id="bars"></div><p id="note"></p>
+<details><summary>三次计时与核对记录</summary><div class="table"><table>
+<thead><tr><th>方式</th><th>第 1 次</th><th>第 2 次</th><th>第 3 次</th></tr></thead><tbody id="times"></tbody></table></div>
+<p>表内时间单位为毫秒。每种方式分别排在第一、第二、第三位各一次。逐次核对输入和完整 RAM，并比较整张状态图与冷启动复核画面。</p>
+<small>试验序列 SHA-256</small><code id="proof"></code></details>
+</section>
+<section class="dark"><div class="row"><h2>独立冷启动复核</h2><button id="swap" hidden>查看失败终点</button></div>
+<figure><img id="frame" width="256" alt="从头复跑候选路线的末帧"><p id="empty" hidden>没有找到候选终点</p></figure>
+<div class="row"><span id="verdict"></span><small id="check"></small></div></section>
+</div>
+<section class="card more">
+<div class="row"><h2>这次试按省了几帧？</h2><div class="legend"><span>从快照恢复</span><span>实际执行</span></div></div>
+<div class="scrub"><button id="back" aria-label="上一次试按">←</button>
+<input id="range" type="range" min="1" step="1" aria-label="试按编号">
+<button id="forward" aria-label="下一次试按">→</button><span id="ordinal"></span><button id="jump">跳至首次通关</button></div>
+<div id="cells"></div>
+<div class="row"><div><p id="detail"></p><p id="result"></p></div>
+<label><small>同一位置换键　</small><select id="alternative" aria-label="比较相同前缀的其他按键"></select></label></div>
+</section>
+<section class="card more">
+<div class="row"><h2>七组对照</h2><small>每格取三次运行的中位数</small></div>
+<div class="table"><table>
+<thead><tr><th>实验</th><th>试按次数</th><th>冷启动</th><th>单进程</th><th>快照</th><th>提速</th><th>省去帧数</th></tr></thead>
+<tbody id="list"></tbody><tfoot id="summary"></tfoot></table></div>
+<p style="margin-top:12px">合计按各组中位数求和。各场的三种方式使用相同搜索顺序、预算和裁判。每条候选路线由普通宿主独立冷启动两次。计时包括进程启动、试按、核对和结果输出。</p>
+</section>
+<footer>GitHub Actions · Ubuntu x64 · Rust release 构建。试验只覆盖同一生成器的原创 Weave 卡带。快照在本次研究进程退出时释放，正式比赛不允许使用。</footer>
+</main>
+<script type="application/json" id="rewind">__REPORT__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const report=JSON.parse($('rewind').textContent),cases=report.cases;
+const engines=['cold','session','snapshot'],titles=['每次冷启动','单进程重跑','快照复用'];
+const label=s=>s.profile+' · '+({cold:'独立探索',transfer:'迁移动作',singles:'仅单键'})[s.label];
+const set=(id,t)=>$(id).textContent=t;
+const num=n=>n.toLocaleString('zh-CN');
+const ms=n=>(n/1000).toFixed(1);
+const ratio=(a,b)=>(a/b).toFixed(2)+'×';
+const key=k=>[1,2,4,8,16,32,64,128].flatMap((b,i)=>b&k?[['A','B','Se','St','↑','↓','←','→'][i]]:[]).join('+')||'松开';
+function add(parent,tag,t,c=''){const el=document.createElement(tag);el.textContent=t;el.className=c;parent.append(el);return el}
+let study,metric=0,index=0,trial=0,review=0;
+function showReview(j){
+ review=j;
+ const r=study.reviews[j];
+ $('frame').hidden=!r;$('empty').hidden=!!r;
+ $('swap').hidden=study.reviews.length<2;
+ set('swap',r?.win?'查看失败终点':'查看通关终点');
+ if(r)$('frame').src='data:image/png;base64,'+r.image;else $('frame').removeAttribute('src');
+ set('verdict',!r?'无可复核路线':r.win?'第 '+study.finish+' 帧通关':'第 '+study.paths[r.node].length+' 帧进入失败终点');
+ $('verdict').classList.toggle('miss',!r?.win);
+ set('check',study.states+' 个状态 · '+study.sinks.length+' 个候选终点');
+}
+function plot(){
+ const e=study.engines,c=e.snapshot.cost;
+ set('ratio',ratio(e.cold.median_us,e.snapshot.median_us));
+ set('percent',(100*c.reused/study.frames).toFixed(1)+'%');
+ [...$('metrics').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===metric)));
+ const values=engines.map(k=>[e[k].median_us,e[k].cost.advanced,e[k].cost.probe_processes][metric]);
+ $('bars').replaceChildren();
+ values.forEach((v,i)=>{
+  const line=add($('bars'),'div','','bar');
+  add(line,'span',titles[i]);
+  const fill=add(add(line,'div','','track'),'i','');
+  fill.style.width=(100*v/Math.max(...values))+'%';
+  add(line,'b',metric===0?ms(v)+' ms':num(v)+(metric===1?' 帧':' 次'));
+ });
+ const saving=e.session.median_us-e.snapshot.median_us;
+ set('note',[
+  '三种方式都试按 '+num(study.trials)+' 次。复用快照比单进程重跑'+(saving>=0?'少用 ':'多用 ')+ms(Math.abs(saving))+' 毫秒。',
+  '从 '+num(study.frames)+' 帧输入中省去 '+num(c.reused)+' 帧。这里只计探索时执行的帧，校验副本另执行同样多的帧。',
+  '只统计探索阶段的宿主进程。终点复核另外启动 '+study.review_processes+' 个普通宿主，三种方式相同。'
+ ][metric]);
+ $('times').replaceChildren();
+ engines.forEach((k,i)=>{
+  const row=add($('times'),'tr','');add(row,'td',titles[i]);e[k].us.forEach(t=>add(row,'td',ms(t)));
+ });
+ set('proof',study.probe_sha256);
+}
+function seek(n){
+ trial=Math.max(0,Math.min(n,study.trials-1));
+ const [from,mask,to,reused]=study.probes[trial],calibrate=trial<2;
+ const path=calibrate?Array(trial+2).fill(0):[...study.paths[from],mask];
+ set('ordinal',(trial+1)+' / '+study.trials);
+ $('range').value=trial+1;$('back').disabled=!trial;$('forward').disabled=trial===study.trials-1;
+ $('cells').replaceChildren();
+ path.forEach((k,i)=>{
+  const el=add($('cells'),'div','',i<reused?'saved':'');
+  add(el,'small',String(i+1).padStart(2,'0'));add(el,'span',key(k));
+  el.title='第 '+(i+1)+' 帧 · '+(i<reused?'复用':'执行')+' · '+key(k);
+ });
+ set('detail','恢复 '+reused+' 帧，执行 '+(path.length-reused)+' 帧，另用副本核对 '+(path.length-reused)+' 帧。');
+ const match=study.reviews.find(r=>r.node===to);
+ const effect=calibrate?'连续等待，校准会自行变化的 RAM 字节':match?(match.win?'通关终点':'失败终点'):to===from?'停在原状态':to===0?'退回起点':study.paths[to].length<study.paths[from].length?'退回至第 '+study.paths[to].length+' 帧后的状态':'进入第 '+study.paths[to].length+' 帧后的状态';
+ set('result',calibrate?effect:'末帧 '+key(mask)+' → '+effect+'。Se 为选择键，St 为开始键。');
+ $('alternative').replaceChildren();$('alternative').disabled=calibrate;
+ if(calibrate){add($('alternative'),'option','等待校准');return}
+ study.probes.forEach(([src,k,d],i)=>{
+  if(i>=2&&src===from){
+   const el=add($('alternative'),'option',key(k)+' · #'+(i+1));
+   el.value=i;el.selected=i===trial;
+  }
+ });
+}
+function choose(i){
+ index=i;study=cases[i];$('case').selectedIndex=i;
+ $('range').max=study.trials;$('jump').disabled=!study.first;
+ [...$('list').rows].forEach((r,j)=>r.classList.toggle('sel',i===j));
+ showReview(Math.max(0,study.reviews.findIndex(r=>r.win)));plot();seek((study.first||2)-1);
+}
+function line(tr,group){
+ const sum=fn=>group.reduce((n,s)=>n+fn(s),0);
+ const t=engines.map(k=>sum(s=>s.engines[k].median_us));
+ [num(sum(s=>s.trials)),...t.map(v=>(v/1e6).toFixed(3)+' s'),ratio(t[0],t[2]),num(sum(s=>s.engines.snapshot.cost.reused))].forEach(v=>add(tr,'td',v));
+}
+cases.forEach((s,i)=>{
+ add($('case'),'option',label(s)).value=i;
+ const tr=add($('list'),'tr','');
+ const b=add(add(tr,'td',''),'button',label(s));
+ b.onclick=()=>{choose(i);$('case').focus();$('case').scrollIntoView({block:'center'})};
+ line(tr,[s]);
+});
+const total=add($('summary'),'tr','');add(total,'td','七组合计');line(total,cases);
+[...$('metrics').children].forEach((b,i)=>b.onclick=()=>{metric=i;plot()});
+$('case').onchange=()=>choose($('case').selectedIndex);
+$('swap').onclick=()=>{showReview(1-review);const dest=study.reviews[review].node;seek(study.probes.findIndex(p=>p[2]===dest))};
+$('back').onclick=()=>seek(trial-1);$('forward').onclick=()=>seek(trial+1);
+$('range').oninput=()=>seek(Number($('range').value)-1);
+$('jump').onclick=()=>{showReview(study.reviews.findIndex(r=>r.win));seek(study.first-1)};
+$('alternative').onchange=()=>seek(Number($('alternative').value));
+$('save').onclick=()=>{
+ const a=document.createElement('a');a.download='Rewind-records.json';
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}));
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+choose(0);
+</script>
+</body>
+</html>

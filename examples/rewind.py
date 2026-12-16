@@ -16,6 +16,36 @@ CASES = [(37, "cold"), (37, "singles"), (101, "cold"), (101, "transfer"),
          (47, "cold"), (47, "transfer"), (202, "cold")]
 
 
+def ordered_trials(row):
+    # Reconstruct the exact probe order from the frozen graph. The root is
+    # calibrated first, then the newest node with outstanding inputs is used.
+    nodes = row["nodes"]
+    used = [0] * len(nodes)
+    known = {0}
+    trials = [[0, 0, -1, 0], [0, 0, -1, 1]]
+    for i in range(2, row["trials"]):
+        source = 0 if used[0] < len(nodes[0]["keys"]) else max(
+            j for j in known if used[j] < len(nodes[j]["keys"]))
+        n = nodes[source]
+        pos = used[source]
+        key = n["keys"][pos]
+        dest = n["edges"][pos]
+        if dest not in known:
+            assert nodes[dest]["first"] == i + 1
+            assert nodes[dest]["route"] == n["route"] + [key]
+            known.add(dest)
+        used[source] += 1
+        trials.append([source, key, dest, 0])
+    assert len(known) == len(nodes)
+    cache = []
+    for i, entry in enumerate(trials):
+        prefix = [0] * (i + 1) if i < 2 else nodes[entry[0]]["route"]
+        entry[3] = max((len(p) for p in cache if prefix[:len(p)] == p), default=0)
+        if prefix and prefix not in cache:
+            cache = (cache + [prefix])[-32:]
+    return trials
+
+
 def play(cmd, engine):
     start = perf_counter_ns()
     payload = subprocess.check_output([*cmd, "--engine", engine], timeout=180)
@@ -31,6 +61,8 @@ def play(cmd, engine):
     assert sum(n > 0 for n in lengths) == counts["prefix_hits"]
     assert (counts["reused"] > 0) == (engine == "snapshot")
     assert all(0 <= n <= 31 for n in lengths)
+    if engine == "snapshot":
+        assert lengths == [e[3] for e in ordered_trials(row)]
     counts["histogram"] = [lengths.count(i) for i in range(max(lengths) + 1)]
     return row, counts, elapsed
 

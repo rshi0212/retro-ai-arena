@@ -116,6 +116,7 @@ impl Environment for Long {
 }
 
 fn main() {
+    let mut branch_totals = [0usize; 3];
     let mut rare = 0;
     let mut first = vec![];
     let mut discovered = std::collections::BTreeSet::new();
@@ -154,12 +155,15 @@ fn main() {
         first.push(check_quest(id).0);
         check_duet(id);
         check_tempo(id);
-        check_weave(id);
+        for (n, value) in branch_totals.iter_mut().zip(check_weave(id)) {
+            *n += value;
+        }
         assert!(check_relay(id, true), "adaptive Relay {id}");
         let fixed = check_relay(id, false);
         assert_eq!(fixed, id < 128, "fixed Relay {id}");
         rare += usize::from(fixed);
     }
+    println!("Rewind verified: 256 variants, probes {}, logical frames {}, reused frames {}", branch_totals[0], branch_totals[1], branch_totals[2]);
     println!("Weave matrix passed: 256 maps, 128 ambiguous pairs, 256 cold winning replays");
     println!("Tempo matrix passed: 256 variants, 768 hold/gap/tap sequences and cold replays");
     println!("Duet matrix passed: 256 variants, 768 delayed transitions matched using only RAM");
@@ -335,11 +339,15 @@ fn check_tempo(id: u8) {
 }
 
 // Exercise the production RAM-only search for every generator parameter.
-// Cache prefix machines only here. Studio uses cold subprocesses instead.
-fn check_weave(id: u8) {
+// Compare the host's bounded FIFO prefix cache against an independent
+// in-process tree storing every exact route including all terminal frames.
+fn check_weave(id: u8) -> [usize; 3] {
+    use std::fmt::Write;
     use arena_training::weave::{explore, MAX_TRIALS};
     use rae_nes::field::Game;
     let cart = load(&Game::Weave.image(id)).unwrap();
+    let mut script = String::from("SAVE\n");
+    let mut expected = vec![];
     let mut states = std::collections::BTreeMap::new();
     states.insert(Vec::<u8>::new(), Nes::cold(cart.clone()));
     let graph = explore(&[], false, MAX_TRIALS, |route| {
@@ -351,7 +359,10 @@ fn check_weave(id: u8) {
         });
         game.frame(*last).unwrap();
         let ram = game.ram().to_vec();
-        if states.len() < 500 { states.insert(route.to_vec(), game); }
+        states.insert(route.to_vec(), game);
+        let keys: String = route.iter().map(|b| format!("{b:02x}")).collect();
+        writeln!(script, "PROBE 0 {} 0 1 {keys}", expected.len()).unwrap();
+        expected.push((route.len(), ram.clone()));
         Ok(ram)
     }).unwrap();
     assert_eq!(graph.stop, "complete");
@@ -374,4 +385,30 @@ fn check_weave(id: u8) {
         }
     }
     assert_eq!(winners, 1);
+    assert_eq!(expected.len(), graph.trials);
+
+    script.push_str("SEAL\n");
+    drop(states);
+    let mut bytes = vec![];
+    let cold = rae_host::Console(Nes::cold(cart));
+    rae_host::serve_mode(cold, script.as_bytes(), &mut bytes, true).unwrap();
+    let mut rows = std::str::from_utf8(&bytes).unwrap().lines();
+    assert_eq!(rows.next(), Some("RAE/1 RESEARCH RAM 2048"));
+    assert_eq!(rows.next(), Some("SAVED 0 0"));
+    let mut reused = 0;
+    for (index, (len, ram)) in expected.into_iter().enumerate() {
+        let line = rows.next().unwrap();
+        let rest = line.strip_prefix(&format!("SAMPLE 0 {index} 0 ")).unwrap();
+        let (skip, data) = rest.split_once(' ').unwrap();
+        let skip: usize = skip.parse().unwrap();
+        assert!(skip < len);
+        reused += skip;
+        let payload = data.strip_prefix(&format!("{len} ")).unwrap();
+        let reference: String = ram.iter().map(|b| format!("{b:02x}")).collect();
+        assert!(payload == reference, "Weave {id}, trial {index}");
+    }
+    assert_eq!(rows.next(), Some("RESEARCH 0 0"));
+    assert_eq!(rows.next(), None);
+    assert!(reused > 0);
+    [graph.trials, graph.frames, reused]
 }

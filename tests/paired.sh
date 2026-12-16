@@ -21,6 +21,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+rae-host = { path = '$host/crates/host' }
 rae-nes = { path = '$host/platforms/nes' }
 arena-environment = { path = '$root/crates/environment' }
 arena-protocol = { path = '$root/crates/protocol' }

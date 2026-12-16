@@ -29,10 +29,18 @@ with TemporaryDirectory() as tmp:
     assert short["stop"] == "budget" and short["trials"] == 37
     assert short["sinks"] == short["reviews"] == short["phrases"] == []
     assert all(n["rollback"] is None for n in short["nodes"])
+    for mode in ["session", "snapshot"]:
+        warm = json.loads(subprocess.check_output(cmd + ["--engine", mode]))
+        receipt = warm.pop("execution")
+        assert receipt["probe_processes"] == 1 and warm == unknown
+        bounded = json.loads(subprocess.check_output(cmd + ["--probes", "37", "--engine", mode]))
+        bounded.pop("execution")
+        assert bounded == short
     hint = Path(tmp) / "hint"
     hint.write_text("[[1,2]]")
     for flags in [["--probes", "36"], ["--probes", "1123"], ["--probes", "40", "--probes", "45"],
-                  ["--singles", "--prior", hint], ["--save-prior", hint], ["--vision"]]:
+                  ["--singles", "--prior", hint], ["--save-prior", hint], ["--vision"],
+                  ["--engine", "unknown"], ["--engine", "cold", "--engine", "session"]]:
         assert subprocess.run(cmd + flags, capture_output=True).returncode != 0
     assert hint.read_text() == "[[1,2]]"
     for bad in ["[[48]]", "[[192]]", "[[3],[3]]", "[[0]]", "[[1],[0]]", " " * 1025 + "[]"]:

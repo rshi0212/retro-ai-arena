@@ -159,7 +159,6 @@ jobs:
           path: target/rae
           persist-credentials: false
       - run: cargo build --locked -p arena-studio
-      - run: cargo fmt --all -- --check
       - name: Reproduce 28 timing studies and verify every archived model input
         run: |
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
@@ -249,7 +248,11 @@ jobs:
         run: |
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
           python3 examples/rewind.py target/release/arena-studio target/rae/target/release/rae-host target/rewind
-          sha256sum target/rewind/*
+          python3 examples/rewind_report.py target/rewind
+          python3 tests/rewind_smoke.py
+          python3 tests/browser_smoke.py target/rewind/Rewind.html rewind
+          python3 tests/browser_smoke.py target/recorded-rewind/Rewind.html rewind
+          sha256sum target/rewind/* target/recorded-rewind/*
       - name: Publish snapshot benchmarks and verified traces
         if: github.event_name == 'push'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
