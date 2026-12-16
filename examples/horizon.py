@@ -69,6 +69,10 @@ def verify(style, arms, old):
         assert cut == auto
     else:
         assert cut["status"] == "incomplete"
+    # A lower bound is relevant only while a first hit awaits a decision.
+    del auto["min_extra"]
+    if cut["status"] != "incomplete" or not cut["hits"]:
+        del cut["min_extra"]
     depth, at = 0, first["trials"]-1
     for stage in auto["stages"]:
         assert depth < stage["depth"] <= 6 and at < stage["at"] < auto["trials"]
@@ -103,10 +107,9 @@ def export(log, source, out):
                 for mode, run in zip(MODES, row[style], strict=True):
                     steps = run.get("stages")
                     depth = steps[-1]["depth"] if steps else 0 if steps == [] else ""
-                    pending = run["status"] == "incomplete" and run["hits"]
                     writer.writerow([row["id"], style, mode, *[run[k] for k in fields],
                                      run["hits"][0][1] if run["hits"] else "", depth,
-                                     run.get("open", ""), run["min_extra"] if pending else ""])
+                                     run.get("open", ""), run.get("min_extra", "")])
     print("group mode correct wrong unique ambiguous incomplete trials logical")
     for group in [*STYLES, "all"]:
         for i, mode in enumerate(MODES):

@@ -480,3 +480,19 @@ jobs:
           path: target/crosscheck/
           if-no-files-found: error
           retention-days: 30
+      - name: Verify automatic challenges, constrained budgets and six fork positions
+        run: |
+          python3 examples/horizon.py target/challenge.log target/crosscheck target/horizon
+          echo '21d9157bcd899748e53fc5448b71f6e23f3bf00c61efd9b021b976d93364ece4  target/horizon/Horizon.json' | sha256sum -c -
+          python3 tests/horizon_smoke.py target/debug/arena-studio target/rae/target/release/rae-host target/horizon target/challenge-samples
+          python3 examples/horizon_report.py target/horizon
+          python3 tests/browser_smoke.py target/horizon/Horizon.html horizon
+          sha256sum target/horizon/*
+      - name: Publish Horizon replay, stage traces and frozen inputs
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Horizon
+          path: target/horizon/
+          if-no-files-found: error
+          retention-days: 30

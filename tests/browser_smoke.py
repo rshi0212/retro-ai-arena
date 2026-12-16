@@ -24,6 +24,57 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('horizon')) {
+        const data=JSON.parse(get('horizon').textContent);
+        const style=get('style'),seed=get('seed'),stages=get('stages'),frameNo=get('frame');
+        const select=(el,n)=>{el.value=n;el.dispatchEvent(new Event('change'))};
+        const png=async (s,i)=>{
+          const img=get('screen');
+          if(!img.complete)await new Promise(done=>{img.onload=img.onerror=done});
+          check(img.naturalWidth===256 && img.naturalHeight===240 && img.src.endsWith(data.demo[s][i]),'Horizon replay');
+        };
+        check(style.length===9 && seed.length===224 && stages.children.length===6,'Horizon defaults');
+        check(get('summary').textContent.includes('10.76%') && get('summary').textContent.includes('257'),'all conditions');
+        check(get('totals').children.length===6 && get('totals').textContent.includes('241,085'),'all costs');
+        check(get('outcome').textContent==='发现歧义','rival found');
+        stages.firstElementChild.click();
+        check(get('stageNote').textContent.includes('44 个动作'),'initial frontier');
+        get('limited').click();
+        check(get('reason').textContent.includes('仅剩 8 次') && get('reason').textContent.includes('还需 9 次'),'budget floor');
+        get('full').click();
+        for(const [j,s] of Object.keys(data.demo).entries()){
+          select(style,s);
+          check(!get('player').hidden && +frameNo.value===6-j,'real frame');
+          check(get('group').value===s && get('routes').children.length===2,'linked cohort');
+          await png(s,5-j);
+          frameNo.value=8;frameNo.dispatchEvent(new Event('input'));
+          await png(s,7);
+          check(get('next').disabled,'hold');
+          get('split').click();
+          check(+frameNo.value===6-j,'split step');
+          check(doc.documentElement.scrollWidth<=width,'Horizon replay overflow '+width);
+        }
+        select(seed, data.rows.clean.at(-1).id);
+        for(const [s,rows] of Object.entries(data.rows)){
+          select(get('group'),s);
+          check(get('player').hidden && !get('facts').hidden && style.value===s,'individual record');
+          for(const [b,k] of [['limited',5],['full',3]]){
+            get(b).click();
+            const item=rows.at(-1),n=item.costs[k][0];
+            check(stages.children.length===item.steps.filter(a=>a[1]<n).length,'stage prefix');
+            check(get('metrics').children[1].querySelector('b').textContent===n+' 次','observed cost');
+            check(doc.documentElement.scrollWidth<=width,'Horizon table overflow '+width);
+          }
+        }
+        select(style,'clean');
+        check(get('outcome').textContent==='复核通过' && get('summary').textContent.includes('0.00%'),'unique');
+        select(seed,data.rows.clean.find(r=>r.hits[0][1]>100).id);
+        get('limited').click();
+        check(stages.children.length===0 && get('reason').textContent.includes('尚未发现'),'no candidate');
+        get('demo').click();
+        check(seed.value==='1' && style.value==='fork6' && !get('player').hidden,'restore demo');
+        frame.remove();continue;
+      }
       if (get('crosscheck')) {
         const d=JSON.parse(get('crosscheck').textContent);
         const style=get('style'),seed=get('seed'),frameNo=get('frame'),cap=get('budget');
@@ -653,7 +704,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["crosscheck"]:
+    if sys.argv[2:] == ["horizon"]:
+        assert 'id="horizon"' in Path(sys.argv[1]).read_text()
+        print("Horizon UI passed: seven widths, nine conditions, real replay frames, stages and budgets")
+    elif sys.argv[2:] == ["crosscheck"]:
         assert 'id="crosscheck"' in Path(sys.argv[1]).read_text()
         print("Crosscheck UI passed: seven widths, fork frames, six scopes, budgets and all conditions")
     elif sys.argv[2:] == ["context"]:

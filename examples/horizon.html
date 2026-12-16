@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horizon · 要回查多远？ | Retro AI Arena Studio</title>
+<style>
+:root{--ink:#122139;--faint:#526480;--mint:#71f4cf;--teal:#036353;--sand:#ffc581;--line:#d6e0eb}
+*{box-sizing:border-box}body{margin:0;background:#edf2f6;color:var(--ink);font:15px/1.6 system-ui,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--ink);color:white;padding:23px 0 38px}
+main,header>div{max-width:1080px;width:94%;margin:auto}main{margin-top:-21px}
+h1,h2,p,figure{margin:0}.row,.bar,nav,figcaption,.switch,.routes{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.row,figcaption{justify-content:space-between}.brand{font:700 12px monospace;letter-spacing:1.5px;color:#acc7e6;border-bottom:1px solid #334762;padding-bottom:18px}
+.brand b,h1 span,figcaption b{color:var(--mint)}.brand b:before{display:inline-block;content:"";width:8px;height:8px;background:var(--mint);box-shadow:4px -4px #328579;margin-right:11px}
+h1{font-size:clamp(28px,4vw,40px);margin:12px 0 4px}header p{color:#d0e0f4}h2{font-size:21px;line-height:1.4}h2 small{font:600 13px monospace;color:#667993;margin-right:9px}
+section{margin-bottom:18px;padding:22px;background:white;border-radius:16px;border:1px solid var(--line)}
+.bar{padding-bottom:16px;border-bottom:1px solid var(--line);gap:14px}.switch{margin-left:auto;gap:4px;background:#edf2f7;border-radius:9px;padding:4px}
+label{color:var(--faint);font-size:14px}button,select{font-family:inherit;font-size:14px;font-weight:600;line-height:1.5;border:1px solid #bfccda;color:var(--ink);min-height:36px;border-radius:7px;background:white;padding:5px 11px;cursor:pointer;max-width:100%}
+select{margin-left:4px}.switch button{border:0;background:transparent}.switch button[aria-pressed=true]{background:var(--ink);color:white}
+button:enabled:hover{border-color:#008b7e}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid #458bf1;outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(235px,28%) minmax(0,1fr);gap:26px;margin:20px 0 6px}
+figure{align-self:start;overflow:hidden;background:#122139;color:white;border-radius:10px}
+figcaption{font-size:13px;padding:8px 12px}img{display:block;width:100%;height:auto;image-rendering:pixelated;background:#070e1a}
+nav{padding:9px 10px;gap:6px}nav button{color:white;background:#253952;border:0;padding:5px 9px}nav input{min-width:40px;width:60px;flex:1;accent-color:var(--mint)}
+.note,footer{font-size:13px;color:var(--faint);margin-top:12px}footer{text-align:center;padding:0 0 32px}
+#facts{background:#f0f5fa;border-radius:10px;padding:15px;align-self:start}#facts p{font-size:14px;margin-bottom:12px;color:var(--faint)}
+#facts button{margin-top:16px}
+#outcome{background:#d9f7ee;color:#045d50;border-radius:20px;font-size:13px;font-weight:650;padding:4px 12px}
+#outcome.warn{background:#fff1d9;color:#874308}.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:15px 0}
+.metrics div{color:var(--faint);font-size:13px}.metrics b{display:block;color:var(--ink);font-size:clamp(20px,3vw,30px);line-height:1.4}
+.metrics div+div{border-left:1px solid var(--line);padding-left:15px}
+#stages{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0}
+#stages button{border:1px solid #ccdae5;padding:7px 0;background:#f3f7fa;min-width:0}
+#stages button b{font:700 15px monospace;display:block;margin-top:5px;color:#167467}
+#stages button[aria-pressed=true]{color:white;background:#0f4550;border-color:#0f4550}
+#stages button[aria-pressed=true] b{color:var(--mint)}#stageNote{color:var(--teal);font-size:14px;min-height:24px}
+#compare{margin:14px 0 8px;font-weight:550}#reason{background:#f0f5fa;border-left:3px solid #9cb5ce;padding:10px 13px;margin:12px 0;font-size:14px;border-radius:0 8px 8px 0}
+#reason.warn{background:#fff3e4;border-color:#efa444;color:#7f420c}
+.routes{font-size:13px;gap:5px;margin-top:6px}.routes span{min-width:86px}.routes i{font-style:normal;font-weight:600}
+.routes b{background:#ecf1f7;min-width:38px;text-align:center;padding:3px 5px;border-radius:5px;font-size:12px}
+.routes b.split{background:#ffe1bd;color:#783707}.routes b.current{outline:2px solid #088971;outline-offset:-1px}
+.pass{color:var(--teal)}.loss{color:#a13d04}.metrics.summary{background:#eff5f9;padding:15px;border-radius:10px}
+.metrics.summary div:nth-child(2) b{color:var(--teal)}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:14px}td,th{padding:9px 5px;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--faint)}tr>*:first-child{text-align:left}tr.active{background:#def7ef;color:#065e50;font-weight:650}
+td .track{display:inline-block;width:92px;background:#e0e7ef;margin-right:10px;border-radius:3px;overflow:hidden}td .track i{display:block;height:7px;background:#7993b2}tr.active .track i{background:#02957c}
+@media(max-width:910px){.grid{gap:18px}.bar{gap:8px}td .track{display:none}#stages button{font-size:12px}.routes b{min-width:28px}}
+@media(max-width:750px){section{padding:16px}.grid{grid-template-columns:1fr}.grid>article{grid-row:1}.switch{margin-left:0}figure{width:min(100%,315px);justify-self:center}td,th{font-size:12px;padding:9px 3px}}
+@media(max-width:560px){.frames{display:none}#stages{grid-template-columns:repeat(3,1fr)}h2{font-size:18px}.metrics div{font-size:12px}.metrics div+div{padding-left:7px}.metrics.summary{padding:10px}.metrics.summary b{font-size:17px}.routes span{min-width:72px}.routes{gap:4px}.routes b{min-width:23px;font-size:11px}.bar label{font-size:13px}td,th{font-size:11px;padding:9px 2px}select{font-size:13px;padding:5px 6px}section{padding:13px}.routes i{font-size:12px}}
+</style>
+<header><div>
+<div class="brand row"><b>RETRO AI ARENA STUDIO</b><span>22 / RELAY</span></div>
+<h1><span>Horizon</span> · 要回查多远？</h1>
+<p>两条路线的画面可以完全一样。回到更早的分叉，看看还有哪些按键没试过。</p>
+</div></header>
+<main>
+<section>
+<div class="bar">
+<label>条件 <select id="style"></select></label>
+<label>编号 <select id="seed"></select></label>
+<div class="switch" role="group" aria-label="自动回查预算"><button id="limited">上限 100 次</button><button id="full">足额预算</button></div>
+</div>
+<div class="grid">
+<figure id="player">
+<figcaption><span>Relay 1 号 · 双路线共用画面</span><b id="clock"></b></figcaption>
+<img id="screen" width="256" height="240" alt="两条路线逐像素相同的模拟器重放画面">
+<nav><button id="prev" aria-label="上一帧">◀</button><input type="range" min="1" max="8" id="frame" aria-label="重放帧"><button id="next" aria-label="下一帧">▶</button><button id="split">分叉帧</button></nav>
+</figure>
+<aside id="facts" hidden><h2>本例各策略试按数</h2><p>每次均从起点重放路线。</p><table><tbody id="costs"></tbody></table><button id="demo">查看 1 号双路线重放</button></aside>
+<article>
+<div class="row"><h2><small>01</small>自动回查过程</h2><span id="outcome" aria-live="polite"></span></div>
+<div id="metrics" class="metrics"></div>
+<p class="note">选择一个回查阶段。下方数字是进入该阶段时已用的试按次数。</p>
+<div id="stages"></div>
+<p id="stageNote" aria-live="polite"></p>
+<p id="reason"></p>
+<p class="note" id="routeLabel"></p><div id="routes"></div>
+</article></div>
+<p class="note" id="caption"></p>
+</section>
+<section>
+<div class="row"><h2><small>02</small>六种策略对照</h2><label>统计范围 <select id="group"><option value="all">全部九组</option></select></label></div>
+<div class="metrics summary" id="summary"></div>
+<table><thead><tr><th>检查方式</th><th>通过</th><th>误停</th><th>歧义</th><th>未完</th><th>试按</th><th class="frames">逻辑帧</th></tr></thead><tbody id="totals"></tbody></table>
+<p id="compare"></p>
+<p class="note">每组复用同一批 224 个留出编号。通过和误停按事后在原版上的独立重放统计。全图只记录结果，星号表示唯一候选数。歧义和未完成均不提交。逻辑帧包含画面及内存对照，100 次上限一行来自独立实测。</p>
+</section>
+<footer>RETRO AI ARENA STUDIO　·　原创 NES 诊断程序　·　离线复盘</footer>
+</main>
+<script id="horizon" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),{demo,rows}=JSON.parse($('horizon').textContent);
+const style=$('style'),seed=$('seed'),group=$('group'),frame=$('frame');
+const styles=['原版','第二道锁补齐图案','第二道锁复制末帧','最后一步分叉',...[2,3,4,5,6].map(n=>'倒数 '+n+' 步分叉')];
+const names=['首个即停','固定 1 步','固定 4 步','自动回查','全图检查','自动 · 100 次'];
+const labels={correct:'复核通过',wrong:'误停',unique:'唯一候选',ambiguous:'发现歧义',incomplete:'未完成'};
+const fmt=n=>n.toLocaleString('en-US'),key=k=>['A','B','Select','Start','↑','↓','←','→'][Math.log2(k)];
+const metrics=(id,values)=>$(id).innerHTML=values.map(([name,v])=>'<div>'+name+'<b>'+v+'</b></div>').join('');
+Object.keys(rows).forEach((s,i)=>[style,group].forEach(el=>el.add(new Option(styles[i],s))));
+rows.clean.forEach(r=>seed.add(new Option(r.id,r.id)));
+let limited=false,split=0;
+function seek(n){
+  frame.value=n;
+  const i=+frame.value-1;
+  $('prev').disabled=i===0;$('next').disabled=i===7;
+  $('screen').src='data:image/png;base64,'+demo[style.value][i];
+  $('clock').textContent=(i+1)+' / 8';
+  document.querySelectorAll('.routes b').forEach(b=>b.classList.toggle('current',+b.dataset.index===i));
+}
+function stage(steps,i){
+  const [d,at,open,min]=steps[i];
+  [...$('stages').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+  $('stageNote').textContent='回退 '+d+' 步时，全图已知状态还有 '+open+' 个动作待试。得出结论至少再需 '+min+' 次试按。';
+}
+function detail(){
+  const r=rows[style.value][seed.selectedIndex], [n,logical,result]=r.costs[limited?5:3];
+  const first=r.hits[0][1],steps=r.steps.filter(s=>s[1]<n),cut=result==='incomplete';
+  const clip=demo[style.value] && r.id===1,open=r.open[Number(limited)];
+  $('full').setAttribute('aria-pressed',!limited);$('limited').setAttribute('aria-pressed',limited);
+  $('outcome').textContent=labels[result];$('outcome').classList.toggle('warn',cut);
+  metrics('metrics',[['首次命中',first<=n?'第 '+first+' 次':'未命中'],['总试按',n+' 次'],['逻辑帧',fmt(logical)]]);
+  $('stages').innerHTML=steps.map(([d,at])=>'<button>回退 '+d+' 步<b>'+at+'</b></button>').join('');
+  [...$('stages').children].forEach((b,i)=>b.onclick=()=>stage(steps,i));
+  if(steps.length)stage(steps,steps.length-1);
+  else $('stageNote').textContent='本次没有启动回查。';
+  $('reason').classList.toggle('warn',cut);
+  $('reason').textContent=cut?(first>n?'预算已用完，尚未发现首个候选。':
+    '仅剩 '+(100-n)+' 次试按，至少还需 '+r.floor+' 次才可能得出结论。暂停搜索，暂不提交。') :
+    result==='ambiguous'?'第 '+n+' 次试按确认了第二个候选。停止搜索，保留判断。'+(open?'另有 '+open+' 个已知动作无需再试。':'此时已查完全图。'):
+    '所有已知状态的按键均已试完，只有一条路线符合视觉条件。提交这条路线复核。';
+  split=r.hits.length===2?r.hits[0][0].findIndex((v,i)=>v!==r.hits[1][0][i]):-1;
+  $('routeLabel').textContent=cut?'足额预算下的候选与事后复核结果':'候选路线与事后复核结果';
+  $('routes').innerHTML=r.hits.map(([keys,at,win])=>'<div class="routes"><span>第 '+at+' 次</span>'+
+    keys.map((k,i)=>'<b data-index="'+i+'" class="'+(i===split?'split':'')+'">'+key(k)+'</b>').join('')+
+    '<i class="'+(win?'pass':'loss')+'">'+(win?'通过':'失败')+'</i></div>').join('');
+  $('player').hidden=!clip;$('facts').hidden=!!clip;
+  if(clip)seek(split+1);
+  else $('costs').innerHTML=r.costs.map(([count,,status],i)=>'<tr><td>'+names[i]+'</td><td>'+count+'</td><td>'+labels[status]+'</td></tr>').join('');
+  $('caption').textContent=(clip?'Studio 重放的 6 帧输入和 2 帧松键逐帧相同。':'')+
+    '搜索时无法读取胜负。'+(split>=0?'橙色标出首次分叉。':'')+
+    '已查完的范围直接跳过。最低试按数会随新发现的状态改变。';
+}
+function totals(){
+  const list=group.value==='all'?Object.values(rows).flat():rows[group.value];
+  const sums=names.map((name,i)=>{
+    const t={name,correct:0,wrong:0,unique:0,ambiguous:0,incomplete:0,n:0,logical:0};
+    for(const r of list){const [n,f,k]=r.costs[i];t.n+=n;t.logical+=f;t[k]++}
+    return t;
+  });
+  const [,,four,a,full,cut]=sums,saved=(100*(full.n-a.n)/full.n).toFixed(2);
+  metrics('summary',[['固定四步误停',fmt(four.wrong)+' 次'],['自动回查误停',fmt(a.wrong)+' 次'],['比全图少试按',saved+'%']]);
+  $('totals').innerHTML=sums.map((s,i)=>'<tr class="'+(i===3?'active':'')+'"><td>'+s.name+'</td><td>'+
+    (i===4?fmt(s.unique)+'*':fmt(s.correct))+'</td><td class="'+(s.wrong?'loss':'')+'">'+fmt(s.wrong)+'</td><td>'+
+    fmt(s.ambiguous)+'</td><td>'+fmt(s.incomplete)+'</td><td><span class="track"><i style="width:'+
+    (100*s.n/full.n)+'%"></i></span>'+fmt(s.n)+'</td><td class="frames">'+fmt(s.logical)+'</td></tr>').join('');
+  $('compare').textContent='自动回查在 '+fmt(list.length)+' 个案例中发现 '+fmt(a.ambiguous)+' 处歧义。限制为每例 100 次试按后，'+
+    fmt(cut.ambiguous)+' 例确认歧义，'+fmt(cut.incomplete)+' 例仍缺少证据。';
+}
+style.onchange=()=>{group.value=style.value;detail();totals()};
+group.onchange=()=>{if(group.value!=='all'){style.value=group.value;detail()}totals()};
+seed.onchange=detail;
+$('full').onclick=()=>{limited=false;detail()};$('limited').onclick=()=>{limited=true;detail()};
+$('prev').onclick=()=>seek(+frame.value-1);$('next').onclick=()=>seek(+frame.value+1);
+frame.oninput=()=>seek(frame.value);$('split').onclick=()=>seek(split+1);
+$('demo').onclick=()=>{seed.value='1';if(!demo[style.value])style.value='fork6';style.onchange()};
+style.value='fork6';seed.value='1';detail();totals();
+</script>
+</html>

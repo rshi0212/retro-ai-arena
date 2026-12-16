@@ -4,11 +4,11 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
-> **项目阶段 · 第二十一轮开发 · 主动查找其他终点**
+> **项目阶段 · 第二十二轮开发 · 自动回查与试按预算**
 >
-> Studio 可用 `--challenge N` 从首个候选回退最多 N 步，检查其他按键能否到达不同的候选终点。最后一步分叉的 Relay 实验里，回查一步就能在 224 个变体中全部发现歧义并暂停提交，试按比全图检查少 39.26%。分叉早于检查范围时仍可能误停。
+> Studio 新增 `--challenge auto`。发现第二个候选就保留判断，只有查完全图且候选唯一时才提交。原创 Relay 的 224 个留出变体分别测试九种条件。自动回查识别出全部 1,344 例歧义，另 672 例通过事后复核，试按比全图检查少 10.76%。预算过低会暂停搜索。
 
-**[运行第二十一轮 Crosscheck 实验](docs/twenty-first-round.md) · [运行第二十轮 Context 实验](docs/twentieth-round.md) · [运行第十九轮 Fusion 实验](docs/nineteenth-round.md) · [运行第十八轮跨游戏对照](docs/eighteenth-round.md) · [运行第十七轮提前停止实验](docs/seventeenth-round.md) · [运行第十六轮策略对照](docs/sixteenth-round.md) · [运行第十五轮断点续跑](docs/fifteenth-round.md) · [复现第十四轮快照对照](docs/fourteenth-round.md) · [复现第十三轮混合输入和模型轮换](docs/thirteenth-round.md) · [复现第十二轮时机实验](docs/twelfth-round.md) · [运行第十一轮组合键对照](docs/eleventh-round.md) · [复现第十轮按键实验](docs/tenth-round.md) · [复现第九轮双模型对照](docs/ninth-round.md) · [复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
+**[运行第二十二轮 Horizon 实验](docs/twenty-second-round.md) · [运行第二十一轮 Crosscheck 实验](docs/twenty-first-round.md) · [运行第二十轮 Context 实验](docs/twentieth-round.md) · [运行第十九轮 Fusion 实验](docs/nineteenth-round.md) · [运行第十八轮跨游戏对照](docs/eighteenth-round.md) · [运行第十七轮提前停止实验](docs/seventeenth-round.md) · [运行第十六轮策略对照](docs/sixteenth-round.md) · [运行第十五轮断点续跑](docs/fifteenth-round.md) · [复现第十四轮快照对照](docs/fourteenth-round.md) · [复现第十三轮混合输入和模型轮换](docs/thirteenth-round.md) · [复现第十二轮时机实验](docs/twelfth-round.md) · [运行第十一轮组合键对照](docs/eleventh-round.md) · [复现第十轮按键实验](docs/tenth-round.md) · [复现第九轮双模型对照](docs/ninth-round.md) · [复现第八轮规划赛](docs/eighth-round.md) · [复现第七轮实验](docs/seventh-round.md) · [复现第六轮实验](docs/sixth-round.md) · [运行第五轮试键实验](docs/fifth-round.md) · [打开第四轮观赛台](docs/fourth-round.md) · [运行第三轮探索赛](docs/third-round.md) · [观看轨道试飞和接入模型](docs/second-round.md) · [运行首场实验](docs/first-round.md) · [工作区与依赖图](docs/workspace.md) · [Cargo 清单](Cargo.toml)**
 
 从 [模型](crates/model/src/lib.rs)、[智能体](crates/agent/src/lib.rs)、[裁判](crates/referee/src/lib.rs) 或 [评分](crates/scoring/src/lib.rs) 查看模块声明。在仓库根目录运行 `cargo build --workspace --locked` 可单独构建本项目。
 
