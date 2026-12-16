@@ -1,6 +1,7 @@
 //! Beacon learns a stable end-of-route image change across examples.
 //! Training examples are selected by graph structure, never judge feedback.
 //! A match is a hypothesis. A visually identical loss remains ambiguous.
+pub mod context;
 pub mod fusion;
 pub mod regions;
 

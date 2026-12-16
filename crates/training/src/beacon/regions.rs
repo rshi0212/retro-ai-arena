@@ -77,6 +77,33 @@ fn components(mut mask: Vec<Option<u8>>, mut visit: impl FnMut(Pattern, Region))
 }
 
 impl Regions {
+    pub(super) fn sizes(&self) -> Vec<usize> {
+        self.required.keys().map(Vec::len).collect()
+    }
+
+    // Count every copy of each template shape, in canonical pattern order.
+    // The caller validates frames and palette indices before either census.
+    pub(super) fn census(&self, reference: &[u8], frames: &[&[u8]]) -> Vec<u16> {
+        let mask = frames[0]
+            .iter()
+            .enumerate()
+            .map(|(i, &color)| {
+                (reference[i] != color && frames[1..].iter().all(|f| f[i] == color))
+                    .then_some(color)
+            })
+            .collect();
+        let mut counts = BTreeMap::new();
+        components(mask, |pattern, _| {
+            if self.required.contains_key(&pattern) {
+                *counts.entry(pattern).or_insert(0u16) += 1;
+            }
+        });
+        self.required
+            .keys()
+            .map(|p| counts.get(p).copied().unwrap_or(0))
+            .collect()
+    }
+
     /// Require two or more substantial changes, including a color pattern.
     /// Never silently discard a weak part of the training evidence.
     pub fn new(goal: &Template) -> Result<Self, String> {

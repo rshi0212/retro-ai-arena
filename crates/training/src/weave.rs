@@ -170,6 +170,16 @@ pub fn until_candidate(
     search(prior, false, limit, policy, observe, check)
 }
 
+/// Keep the nine-action calibration and expansion menu together. Some hosts
+/// mirror just one of the pressed keys even when given a two-button chord.
+pub fn until_single_candidate(
+    limit: usize,
+    observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
+    check: impl FnMut(&[u8], usize) -> Result<bool, String>,
+) -> Result<Graph, String> {
+    search(&[], true, limit, None, observe, check)
+}
+
 fn search(
     prior: &[Vec<u8>],
     singles: bool,
