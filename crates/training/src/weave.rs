@@ -64,7 +64,56 @@ pub struct Graph {
     pub challenge: Option<Challenge>,
 }
 
-/// The first hit is provisional until the local search is exhausted. Costs
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChallengeMode {
+    Fixed(usize),
+    Auto,
+}
+
+impl From<usize> for ChallengeMode {
+    fn from(depth: usize) -> Self {
+        Self::Fixed(depth)
+    }
+}
+
+/// Remaining work on already discovered nodes, after root calibration.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Frontier {
+    pub open: usize,
+    pub min_extra: usize,
+}
+
+impl Frontier {
+    fn measure(nodes: &[Node]) -> Self {
+        let mut open = 0;
+        // A previously unseen rival needs a discovery probe and a full
+        // menu. A known one must still be capable of being a self-loop.
+        let mut rival = 1 + nodes[0].keys.len();
+        for (i, node) in nodes.iter().enumerate() {
+            let missing = node.keys.len() - node.edges.len();
+            open += missing;
+            if missing > 0 && node.edges.iter().all(|&end| end == i) {
+                rival = rival.min(missing);
+            }
+        }
+        // Resolving the search requires either closing the entire graph
+        // or confirming a rival. Both costs are optimistic lower bounds.
+        Self {
+            open,
+            min_extra: open.min(rival),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Stage {
+    pub depth: usize,
+    pub anchor: usize,
+    pub at: usize,
+    pub frontier: Frontier,
+}
+
+/// The first hit is provisional until the search is exhausted. Costs
 /// at the split point exclude video and control replays, like Graph::frames.
 #[derive(Debug)]
 pub struct Challenge {
@@ -73,9 +122,44 @@ pub struct Challenge {
     pub trials: usize,
     pub frames: usize,
     pub rival: Option<usize>,
+    pub stages: Vec<Stage>,
 }
 
 impl Challenge {
+    fn ancestor(&self, nodes: &[Node], depth: usize) -> usize {
+        let route = &nodes[self.first].route;
+        let prefix = &route[..route.len().saturating_sub(depth)];
+        // Each node is discovered by extending an existing node's route.
+        nodes
+            .iter()
+            .position(|n| n.route == prefix)
+            .expect("discovery prefix")
+    }
+
+    // Fully explore side branches, even ones longer than the first hit.
+    // Widen to an older ancestor only when all reachable menus are closed.
+    fn widen(&mut self, nodes: &[Node], trials: usize, frontier: Frontier) -> usize {
+        let mut depth = self.stages.last().map_or(1, |s| s.depth);
+        loop {
+            self.anchor = self.ancestor(nodes, depth);
+            if let Some(next) = self.next(nodes, MAX_STATES) {
+                if self.stages.last().map(|s| s.depth) != Some(depth) {
+                    self.stages.push(Stage {
+                        depth,
+                        anchor: self.anchor,
+                        at: trials,
+                        frontier,
+                    });
+                }
+                return next;
+            }
+            // At the root every discovered node is reachable. The caller
+            // established that at least one menu still needs work.
+            assert_ne!(self.anchor, 0);
+            depth += 1;
+        }
+    }
+
     // At most 32 states. Recompute distances on the growing graph so a new
     // shortcut can never leave a relevant node outside the search. Inside
     // the radius we need every edge. At its boundary, one escape already
@@ -105,6 +189,10 @@ impl Challenge {
 }
 
 impl Graph {
+    pub fn frontier(&self) -> Frontier {
+        Frontier::measure(&self.nodes)
+    }
+
     pub fn sinks(&self) -> Vec<usize> {
         if self.stop != "complete" {
             return vec![];
@@ -175,7 +263,7 @@ pub fn explore(
     limit: usize,
     observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
 ) -> Result<Graph, String> {
-    search(prior, singles, limit, None, 0, observe, |_, _| Ok(false))
+    search(prior, singles, limit, None, None, observe, |_, _| Ok(false))
 }
 
 /// Start every run from the same immutable model, including journal replay.
@@ -190,7 +278,7 @@ pub fn adaptive(
         false,
         limit,
         Some(Policy::new(model, online)),
-        0,
+        None,
         observe,
         |_, _| Ok(false),
     )
@@ -210,7 +298,7 @@ pub fn until_candidate(
         return Err("incompatible search policies".into());
     }
     let policy = adaptive.map(|(model, online)| Policy::new(model, online));
-    search(prior, false, limit, policy, 0, observe, check)
+    search(prior, false, limit, policy, None, observe, check)
 }
 
 /// Keep the nine-action calibration and expansion menu together. Some hosts
@@ -220,26 +308,31 @@ pub fn until_single_candidate(
     observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
     check: impl FnMut(&[u8], usize) -> Result<bool, String>,
 ) -> Result<Graph, String> {
-    search(&[], true, limit, None, 0, observe, check)
+    search(&[], true, limit, None, None, observe, check)
 }
 
 /// After a first match, rewind up to `depth` edges on its discovery route.
 /// Seek a second distinct supported sink within that many transitions of
 /// the resulting anchor. A candidate is unique only within that scope.
+/// With `ChallengeMode::Auto`, progressively widen to the root if needed.
+/// Only a single supported sink on a closed graph can be submitted.
 pub fn challenge_candidate(
     prior: &[Vec<u8>],
     adaptive: Option<(&Model, bool)>,
     singles: bool,
     limit: usize,
-    depth: usize,
+    mode: impl Into<ChallengeMode>,
     observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
     check: impl FnMut(&[u8], usize) -> Result<bool, String>,
 ) -> Result<Graph, String> {
-    if !(1..MAX_STATES).contains(&depth) || adaptive.is_some() && (singles || !prior.is_empty()) {
+    let mode = mode.into();
+    if matches!(mode, ChallengeMode::Fixed(d) if !(1..MAX_STATES).contains(&d))
+        || adaptive.is_some() && (singles || !prior.is_empty())
+    {
         return Err("invalid challenge depth or policy".into());
     }
     let policy = adaptive.map(|(model, online)| Policy::new(model, online));
-    search(prior, singles, limit, policy, depth, observe, check)
+    search(prior, singles, limit, policy, Some(mode), observe, check)
 }
 
 fn search(
@@ -247,7 +340,7 @@ fn search(
     singles: bool,
     limit: usize,
     mut policy: Option<Policy>,
-    depth: usize,
+    mode: Option<ChallengeMode>,
     mut observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
     mut check: impl FnMut(&[u8], usize) -> Result<bool, String>,
 ) -> Result<Graph, String> {
@@ -295,11 +388,23 @@ fn search(
     let mut frames = actions.len() + 5;
     let mut challenge: Option<Challenge> = None;
     let stop = loop {
-        let source = if let Some(active) = &challenge {
-            let Some(next) = active.next(&nodes, depth) else {
-                break "candidate";
-            };
-            next
+        let source = if let Some(active) = &mut challenge {
+            match mode.expect("active challenge") {
+                ChallengeMode::Fixed(depth) => match active.next(&nodes, depth) {
+                    Some(next) => next,
+                    None => break "candidate",
+                },
+                ChallengeMode::Auto => {
+                    let frontier = Frontier::measure(&nodes);
+                    if frontier.open == 0 {
+                        break "candidate";
+                    }
+                    if frontier.min_extra > limit - trials {
+                        break "budget";
+                    }
+                    active.widen(&nodes, trials, frontier)
+                }
+            }
         } else if nodes[0].edges.len() < actions.len() {
             0
         } else if let Some(i) = nodes.iter().rposition(|n| n.edges.len() < actions.len()) {
@@ -360,25 +465,25 @@ fn search(
             && node.edges.iter().all(|&end| end == source)
             && check(&node.route, trials)?
         {
-            if depth == 0 {
+            let Some(mode) = mode else {
                 break "candidate";
-            }
+            };
             if let Some(active) = &mut challenge {
                 active.rival = Some(source);
                 break "ambiguous";
             }
-            let length = node.route.len().saturating_sub(depth);
-            let anchor = nodes
-                .iter()
-                .position(|n| n.route == nodes[source].route[..length])
-                .ok_or("missing challenge prefix")?;
-            challenge = Some(Challenge {
-                anchor,
+            let mut active = Challenge {
+                anchor: source,
                 first: source,
                 trials,
                 frames,
                 rival: None,
-            });
+                stages: vec![],
+            };
+            if let ChallengeMode::Fixed(depth) = mode {
+                active.anchor = active.ancestor(&nodes, depth);
+            }
+            challenge = Some(active);
         }
     };
     Ok(Graph {
@@ -410,6 +515,145 @@ mod tests {
             _ => s,
         });
         Ok(ram)
+    }
+
+    #[test]
+    fn auto_widens_only_for_open_branches_and_never_repeats_work() {
+        for accept_rival in [false, true] {
+            let mut routes = vec![];
+            let run = |limit, trace: &mut Vec<Vec<u8>>| {
+                challenge_candidate(
+                    &[],
+                    None,
+                    true,
+                    limit,
+                    ChallengeMode::Auto,
+                    |r| {
+                        assert!(!trace.iter().any(|seen| seen == r));
+                        trace.push(r.to_vec());
+                        fork(r)
+                    },
+                    |r, _| Ok(accept_rival || r[1] == 1),
+                )
+                .unwrap()
+            };
+            let g = run(MAX_TRIALS, &mut routes);
+            let a = g.challenge.as_ref().unwrap();
+            assert_eq!(a.rival.is_some(), accept_rival);
+            assert_eq!(
+                g.stop,
+                if accept_rival {
+                    "ambiguous"
+                } else {
+                    "candidate"
+                }
+            );
+            assert_eq!(a.stages[0].at, a.trials);
+            assert_eq!(a.stages[0].depth, 1);
+            assert_eq!(a.stages.last().unwrap().depth, 2);
+            if !accept_rival {
+                assert_eq!(g.frontier().open, 0);
+                assert_eq!(g.trials, g.nodes.len() * 9 + 2);
+            }
+            // Every smaller budget observes a prefix of the same stream.
+            let mut saved = 0;
+            for limit in 11..=g.trials {
+                let mut prefix = vec![];
+                let cut = run(limit, &mut prefix);
+                assert!(cut.trials <= limit && cut.trials >= saved);
+                assert_eq!(prefix, routes[..cut.trials]);
+                saved = cut.trials;
+                if limit == g.trials {
+                    assert_eq!(cut.stop, g.stop);
+                } else {
+                    assert_eq!(cut.stop, "budget");
+                    assert!(cut.frontier().open > 0);
+                    if cut.challenge.is_some() {
+                        assert!(cut.frontier().min_extra > limit - cut.trials);
+                        assert!(cut.frontier().min_extra <= g.trials - cut.trials);
+                    }
+                }
+            }
+            assert_eq!(run(a.trials + 1, &mut vec![]).trials, a.trials);
+        }
+    }
+
+    #[test]
+    fn auto_checks_longer_side_branches_even_at_the_root() {
+        let sample = |route: &[u8]| {
+            let mut ram = vec![0; RAM_BYTES];
+            ram[7] = route.iter().fold(0, |s, &k| match (s, k) {
+                (0, 2) => 4,
+                (0..=2, 1) => s + 1,
+                _ => s,
+            });
+            Ok(ram)
+        };
+        let mut hits = vec![];
+        let g = challenge_candidate(
+            &[],
+            None,
+            true,
+            MAX_TRIALS,
+            ChallengeMode::Auto,
+            sample,
+            |r, _| {
+                hits.push(r.to_vec());
+                Ok(true)
+            },
+        )
+        .unwrap();
+        assert_eq!(g.stop, "ambiguous");
+        assert_eq!(hits, [vec![2], vec![1, 1, 1]]);
+        assert_eq!(g.challenge.unwrap().anchor, 0);
+        let none = challenge_candidate(
+            &[],
+            None,
+            true,
+            MAX_TRIALS,
+            ChallengeMode::Auto,
+            sample,
+            |_, _| Ok(false),
+        )
+        .unwrap();
+        assert_eq!(none.stop, "complete");
+        assert!(none.challenge.is_none());
+        let error = challenge_candidate(
+            &[],
+            None,
+            true,
+            MAX_TRIALS,
+            ChallengeMode::Auto,
+            sample,
+            |r, _| {
+                if r.len() == 1 {
+                    Ok(true)
+                } else {
+                    Err("video unavailable".into())
+                }
+            },
+        );
+        assert_eq!(error.unwrap_err(), "video unavailable");
+    }
+
+    #[test]
+    fn auto_accepts_a_closed_graph_on_the_last_probe_without_rewinding() {
+        let g = challenge_candidate(
+            &[],
+            None,
+            true,
+            20,
+            ChallengeMode::Auto,
+            |route| {
+                let mut ram = vec![0; RAM_BYTES];
+                ram[2] = u8::from(route.contains(&1));
+                Ok(ram)
+            },
+            |_, _| Ok(true),
+        )
+        .unwrap();
+        assert_eq!((g.stop, g.trials, g.frontier().open), ("candidate", 20, 0));
+        assert!(g.challenge.unwrap().stages.is_empty());
     }
 
     #[test]
@@ -494,27 +738,29 @@ mod tests {
             )
             .is_err());
         }
-        let g = challenge_candidate(
-            &[],
-            None,
-            true,
-            MAX_TRIALS,
-            MAX_STATES - 1,
-            |r| {
-                let mut ram = vec![0; RAM_BYTES];
-                ram[4] = r.iter().fold(0, |s, &k| match (s, k) {
-                    (0, 2) => 1,
-                    (0, 1) => 2,
-                    (2.., 1) => s + 1,
-                    _ => s,
-                });
-                Ok(ram)
-            },
-            |_, _| Ok(true),
-        )
-        .unwrap();
-        assert_eq!(g.stop, "states");
-        assert!(g.challenge.unwrap().rival.is_none());
+        for mode in [ChallengeMode::Fixed(MAX_STATES - 1), ChallengeMode::Auto] {
+            let g = challenge_candidate(
+                &[],
+                None,
+                true,
+                MAX_TRIALS,
+                mode,
+                |r| {
+                    let mut ram = vec![0; RAM_BYTES];
+                    ram[4] = r.iter().fold(0, |s, &k| match (s, k) {
+                        (0, 2) => 1,
+                        (0, 1) => 2,
+                        (2.., 1) => s + 1,
+                        _ => s,
+                    });
+                    Ok(ram)
+                },
+                |_, _| Ok(true),
+            )
+            .unwrap();
+            assert_eq!(g.stop, "states");
+            assert!(g.challenge.unwrap().rival.is_none());
+        }
         let err = challenge_candidate(&[], None, true, MAX_TRIALS, 2, fork, |r, _| {
             if r[1] == 1 {
                 Ok(true)

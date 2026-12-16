@@ -9,7 +9,7 @@ use arena_rust_emulator::{display, Host};
 use arena_training::beacon::fusion::{assess, Evidence};
 use arena_training::beacon::regions::{Region, Regions};
 use arena_training::beacon::{Learner, Points, Template, HOLD, MAX_EXAMPLES};
-use arena_training::weave::{explore, Graph, MAX_STATES, MAX_TRIALS};
+use arena_training::weave::{explore, ChallengeMode, Graph, MAX_STATES, MAX_TRIALS};
 use base64::{engine::general_purpose::STANDARD, Engine};
 pub use context::train as train_context;
 use ring::digest::{digest, SHA256};
@@ -288,7 +288,7 @@ impl Gate {
     pub fn report(
         self,
         graph: &Graph,
-        depth: Option<usize>,
+        challenge: Option<ChallengeMode>,
     ) -> Result<(Value, Option<usize>), String> {
         let mut checks = vec![];
         let mut frames = 0;
@@ -329,8 +329,17 @@ impl Gate {
         if let Some(mode) = self.matcher.version() {
             info["mode"] = mode.into();
         }
-        if let Some(depth) = depth {
+        if let Some(mode) = challenge {
+            let depth = match mode {
+                ChallengeMode::Fixed(n) => n,
+                ChallengeMode::Auto => graph
+                    .challenge
+                    .as_ref()
+                    .and_then(|a| a.stages.last())
+                    .map_or(0, |s| s.depth),
+            };
             let status = match graph.stop {
+                "candidate" if mode == ChallengeMode::Auto => "unique",
                 "candidate" => "local-only",
                 "ambiguous" => "ambiguous",
                 "complete" => "none",
@@ -350,6 +359,30 @@ impl Gate {
                 row["first_at"] = active.trials.into();
                 row["extra_probes"] = (graph.trials - active.trials).into();
                 row["extra_frames"] = (graph.frames - active.frames).into();
+            }
+            if mode == ChallengeMode::Auto {
+                let f = graph.frontier();
+                if selected.is_some() && f.open != 0 {
+                    return Err("incomplete Horizon search".into());
+                }
+                row["format"] = "horizon/1".into();
+                row["mode"] = "auto".into();
+                row["open"] = f.open.into();
+                // Only applies after a provisional hit, before a decision.
+                if graph.stop == "budget" && graph.challenge.is_some() {
+                    row["min_extra"] = f.min_extra.into();
+                }
+                row["stages"] = Value::Array(
+                    graph
+                        .challenge
+                        .iter()
+                        .flat_map(|a| &a.stages)
+                        .map(|s| {
+                            json!({"depth":s.depth,"anchor":s.anchor,"at":s.at,
+                        "open":s.frontier.open,"min_extra":s.frontier.min_extra})
+                        })
+                        .collect(),
+                );
             }
             info["challenge"] = row;
         }
