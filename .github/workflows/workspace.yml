@@ -384,6 +384,17 @@ jobs:
           python3 examples/regions.py target/regions.log target/beacon target/regions
           echo '0a0d9913fae8c2ab9b9a3dbf1358e74f5c242cf90f270193b1fbb65530884c29  target/regions/Regions.json' | sha256sum -c -
           python3 tests/regions_smoke.py target/debug/arena-studio target/rae/target/release/rae-host target/regions target/region-samples
+          python3 examples/regions_report.py target/regions
+          python3 tests/browser_smoke.py target/regions/Regions.html regions
+          sha256sum target/regions/*
+      - name: Publish the visual transfer study and frozen template
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Regions
+          path: target/regions/
+          if-no-files-found: error
+          retention-days: 30
       - name: Publish Beacon results and reusable research inputs
         if: github.event_name == 'push'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

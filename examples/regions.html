@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Beacon · 跨游戏终点识别 | Retro AI Arena Studio</title>
+<style>
+:root{--ink:#14263c;--sub:#4d6277;--line:#d6e0e7;--blue:#304992;--mint:#65efc0;--sea:#006958;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f3f6f8;font:15px/1.62 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(26px,3.8vw,41px);line-height:1.3;letter-spacing:-1px;margin:8px 0}
+h2{font-size:20px}h3{font-size:15px}
+p,small,footer,figcaption{color:var(--sub)}small,figcaption,footer{font-size:13px}
+header{background:#101e34;color:white}
+.wrap,main,footer{width:min(1140px,93%);margin:auto}
+.wrap,.row,nav,.tools,.legend,.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row,.wrap{justify-content:space-between}
+.wrap{min-height:58px;padding:10px 0;font:700 13px var(--mono);letter-spacing:1px}
+.brand svg{width:28px;height:24px;fill:var(--mint)}
+.wrap span{color:var(--mint)}
+.intro{padding:24px 0 20px}
+.label{font:700 12px/1.4 var(--mono);letter-spacing:1.2px;color:var(--sea)}
+button,select{background:white;border:1px solid #cad6e0;border-radius:7px;line-height:1.5;font-family:inherit;font-size:14px;font-weight:600;color:inherit;padding:8px 13px;min-height:38px;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:var(--sea)}button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+:focus-visible{outline:3px solid #2085ec;outline-offset:3px}
+nav{gap:6px;border-bottom:1px solid #c8d6df;padding-bottom:15px}
+nav span{font-weight:650;margin-right:8px}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-top:18px}
+article,section{min-width:0;border:1px solid var(--line);border-radius:14px;padding:22px;background:#fff}
+.dark{background:#172a44;color:#fff;border-color:#172a44}
+.dark p,.dark small,.dark figcaption{color:#c0d0e4}
+.dark select,.dark button{color:white;background:#263c59;border-color:#526b85;font-size:13px;padding:6px 10px}
+.dark button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#154548}
+.dark .label{color:var(--mint)}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0 13px}
+figure{min-width:0}.screen{position:relative;background:#090f1a;border:6px solid #090f1a;border-radius:6px}
+img,svg{display:block;width:100%}img{image-rendering:pixelated;aspect-ratio:256/240}
+.screen svg{position:absolute;inset:0;pointer-events:none}
+.no-box svg{display:none}
+figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;margin-top:8px;gap:5px}
+figcaption b{color:white;font-size:14px}.ok{color:var(--mint)}.partial{color:#ffbe86}
+.dark p{font-size:14px}.legend{margin-top:14px;font-size:13px}.legend i{width:12px;height:12px;display:inline-block;border:2px solid var(--mint)}
+.total{display:grid;grid-template-columns:1fr 1fr;margin:16px 0 10px;gap:12px}
+.total div{padding:10px 14px;background:#eff3fa;border-radius:8px}
+.total div+div{background:#e2f6f1;color:var(--sea)}
+.total b{font:700 clamp(25px,3.1vw,36px)/1.3 var(--mono)}
+.total span{font-size:14px}.total small{display:block}
+#rates{display:grid;gap:14px;margin:18px 0}
+#rates b{font:700 14px var(--mono)}.rail{height:7px;background:#e8edf3;border-radius:2px;margin-top:5px}
+.rail i{display:block;height:100%;border-radius:2px;background:#8293c3}
+.rail:last-child i{background:#14977e}
+.legend .fixed{border:none;background:#8293c3}.legend .free{border:none;background:#14977e}
+#cost{border-top:1px solid var(--line);padding-top:13px;font-size:14px}
+section{margin-top:16px}
+.tools{gap:6px}
+#trace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:15px}
+.run{border-left:4px solid #8293c3;background:#f4f6fb;padding:13px 16px;border-radius:5px}
+.run+.run{border-color:#14977e;background:#eff8f6}
+.run p{font-size:14px;margin-top:4px}.run b{font-family:var(--mono)}
+#note{font-size:13px;margin-top:10px}
+.caution{grid-template-columns:1.2fr 1fr}
+.caution h2{margin-bottom:8px;font-size:18px}.caution p{font-size:14px}
+.strip{display:flex;gap:10px;margin:12px 0}.strip div{width:33%;text-align:center}
+.strip img{border-radius:6px}
+details{margin-top:16px;padding:16px 0 0;border-top:1px solid var(--line);font-size:14px}
+summary{cursor:pointer;font-weight:600}details p{margin-top:8px}
+code{overflow-wrap:anywhere;font:13px var(--mono)}footer{padding:23px 0 36px}
+@media(max-width:935px){.grid{grid-template-columns:minmax(0,1fr)}.shots{max-width:650px;margin:18px auto 13px}.total b{font-size:32px}.wrap{font-size:12px}}
+@media(max-width:610px){article,section{padding:15px}.intro{padding:18px 0}.grid{gap:12px;margin-top:12px}nav span{display:none}nav button{flex:1 1 30%;padding:7px 2px;font-size:13px}.shots{gap:8px}.screen{border-width:3px}#trace{grid-template-columns:minmax(0,1fr)}.tools{width:100%}.tools>*{flex:auto}.total{gap:8px}.total div{padding:9px}.total b{font-size:25px}.wrap{letter-spacing:0}.wrap span{font-size:11px}.run{padding:10px}.run p{font-size:13px}.brand{gap:5px}h2{font-size:18px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M0 0h4v24H0zM6 5h4v14H6zM12 9h4v6h-4zM18 5h4v14h-4zM24 0h4v24h-4z"/></svg>RETRO AI ARENA</div><span>STUDIO / 18</span></div></header>
+<main>
+<div class="intro"><div class="label">BEACON · VISUAL TRANSFER</div>
+<h1>终点换了位置，还认得出来吗？</h1>
+<p>只用 Weave 学到的画面特征，在三款原创 NES 程序中比较两种识别方法。切换画面条件，查看能提前提交多少条正确路线。</p></div>
+<nav id="styles" aria-label="画面条件"><span>画面条件</span><button>原版</button><button>整体平移</button><button>只换颜色</button><button>重排布局</button><button>换色＋重排</button><button>缺一个像素</button></nav>
+<div class="grid">
+<article class="dark">
+<div class="row"><div><div class="label">01 / REPLAY</div><h2>第 37 号样本的终点</h2></div>
+<div class="tools"><select id="preview" aria-label="回放游戏"></select><button id="overlay" aria-pressed="true">隐藏特征框</button></div></div>
+<div class="shots" id="shots"></div>
+<p id="explain"></p>
+<div class="legend"><i></i>区域匹配找到的完整图案 <small>· 冷启动回放原图</small></div>
+</article>
+<article>
+<div class="label">02 / RESULTS</div><h2 id="headline"></h2>
+<div class="total" id="total" aria-live="polite"></div>
+<div class="legend"><i class="fixed"></i>固定坐标 <i class="free"></i>区域匹配</div>
+<div id="rates"></div>
+<p id="cost"></p>
+</article></div>
+<section>
+<div class="row"><div><div class="label">03 / CASES</div><h2>逐个核对试按成本</h2></div>
+<div class="tools"><select id="game" aria-label="样本游戏"></select><select id="seed" aria-label="样本编号"></select><button id="example">看漏检样本</button></div></div>
+<div id="trace" aria-live="polite"></div>
+<p id="note">试按按输入序列计数。逻辑帧包含额外的画面检查，未扣除快照复用。每种条件分别统计同一批样本。</p>
+</section>
+<div class="grid caution">
+<article><h2>为什么 Pulse 7 没有提前停止？</h2><p>中间的灯在第 1 帧已经亮过。第 3 帧再次亮起时，只有顶部图标满足首次出现的条件，匹配 64 / 101 个像素。</p><div id="miss" class="strip"></div>
+<p>识别器继续扫描，直到完成全图。独立测试矩阵确认第 3 帧这条路线已达标。</p></article>
+<article><h2>失败画面也能凑齐特征</h2><p id="warning"></p>
+<details><summary>查看方法和复核边界</summary>
+<p>以 32 份 Weave 训练图中的 16 份学习共同的稳定变化。区域匹配保留每一块图案的形状与颜色间的区别，位置和具体颜色可以改变。要求每个像素在末帧首次出现目标颜色，并保持两帧。</p>
+<p>只在所有按键都回到原状态时检查画面。实验以全新模拟器重放原版卡带核对通关图标。Studio 对改过画面的样本只给候选。三款程序共用图案，不能由此推断任意游戏的识别率。</p>
+<p>模板 SHA-256</p><code id="digest"></code>
+</details></article>
+</div>
+</main>
+<footer>Retro AI Arena Studio · 第十八轮 · 离线复盘</footer>
+<script id="regions" type="application/json">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id);
+const {games,styles,rows,demo,points,losses,fooled,template_sha256}=JSON.parse($('regions').textContent);
+const names=['固定坐标','区域匹配'], fmt=n=>n.toLocaleString('zh-CN');
+const buttons=[...$('styles').querySelectorAll('button')];
+let index=4;
+const detail=[
+ '两张图使用相同的原版画面。固定坐标要求颜色和位置完全一致，区域匹配允许每块图案单独移动和换色。',
+ '图标和指示灯一起平移。区域匹配在整幅画面中寻找末帧才出现的稳定变化。',
+ '位置保持不变，图标和指示灯使用新配色。区域内部原本不同的颜色仍需保持区别。',
+ '图标移动到左上方，左右两盏灯交换位置。两块图案的相对距离也变了。',
+ '图标移到左上方，左右灯交换位置，同时换色。两块图案保持了各自的轮廓与内部纹理。',
+ '在换色重排的基础上，图标左上角缺了一个像素。区域匹配只保留完整的灯，继续探索。'
+];
+function shots(){
+ const game=$('preview').value;
+ $('shots').replaceChildren();
+ for(const i of [0,index]){
+  const {image,regions}=demo[game][styles[i]], n=regions.reduce((s,r)=>s+r.pixels,0);
+  const boxes=regions.map(({bounds:[x,y,w,h]})=>
+   '<rect x="'+(x-4)+'" y="'+(y-4)+'" width="'+(w+8)+'" height="'+(h+8)+'" fill="none" stroke="#65efc0" stroke-width="1.8"/>').join('');
+  const fig=document.createElement('figure');
+  fig.innerHTML='<div class="screen"><img><svg aria-hidden="true" viewBox="0 0 256 240">'+boxes+'</svg></div>'+
+    '<figcaption><b>'+buttons[i].textContent+'</b><span class="'+(n===points?'ok':'partial')+'">'+n+' / '+points+' 像素</span></figcaption>';
+  const img=fig.querySelector('img');
+  img.alt=game+' 37 '+buttons[i].textContent+'终点';img.src='data:image/png;base64,'+image;
+  $('shots').appendChild(fig)
+ }
+ $('explain').textContent=detail[index]
+}
+function summary(){
+ const arms=r=>r[2][index];
+ const wins=group=>names.map((_,i)=>group.filter(r=>arms(r)[i][2]===true).length);
+ const count=wins(rows);
+ $('headline').textContent=buttons[index].textContent+' · 提前提交且复核通过';
+ $('total').innerHTML=count.map((v,i)=>'<div><small>'+names[i]+'</small><b>'+v+'</b><span> / '+rows.length+'</span></div>').join('');
+ $('rates').innerHTML=games.map(g=>{
+   const group=rows.filter(r=>r[0]===g), n=wins(group);
+   return '<div><div class="row"><strong>'+g+'</strong><small>共 '+group.length+' 个</small><b>'+n.join(' → ')+'</b></div>'+
+    n.map(v=>'<div class="rail"><i style="width:'+100*v/group.length+'%"></i></div>').join('')+'</div>'
+ }).join('');
+ const costs=names.map((_,i)=>rows.reduce((s,r)=>s+arms(r)[i][0],0));
+ const wrong=names.map((_,i)=>rows.filter(r=>arms(r)[i][2]===false).length);
+ const change=costs[0]===costs[1]?'两组均试按 '+fmt(costs[0])+' 次':'试按总数从 '+fmt(costs[0])+' 次降至 '+fmt(costs[1])+' 次，减少 '+(100*(1-costs[1]/costs[0])).toFixed(1)+'%';
+ const errors=wrong.some(Boolean)?'两组分别误停 '+wrong.join('、')+' 次':'两组均未误停';
+ $('cost').textContent=change+'。'+errors+'。下方的伪装失败画面单独测试。'
+}
+function trace(){
+ const r=rows.find(r=>r[0]===$('game').value && r[1]===+$('seed').value);
+ $('trace').innerHTML=r[2][index].map(([probes,frames,ok,score],i)=>
+  '<div class="run"><div class="row"><h3>'+names[i]+'</h3><span>'+(ok===null?'扫描全图':ok?'提交通过':'误停')+'</span></div>'+
+  '<p>试按 <b>'+fmt(probes)+'</b> 次　逻辑帧 <b>'+fmt(frames)+'</b>　最高匹配 <b>'+score+' / '+points+'</b></p></div>').join('')
+}
+function seeds(id){
+ const group=rows.filter(r=>r[0]===$('game').value);
+ $('seed').replaceChildren(...group.map(r=>new Option('编号 '+r[1],r[1])));
+ $('seed').value=group.find(r=>r[1]===id)?.[1]??37;
+ trace()
+}
+function select(i){
+ index=i;
+ buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ shots();summary();trace()
+}
+for(const id of ['preview','game']){
+ $(id).replaceChildren(...games.map(g=>new Option(g,g)));
+ $(id).value='Tempo'
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i));
+$('preview').onchange=shots;
+$('game').onchange=()=>seeds(+$('seed').value);
+$('seed').onchange=trace;
+$('overlay').onclick=()=>{
+ const show=!$('shots').classList.toggle('no-box');
+ $('overlay').setAttribute('aria-pressed',String(show));
+ $('overlay').textContent=show?'隐藏特征框':'显示特征框'
+};
+$('example').onclick=()=>{$('game').value=$('preview').value='Pulse';seeds(7);select(0)};
+$('miss').innerHTML=demo.miss.map((img,i)=>'<div><img alt="Pulse 7 第 '+(i+1)+' 帧" src="data:image/png;base64,'+img+'"><small>第 '+(i+1)+' 帧</small></div>').join('');
+$('warning').textContent='单独重放 '+losses+' 条 Weave 失败路线，在开头加一帧空输入。只把失败图标移到空白处时，误认 '+fooled[0]+' 条。再加上亮灯图案，误认 '+fooled[1]+' 条。视觉命中只能作为候选，仍需独立复核。';
+$('digest').textContent=template_sha256;
+seeds(37);select(4)
+</script></body></html>

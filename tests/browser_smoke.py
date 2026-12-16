@@ -24,6 +24,37 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('regions')) {
+        const d=JSON.parse(get('regions').textContent);
+        const select=(name,v)=>{get(name).value=v;get(name).dispatchEvent(new Event('change'))};
+        const styles=get('styles').querySelectorAll('button');
+        check(d.rows.length===736 && get('total').textContent.includes('704'),'region totals');
+        check(get('cost').textContent.includes('69.6%') && get('warning').textContent.includes('112'),'costs and decoys');
+        get('overlay').click();check(get('shots').classList.contains('no-box'),'unmarked');
+        get('overlay').click();check(!get('shots').classList.contains('no-box'),'marked');
+        for(const game of d.games){
+          select('preview',game);select('game',game);
+          check(get('seed').length===(game==='Weave'?224:256),'region cohort');
+          for(const [i,b] of [...styles].entries()){
+            b.click();
+            const key=d.styles[i],imgs=[...get('shots').querySelectorAll('img')];
+            await Promise.all(imgs.map(img=>img.decode()));
+            check(imgs.length===2 && imgs.every(img=>img.naturalWidth===256),'region frame');
+            check(imgs[1].src.endsWith(d.demo[game][key].image),'region image switch');
+            check(get('shots').querySelectorAll('rect').length===(key==='damaged'?3:4),'region boxes');
+            const r=d.rows.filter(row=>row[0]===game).at(-1);
+            select('seed',r[1]);
+            for (const [m,v] of r[2][i].entries()){
+              check(get('trace').children[m].querySelector('b').textContent===String(v[0]),'paired probes');
+            }
+            check(doc.documentElement.scrollWidth<=width,'regions overflow '+width);
+          }
+        }
+        get('example').click();
+        check(get('seed').value==='7' && get('trace').textContent.includes('64 / 101'),'missed lamp');
+        check([...get('miss').querySelectorAll('img')].every(v=>v.naturalWidth===256),'Pulse frames');
+        frame.remove();continue;
+      }
       if (get('beacon')) {
         const d=JSON.parse(get('beacon').textContent);
         const select=(name,i)=>{get(name).selectedIndex=i;get(name).dispatchEvent(new Event('change'))};
@@ -487,7 +518,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["beacon"]:
+    if sys.argv[2:] == ["regions"]:
+        assert 'id="regions"' in Path(sys.argv[1]).read_text()
+        print("Regions UI passed: seven widths, three games, six renderings, costs and missed lamp")
+    elif sys.argv[2:] == ["beacon"]:
         assert 'id="beacon"' in Path(sys.argv[1]).read_text()
         print("Beacon UI passed: seven widths, two PNGs, overlays, filters, costs and controls")
     elif sys.argv[2:] == ["stride"]:
