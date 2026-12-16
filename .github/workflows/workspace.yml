@@ -600,3 +600,17 @@ jobs:
           path: target/rally/
           if-no-files-found: error
           retention-days: 30
+      - name: Learn the court from video and check palette invariance
+        run: |
+          SCOUT_STUDY=1 RALLY_DIR=target/rally-input sh tests/paired.sh target/rae rally >target/scout.log
+          python3 examples/scout.py target/rally-input target/scout.log target/scout
+          echo '4e0d826b184b1dc49931e904cd4c0cfc750e87d4eb602204cc1354ef608ed2ef  target/scout/Scout.json' | sha256sum -c -
+          python3 tests/browser_smoke.py target/scout/Scout.html scout
+          sha256sum target/scout/*
+      - name: Publish Scout calibration samples and paired trials
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Scout
+          path: target/scout/
+          if-no-files-found: error
+          retention-days: 30

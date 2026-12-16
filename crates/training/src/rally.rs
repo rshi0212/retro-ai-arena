@@ -1,15 +1,17 @@
 //! Two visual paddle controllers. The caller supplies a calibrated playfield
 //! and palette indices only. Both decisions use the same pre-input frame.
+pub mod scout;
+
 #[derive(Clone, Copy)]
-pub struct Court {
+pub struct Court<'a> {
     /// Horizontal paddle strips, inclusive.
     pub strips: [(i32, i32); 2],
     pub rows: (i32, i32),
     /// Minimum and maximum vertical ball centre.
     pub rails: (i32, i32),
     pub speed: i32,
-    pub paddle_colors: &'static [u8],
-    pub ball_colors: &'static [u8],
+    pub paddle_colors: &'a [u8],
+    pub ball_colors: &'a [u8],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,7 +30,7 @@ impl Bounds {
     }
 }
 
-impl Court {
+impl Court<'_> {
     pub fn read(&self, pixels: &[u8]) -> Result<View, String> {
         let [(l, r), (u, v)] = self.strips;
         let (top, bottom) = self.rows;
@@ -106,14 +108,14 @@ fn reflect(y: i32, (lo, hi): (i32, i32)) -> i32 {
     hi - (phase - span).abs()
 }
 
-pub struct Coach {
-    court: Court,
+pub struct Coach<'a> {
+    court: Court<'a>,
     policy: Policy,
     last: Option<(i32, i32)>,
 }
 
-impl Coach {
-    pub fn new(court: Court, policy: Policy) -> Self {
+impl<'a> Coach<'a> {
+    pub fn new(court: Court<'a>, policy: Policy) -> Self {
         assert!(
             court.speed > 0
                 && 0 <= court.rails.0

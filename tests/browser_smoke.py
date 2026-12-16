@@ -24,6 +24,26 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('scout')) {
+        const select=(id,n)=>{get(id).value=n;get(id).dispatchEvent(new Event('change'))};
+        const image=()=>get('screen').toDataURL();
+        const before=image();
+        check(get('probe').length===25 && get('scores').rows.length===4,'Scout schedule');
+        get('next').click();
+        check(image()!==before,'paddle probe');
+        get('prev').click();
+        check(image()===before,'idle control');
+        get('overlay').click();
+        check(image()!==before,'court overlay');
+        get('overlay').click();
+        select('offset',7);
+        check(image()!==before && get('total').textContent.includes('25 ∶ 5'),'palette');
+        select('game','pong');
+        select('probe',24);
+        check(get('speed').textContent.startsWith('4 ') && get('total').textContent.includes('40 ∶ 0'),'Pong');
+        check(doc.documentElement.scrollWidth<=width,'Scout overflow '+width);
+        frame.remove();continue;
+      }
       if (get('rally')) {
         const select=(el,n)=>{el.value=n;el.dispatchEvent(new Event('change'))};
         const image=()=>get('court').toDataURL();
@@ -853,7 +873,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["rally"]:
+    if sys.argv[2:] == ["scout"]:
+        assert 'id="scout"' in Path(sys.argv[1]).read_text()
+        print("Scout UI passed seven widths, both courts, probes, overlays and palette switch")
+    elif sys.argv[2:] == ["rally"]:
         assert 'id="rally"' in Path(sys.argv[1]).read_text()
         print("Rally UI passed seven widths, both courts, mirrored scores and reversible seeking")
     elif sys.argv[2:] == ["tracker"]:

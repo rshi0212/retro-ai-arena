@@ -54,8 +54,11 @@ def verify(game, r):
         assert t == row[0]
         for i, keys in enumerate(r["inputs"][t:t+interval]):
             assert keys == [serve | (0 if i >= abs(n) else 16 if n < 0 else 32) for n in row[4]]
-    assert len(r["pictures"]) == 90
-    for index, changes in enumerate(r["pictures"]):
+
+
+def verify_pictures(pictures, count):
+    assert len(pictures) == count
+    for index, changes in enumerate(pictures):
         last = 0
         for start, pixels in changes:
             assert last <= start and re.fullmatch("[A-Za-z0-9+/]+", pixels)
@@ -80,6 +83,7 @@ def export(folder, log, out):
             r = obj["run"]
             assert (obj["game"], r["interval"], tuple(r["policy"])) == (game, interval, policy)
             verify(game, r)
+            verify_pictures(r["pictures"], 90)
             pictures.append(r.pop("pictures"))
             runs.append(dict(game=game, **r))
             writer.writerow([game, interval, *policy, *r["score"], *r["returns"], r["longest"]])

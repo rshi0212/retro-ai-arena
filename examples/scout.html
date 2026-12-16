@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scout · 球场标定实验室</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#081222;color:#e6eefb;font:16px/1.65 system-ui,sans-serif}
+main{margin:auto;max-width:1060px;padding:36px 4%}
+header,.controls,.line{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+small,label,p,th{color:#a2b6d1;font-size:14px}
+small{font:600 12px monospace;letter-spacing:2px;color:#65e6ca}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,32px)}h2{font-size:18px}
+select,button{border:1px solid #36516d;border-radius:8px;padding:9px;color:inherit;font:inherit;background:#192e47;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:#65e6ca}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0}
+section{background:#101e33;border:1px solid #243854;border-radius:16px;padding:20px;min-width:0}
+canvas{display:block;width:100%;image-rendering:pixelated;background:black;margin:12px auto}
+b,strong{color:#67ebd2;font-variant-numeric:tabular-nums}em{color:#ffbe7b;font-style:normal}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px;font-size:14px}
+dt{color:#a2b6d1}dd{text-align:right;margin:0;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0}
+td,th{padding:5px 0;border-bottom:1px solid #243854}th{font-weight:400}
+hr{border:none;border-top:1px solid #243854;margin:18px 0}
+#probe{flex:1;min-width:0}
+@media(max-width:790px){.grid{grid-template-columns:1fr}main{max-width:560px;padding:18px 3%}section{padding:12px}.controls{gap:6px}select,button{font-size:14px;padding:7px}}
+</style>
+<main>
+<header>
+<div><small>RETRO AI ARENA　/　28</small><h1>Scout · 球场自动标定</h1></div>
+<div class="controls">
+<select id="game" aria-label="游戏"><option value="tennis">8-Bit Table Tennis</option><option value="pong">Pong</option></select>
+<select id="offset" aria-label="调色板"><option value="0">原始颜色</option><option value="7">颜色索引 +7</option></select>
+</div></header>
+<div class="grid">
+<section>
+<div class="line"><h2>试按采样</h2><label><input type="checkbox" id="overlay" checked> 标出测量范围</label></div>
+<canvas id="screen" width="256" height="240" aria-label="模拟器画面"></canvas>
+<div class="controls"><button id="prev" aria-label="上一个样本">←</button><select aria-label="试按样本" id="probe"></select><button id="next" aria-label="下一个样本">→</button></div>
+<p style="margin-top:12px"><b>绿色竖带</b> 标出球拍活动区，<em>橙色虚线</em> 标出球心反弹位置。前 9 张分别从同一开局试按，后 16 张取自一段连续发球画面。</p>
+</section>
+<section>
+<div class="line"><h2>识别结果</h2><strong id="speed"></strong></div>
+<dl id="model"></dl>
+<p id="cost"></p>
+<hr>
+<div class="line"><h2>换边对战</h2><strong id="total"></strong></div>
+<table><thead><tr><th>观察间隔</th><th>自动 ∶ 固定</th><th>自战连击</th></tr></thead><tbody id="scores"></tbody></table>
+<p>每行比分合计两场，自动标定轮流控制左右两侧。自战另计一场，记录双方都自动标定时最长连续回球次数。每场 1,500 帧。</p>
+</section>
+</div>
+<p><b>8 / 8 组自战按键一致</b>　每款游戏各测四种观察间隔。换色只重排观察画面的颜色编号，固定配置沿用原色。双方均用预测策略，启动和发球操作预先指定。实验限于这两款游戏的固定开局。</p>
+</main>
+<script id="scout" type="application/json">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id);
+const {groups,colors}=JSON.parse($('scout').textContent);
+const palette=colors.map(s=>s.match(/../g).map(h=>parseInt(h,16)));
+const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const names=['静止对照'];
+for(const side of ['左拍','右拍']) for(const t of [12,42]) for(const d of ['向上','向下']) names.push(side+d+' · '+t+' 帧');
+for(let t=6;t<=96;t+=6) names.push('发球 · 第 '+t+' 帧');
+names.forEach((n,i)=>$('probe').add(new Option((i+1)+' / '+n,i)));
+const ctx=$('screen').getContext('2d');
+function render(){
+  const g=groups.find(g=>g.game===$('game').value && g.offset===+$('offset').value);
+  const m=g.model, frame=ctx.createImageData(256,240);
+  for(const diff of g.pictures.slice(0,+$('probe').value+1)){
+    for(const [start,s] of diff){
+      for(let i=0;i<s.length;i++) frame.data.set([...palette[alphabet.indexOf(s[i])],255],4*(start+i));
+    }
+  }
+  ctx.putImageData(frame,0,0);
+  if($('overlay').checked){
+    ctx.fillStyle='#45ffe758';
+    for(const [l,r] of m.strips) ctx.fillRect(l,m.rows[0],r-l+1,m.rows[1]-m.rows[0]+1);
+    ctx.fillStyle='#ffb460';
+    for(const y of m.rails) for(let x=0;x<256;x+=8) ctx.fillRect(x,y,4,1);
+  }
+  $('speed').textContent=m.speed+' 像素 / 帧';
+  const range=a=>a.join(' – ');
+  const details=[['左右拍 X',m.strips.map(range).join(' ／ ')],['活动区 Y',range(m.rows)],['反弹 Y',range(m.rails)],
+    ['球拍色号',m.paddles.join(' · ')],['小球色号',m.ball.join(' · ')],['球心轨迹',m.track[0].join(', ')+' → '+m.track.at(-1).join(', ')],
+    ['转向帧',m.turns.map(t=>t[0]).join(' · ')]];
+  $('model').innerHTML=details.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('');
+  $('cost').textContent='冷启动 '+m.resets+' 次，预热后共运行 '+m.cost+' 帧，采样 '+m.samples+' 张。';
+  let a=0,b=0;
+  $('scores').replaceChildren();
+  for(const r of g.runs.filter(r=>r.mode==='auto')){
+    const score=mode=>g.runs.find(s=>s.interval===r.interval && s.mode===mode).score;
+    const l=score('left'),q=score('right'),x=l[0]+q[1],y=l[1]+q[0];
+    a+=x;b+=y;
+    const row=$('scores').insertRow();
+    for(const v of [r.interval+' 帧',x+' ∶ '+y,r.longest+' 次']) row.insertCell().textContent=v;
+  }
+  $('total').textContent='合计 '+a+' ∶ '+b;
+}
+for(const id of ['probe','game','offset','overlay']) $(id).onchange=render;
+function step(d){$('probe').value=(+$('probe').value+d+names.length)%names.length;render()}
+$('prev').onclick=()=>step(-1);
+$('next').onclick=()=>step(1);
+render();
+</script>
+</html>
