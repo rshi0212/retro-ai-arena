@@ -55,10 +55,10 @@ tr.active{color:#75f1cf;background:#153949}
 </div>
 <footer>重放取自 38 场真实 ROM 实验，展示选定时刻的模拟器画面。控制器按预设界面位置采样，不读取隐藏答案和牌序。冷启动裁判复查输入、游戏状态和结果。实验包不含 ROM。</footer>
 </main>
-<script id="insight" type="application/json">__DATA__</script>
+<script id="insight-data-v1" type="application/json">__DATA__</script>
 <script>
 'use strict';
-const $=id=>document.getElementById(id),d=JSON.parse($('insight').textContent);
+const $=id=>document.getElementById(id),d=JSON.parse($('insight-data-v1').textContent);
 const ctx=$('screen').getContext('2d'),slider=$('step');
 const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const colors=d.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16)).concat(255)),cache=new Map();

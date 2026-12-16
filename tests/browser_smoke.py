@@ -24,7 +24,7 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
-      if (get('insight')) {
+      if (get('insight-data-v1')) {
         const pick=(id,n)=>{get(id).selectedIndex=n;get(id).dispatchEvent(new Event('change'))};
         const image=()=>get('screen').toDataURL();
         check(get('sample').length===14 && get('results').rows.length===3,'Insight code cases');
@@ -947,7 +947,7 @@ with tempfile.TemporaryDirectory() as directory:
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
     if sys.argv[2:] == ["insight"]:
-        assert 'id="insight"' in Path(sys.argv[1]).read_text()
+        assert 'id="insight-data-v1"' in Path(sys.argv[1]).read_text()
         print("Insight UI passed seven widths, both puzzles, memory recall, wins and failures")
     elif sys.argv[2:] == ["maze"]:
         assert 'id="maze"' in Path(sys.argv[1]).read_text()
