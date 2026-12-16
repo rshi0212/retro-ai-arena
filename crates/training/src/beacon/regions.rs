@@ -16,6 +16,7 @@ pub struct Region {
 
 pub struct Regions {
     required: BTreeMap<Pattern, usize>,
+    pub(super) pixels: usize,
 }
 
 // Iterative flood fill. A frame-sized component must not exhaust the stack.
@@ -93,7 +94,10 @@ impl Regions {
         {
             return Err("need multiple Beacon regions of 8+ pixels and color contrast".into());
         }
-        Ok(Self { required })
+        Ok(Self {
+            required,
+            pixels: goal.points().len(),
+        })
     }
 
     /// One observed component can satisfy at most one required occurrence.
