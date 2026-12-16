@@ -2,10 +2,14 @@
 //! nor reads identities to select a goal. Hashes only guard local inputs.
 use crate::recall::Probes;
 use crate::survey::{fingerprint, trial};
-use arena_protocol::RAM_BYTES;
+use arena_protocol::{legal, RAM_BYTES};
+use arena_runtime::runner::capture;
+use arena_rust_emulator::{display, Host};
+use arena_training::beacon::fusion::{assess, Evidence};
 use arena_training::beacon::regions::{Region, Regions};
 use arena_training::beacon::{Learner, Points, Template, HOLD, MAX_EXAMPLES};
-use arena_training::weave::{explore, Graph, MAX_TRIALS};
+use arena_training::weave::{explore, Graph, MAX_STATES, MAX_TRIALS};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use ring::digest::{digest, SHA256};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
@@ -94,22 +98,56 @@ pub fn train(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+enum Matcher {
+    Exact,
+    Regions(Regions),
+    Fusion(Regions),
+}
+
+impl Matcher {
+    fn version(&self) -> Option<&'static str> {
+        match self {
+            Self::Exact => None,
+            Self::Regions(_) => Some("regions/1"),
+            Self::Fusion(_) => Some("fusion/1"),
+        }
+    }
+}
+
 pub struct Gate {
     goal: Template,
-    regions: Option<Regions>,
+    matcher: Matcher,
     finish_map: bool,
     checks: Vec<Check>,
 }
 
 struct Check {
     route: Vec<u8>,
-    at: usize,
-    support: usize,
-    found: Vec<Region>,
+    matched: bool,
+    controls: usize,
+    detail: Value,
+}
+
+fn boxes(found: &[Region]) -> Value {
+    found
+        .iter()
+        .map(|r| json!({"bounds":r.bounds,"pixels":r.pixels}))
+        .collect()
+}
+
+fn controls(host: &Path, cart: &Path, keys: &[u8]) -> Result<Vec<Vec<u8>>, String> {
+    let trace = capture(Host::rom(host, cart)?, keys.len() as u32, |v| {
+        Ok(keys[v.boundary as usize])
+    })?;
+    Ok(trace
+        .frames()
+        .iter()
+        .map(|f| f.after.ram.to_vec())
+        .collect())
 }
 
 impl Gate {
-    pub fn open(path: &Path, finish_map: bool, regions: bool) -> Result<Self, String> {
+    pub fn open(path: &Path, finish_map: bool, mode: &str) -> Result<Self, String> {
         let mut bytes = vec![];
         File::open(path)
             .and_then(|f| f.take(LIMIT + 1).read_to_end(&mut bytes))
@@ -124,7 +162,12 @@ impl Gate {
         }
         let goal = Template::new(n, points)?;
         Ok(Self {
-            regions: regions.then(|| Regions::new(&goal)).transpose()?,
+            matcher: match mode {
+                "exact" => Matcher::Exact,
+                "regions" => Matcher::Regions(Regions::new(&goal)?),
+                "fusion" => Matcher::Fusion(Regions::new(&goal)?),
+                _ => return Err("unknown goal mode".into()),
+            },
             goal,
             finish_map,
             checks: vec![],
@@ -132,12 +175,68 @@ impl Gate {
     }
 
     pub fn identity(&self) -> String {
-        let suffix = if self.regions.is_some() {
-            "/regions/1"
-        } else {
-            ""
+        let mut key = format!("{FORMAT}/{}", checksum(&self.goal));
+        if let Some(version) = self.matcher.version() {
+            key.push('/');
+            key.push_str(version);
+        }
+        key
+    }
+
+    fn inspect(
+        &self,
+        host: &Path,
+        cart: &Path,
+        route: &[u8],
+        samples: &[Vec<u8>],
+    ) -> Result<Check, String> {
+        let frames = pixels(samples);
+        let mut detail = json!({});
+        let mut count = 0;
+        let points = self.goal.points().len();
+        let (support, matched) = match &self.matcher {
+            Matcher::Exact => {
+                let score = self.goal.support(&frames)?;
+                (score, score == points)
+            }
+            Matcher::Regions(regions) => {
+                let found = regions.locate(&frames)?;
+                let score = found.iter().map(|r| r.pixels).sum::<usize>();
+                detail["regions"] = boxes(&found);
+                (score, score == points)
+            }
+            Matcher::Fusion(regions) => {
+                let ram: Vec<_> = samples.iter().map(|s| &s[..RAM_BYTES]).collect();
+                let evidence = assess(regions, route, &frames, &ram, |keys| {
+                    count += 1;
+                    controls(host, cart, keys)
+                })?;
+                let matched = evidence.matched();
+                let Evidence {
+                    strict,
+                    regions,
+                    contrast,
+                } = evidence;
+                detail["regions"] = boxes(&regions);
+                detail["strict"] = strict.into();
+                detail["contrast"] = contrast
+                    .map(|c| {
+                        json!({
+                            "prefix":c.prefix, "last":c.last, "joint":c.joint
+                        })
+                    })
+                    .into();
+                (regions.iter().map(|r| r.pixels).sum::<usize>(), matched)
+            }
         };
-        format!("{FORMAT}/{}{suffix}", checksum(&self.goal))
+        detail["support"] = support.into();
+        detail["matched"] = matched.into();
+        Ok(Check {
+            route: route.to_vec(),
+            matched,
+            controls: count,
+            detail,
+        })
     }
 
     pub fn check(
@@ -148,44 +247,32 @@ impl Gate {
         at: usize,
     ) -> Result<bool, String> {
         let samples = watch(host, cart, route)?;
-        let frames = pixels(&samples);
-        let (support, found) = if let Some(regions) = &self.regions {
-            let found = regions.locate(&frames)?;
-            (found.iter().map(|r| r.pixels).sum(), found)
-        } else {
-            (self.goal.support(&frames)?, vec![])
-        };
-        self.checks.push(Check {
-            route: route.to_vec(),
-            at,
-            support,
-            found,
-        });
-        Ok(!self.finish_map && support == self.goal.points().len())
+        let mut check = self.inspect(host, cart, route, &samples)?;
+        check.detail["at"] = at.into();
+        let stop = !self.finish_map && check.matched;
+        self.checks.push(check);
+        Ok(stop)
     }
 
-    pub fn report(&self, graph: &Graph) -> Result<(Value, Option<usize>), String> {
+    pub fn report(self, graph: &Graph) -> Result<(Value, Option<usize>), String> {
         let mut checks = vec![];
         let mut frames = 0;
         let mut selected = None;
-        for check in &self.checks {
+        let (mut control_processes, mut control_frames) = (0, 0);
+        for check in self.checks {
             let i = graph
                 .nodes
                 .iter()
                 .position(|n| n.route == check.route)
                 .ok_or("missing Beacon node")?;
-            let matched = check.support == self.goal.points().len();
-            frames += check.route.len() + HOLD;
-            let mut row = json!({"node":i,"at":check.at,"support":check.support,"matched":matched});
-            if self.regions.is_some() {
-                row["regions"] = check
-                    .found
-                    .iter()
-                    .map(|r| json!({"bounds":r.bounds, "pixels":r.pixels}))
-                    .collect();
-            }
+            let n = check.route.len() + HOLD;
+            frames += n;
+            control_processes += check.controls;
+            control_frames += n * check.controls;
+            let mut row = check.detail;
+            row["node"] = i.into();
             checks.push(row);
-            if matched && !self.finish_map {
+            if check.matched && !self.finish_map {
                 selected = Some(i);
             }
         }
@@ -196,9 +283,50 @@ impl Gate {
             "examples":self.goal.examples(),"points":self.goal.points().len(),
             "finish_map":self.finish_map,"checks":checks,"candidate":selected,
             "visual_frames":frames,"visual_processes":checks.len()});
-        if self.regions.is_some() {
-            info["mode"] = "regions/1".into();
+        if let Some(mode) = self.matcher.version() {
+            info["mode"] = mode.into();
+        }
+        if matches!(self.matcher, Matcher::Fusion(_)) {
+            info["control_processes"] = control_processes.into();
+            info["control_frames"] = control_frames.into();
         }
         Ok((info, selected))
     }
+}
+
+/// Evaluate an explicit route without asserting a sink, entering the search
+/// journal, or invoking a scoring rule.
+pub fn diagnose(args: &[String]) -> Result<(), String> {
+    const HELP: &str = "HOST --check-goal ROM TEMPLATE.json '[mask,...]' (1..31 Weave inputs)";
+    let [host, _, cart, template, input] = args else {
+        return Err(HELP.into());
+    };
+    if input.len() > 1024 {
+        return Err(HELP.into());
+    }
+    let route: Vec<u8> = serde_json::from_str(input).map_err(|_| HELP)?;
+    if !(1..MAX_STATES).contains(&route.len())
+        || route.iter().any(|&k| !legal(k) || k.count_ones() > 2)
+    {
+        return Err(HELP.into());
+    }
+    let (host, cart) = (Path::new(host), Path::new(cart));
+    let sha = fingerprint(cart)?;
+    let gate = Gate::open(Path::new(template), false, "fusion")?;
+    let samples = watch(host, cart, &route)?;
+    let check = gate.inspect(host, cart, &route, &samples)?;
+    if sha != fingerprint(cart)? {
+        return Err("diagnostic cartridge changed".into());
+    }
+    let mut images = vec![];
+    for frame in pixels(&samples) {
+        images.push(STANDARD.encode(display::encode(frame)?));
+    }
+    let report = json!({"format":"fusion-diagnostic/1", "sha256":sha,
+        "template_sha256":checksum(&gate.goal),"points":gate.goal.points().len(),
+        "route":route,"images":images,"check":check.detail,
+        "visual_frames":samples.len(),"control_processes":check.controls,
+        "control_frames":samples.len()*check.controls});
+    println!("{report}");
+    Ok(())
 }
