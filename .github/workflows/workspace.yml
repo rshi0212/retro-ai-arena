@@ -345,3 +345,26 @@ jobs:
       - name: Check policy formatting
         if: always()
         run: cargo fmt --all -- --check
+
+  beacon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check out the tested RAE host revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: rshi0212/rust-ai-emulator
+          ref: ${{ env.RAE_REVISION }}
+          path: target/rae
+          persist-credentials: false
+      - run: cargo fetch --locked
+      - name: Check autonomous stopping against blind and occluded controls
+        shell: bash
+        run: sh tests/paired.sh target/rae beacon | tee target/beacon.log
+      - run: cargo test --frozen -p arena-training
+      - name: Verify formatting
+        if: always()
+        run: cargo fmt --all -- --check

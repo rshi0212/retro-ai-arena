@@ -133,7 +133,7 @@ pub fn explore(
     limit: usize,
     observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
 ) -> Result<Graph, String> {
-    search(prior, singles, limit, None, observe)
+    search(prior, singles, limit, None, observe, |_, _| Ok(false))
 }
 
 /// Start every run from the same immutable model, including journal replay.
@@ -143,7 +143,31 @@ pub fn adaptive(
     limit: usize,
     observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
 ) -> Result<Graph, String> {
-    search(&[], false, limit, Some(Policy::new(model, online)), observe)
+    search(
+        &[],
+        false,
+        limit,
+        Some(Policy::new(model, online)),
+        observe,
+        |_, _| Ok(false),
+    )
+}
+
+/// Only a fully expanded non-root self-loop can trigger an external visual
+/// observation. The callback receives the route and the cumulative probe
+/// count. A positive result freezes an incomplete graph, never a verdict.
+pub fn until_candidate(
+    prior: &[Vec<u8>],
+    adaptive: Option<(&Model, bool)>,
+    limit: usize,
+    observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
+    check: impl FnMut(&[u8], usize) -> Result<bool, String>,
+) -> Result<Graph, String> {
+    if !prior.is_empty() && adaptive.is_some() {
+        return Err("incompatible search policies".into());
+    }
+    let policy = adaptive.map(|(model, online)| Policy::new(model, online));
+    search(prior, false, limit, policy, observe, check)
 }
 
 fn search(
@@ -152,6 +176,7 @@ fn search(
     limit: usize,
     mut policy: Option<Policy>,
     mut observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
+    mut check: impl FnMut(&[u8], usize) -> Result<bool, String>,
 ) -> Result<Graph, String> {
     let actions = schedule(&[], singles)?;
     let initial = actions.len() + 2;
@@ -249,7 +274,15 @@ fn search(
                 p.feedback(&node.route, node.keys[index], target == before);
             }
         }
-        nodes[source].edges.push(target);
+        let node = &mut nodes[source];
+        node.edges.push(target);
+        if source != 0
+            && node.edges.len() == actions.len()
+            && node.edges.iter().all(|&end| end == source)
+            && check(&node.route, trials)?
+        {
+            break "candidate";
+        }
     };
     Ok(Graph {
         nodes,
@@ -263,6 +296,32 @@ fn search(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_confirmed_self_loops_can_pause_and_never_export() {
+        let sample = |keys: &[u8]| {
+            let mut ram = vec![0; RAM_BYTES];
+            ram[7] = keys.iter().copied().find(|&k| k == 1 || k == 2).unwrap_or(0);
+            Ok(ram)
+        };
+        let limited = until_candidate(&[], None, 71, sample, |_, _| panic!()).unwrap();
+        assert_eq!(limited.stop, "budget");
+        let mut calls = vec![];
+        let graph = until_candidate(&[], None, 107, sample, |route, trial| {
+            calls.push((route[0], trial));
+            Ok(route == [1])
+        })
+        .unwrap();
+        assert_eq!(calls, [(2, 72), (1, 107)]);
+        assert_eq!(graph.stop, "candidate");
+        assert!(graph.sinks().is_empty() && graph.phrases().is_empty());
+        assert_eq!(graph.rollback(0), None);
+        let full = until_candidate(&[], None, 107, sample, |_, _| Ok(false)).unwrap();
+        assert_eq!(full.stop, "complete");
+        assert_eq!(full.sinks().len(), 2);
+        let err = until_candidate(&[], None, 72, sample, |_, _| Err("camera".into()));
+        assert_eq!(err.unwrap_err(), "camera");
+    }
 
     #[test]
     fn phrase_order_is_not_a_script() {

@@ -3,6 +3,7 @@
 //! a challenge identifier, a goal predicate or any named memory locations.
 use arena_protocol::{legal, Observation, RAM_BYTES};
 
+pub mod beacon;
 pub mod causal;
 pub mod chords;
 pub mod dataset {}
