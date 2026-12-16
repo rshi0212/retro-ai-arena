@@ -24,6 +24,50 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('crosscheck')) {
+        const d=JSON.parse(get('crosscheck').textContent);
+        const style=get('style'),seed=get('seed'),frameNo=get('frame'),cap=get('budget');
+        const setInput=(el,n)=>{el.value=n;el.dispatchEvent(new Event('input'))};
+        const select=(el,n)=>{el.value=n;el.dispatchEvent(new Event('change'))};
+        const mode=i=>get('totals').querySelectorAll('button')[i].click();
+        const png=async (s,i)=>{
+          const img=get('screen');
+          if(!img.complete)await new Promise(done=>{img.onload=img.onerror=done});
+          check(img.naturalWidth===256 && img.naturalHeight===240 && img.src.endsWith(d.demo[s].frames[i]),'shared PNG');
+        };
+        check(seed.length===224 && style.length===7 && get('explain').textContent.includes('39.3%'),'Crosscheck defaults');
+        for(const [i,b] of [...get('forks').children].entries()){
+          b.click();
+          const s=b.value;
+          check(style.value===s && +frameNo.value===6-i && get('route').querySelectorAll('button').length===12,'branch controls');
+          await png(s,5-i);
+          get('route').querySelector('button').click();
+          check(get('prev').disabled,'first step');
+          get('split').click();check(+frameNo.value===6-i,'jump to split');
+          get('end').click();get('next').click();get('next').click();
+          check(get('next').disabled,'end hold');
+          await png(s,7);
+          check(get('cards').textContent.includes('224 / 224'),'all rivals detected');
+          check(doc.documentElement.scrollWidth<=width,'Crosscheck overflow '+width);
+        }
+        for(const s of Object.keys(d.rows)){
+          select(style,s);
+          select(seed,d.rows[s].at(-1)[0]);
+          for(const i of [0,1,2,3,4,5]){
+            mode(i);
+            const row=get('trace').children[i],expected=d.rows[s].at(-1)[i+1];
+            check(row.classList.contains('focus') && +row.children[2].textContent===expected[0],'observed stop');
+          }
+          check(doc.documentElement.scrollWidth<=width,'scope overflow '+width);
+        }
+        select(style,'twin');select(seed,1);mode(1);
+        setInput(cap,75);check(get('trace').children[1].textContent.includes('未完成'),'before second hit');
+        setInput(cap,76);check(get('trace').children[1].textContent.includes('保留判断'),'second hit');
+        setInput(cap,11);check(get('legend').textContent.includes('未完 224'),'calibration budget');
+        get('reset').click();mode(0);
+        check(get('legend').textContent.includes('误停 55') && get('cards').textContent.includes('12,897'),'first hit baseline');
+        frame.remove();continue;
+      }
       if (get('context-study')) {
         const d=JSON.parse(get('context-study').textContent);
         const group=get('style'), map=get('map'), slider=get('frame');
@@ -609,7 +653,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["context"]:
+    if sys.argv[2:] == ["crosscheck"]:
+        assert 'id="crosscheck"' in Path(sys.argv[1]).read_text()
+        print("Crosscheck UI passed: seven widths, fork frames, six scopes, budgets and all conditions")
+    elif sys.argv[2:] == ["context"]:
         assert 'id="context-study"' in Path(sys.argv[1]).read_text()
         print("Context UI passed: seven widths, aligned video, 224 variants, four conditions and ambiguity")
     elif sys.argv[2:] == ["fusion"]:

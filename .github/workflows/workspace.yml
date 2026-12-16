@@ -463,3 +463,20 @@ jobs:
           path: target/context/
           if-no-files-found: error
           retention-days: 30
+      - name: Challenge provisional hits at four depths and compare with complete maps
+        run: |
+          CONTEXT_DIR=target/context sh tests/paired.sh target/rae challenge > target/challenge.log
+          python3 examples/crosscheck.py target/challenge.log target/context target/crosscheck
+          echo '3247f05095e086b8ecc0c5abe996bcdfbacf7ae3a06bff1184099a586b7b3879  target/crosscheck/Crosscheck.json' | sha256sum -c -
+          python3 tests/crosscheck_smoke.py target/debug/arena-studio target/rae/target/release/rae-host target/crosscheck target/challenge-samples
+          python3 examples/crosscheck_report.py target/crosscheck
+          python3 tests/browser_smoke.py target/crosscheck/Crosscheck.html crosscheck
+          sha256sum target/crosscheck/*
+      - name: Publish Crosscheck replays, depth comparisons and frozen inputs
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Crosscheck
+          path: target/crosscheck/
+          if-no-files-found: error
+          retention-days: 30
