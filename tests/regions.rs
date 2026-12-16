@@ -2,6 +2,8 @@
 //! Only this harness knows how to build the fixtures or verify their endings.
 mod field_data;
 mod fusion;
+mod visual;
+use visual::judge;
 use arena_training::beacon::{regions::Regions, Points, Template, HOLD};
 use arena_training::weave::{until_candidate, MAX_TRIALS};
 use field_data::{collect, collect_game, Samples, TRAIN};
@@ -61,22 +63,6 @@ fn watch(image: &[u8], route: &[u8], ram: &[u8]) -> Vec<Vec<u8>> {
         }
     }
     frames
-}
-
-// Cold replay on the unmodified counterpart, independent of palette, layout,
-// template and matcher. Verify every pixel of the original completion icon.
-fn judge(game: Game, id: u8, route: &[u8]) -> bool {
-    let mut nes = Nes::cold(load(&game.image(id)).unwrap());
-    for &key in route {
-        nes.frame(key).unwrap();
-    }
-    let pixels = nes.video();
-    (0..8).all(|y| {
-        (0..8).all(|x| {
-            let white = x == 0 || x == 7 || y == 0 || y == 7 || x == y || x + y == 7;
-            pixels[(29 + y) * 256 + 200 + x] == if white { 48 } else { 42 }
-        })
-    })
 }
 
 fn support(regions: &Regions, frames: &[&[u8]]) -> usize {

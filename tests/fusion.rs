@@ -1,24 +1,11 @@
 //! Extension to the Regions matrix. The only additional observations sent to
 //! the matcher are the replayed RAM histories of two equal-duration controls.
-use super::{artwork, decoy_image, judge, Game, Nes, Regions, Samples, HOLD};
+use super::visual::{relay_spoof, replay};
+use super::{artwork, decoy_image, judge, Game, Regions, Samples, HOLD};
 use arena_training::beacon::fusion::{assess, Evidence};
 use arena_training::weave::{until_candidate, Graph, MAX_TRIALS};
-use rae_nes::load;
 use serde_json::{json, Value};
 use std::{collections::BTreeSet, fs, path::Path};
-
-fn replay(image: &[u8], keys: &[u8], mut video: Option<&mut Vec<Vec<u8>>>) -> Vec<Vec<u8>> {
-    let mut nes = Nes::cold(load(image).unwrap());
-    let mut rows = vec![];
-    for &key in keys {
-        nes.frame(key).unwrap();
-        rows.push(nes.ram().to_vec());
-        if let Some(frames) = &mut video {
-            frames.push(nes.video());
-        }
-    }
-    rows
-}
 
 fn inspect(image: &[u8], route: &[u8], regions: &Regions, expected: &[u8]) -> Evidence {
     let mut video = vec![];
@@ -136,16 +123,7 @@ pub fn relay_controls(regions: &Regions, demos: &Path) {
         let first = id & 7;
         let second = id.rotate_left(1).wrapping_add(4) & 7;
         let route = [1 << first, 1 << second];
-        let mut image = Game::Relay.image(id);
-        for attr in 0..4 {
-            let table = 16 + 0x2000 + attr * 32;
-            // State 9 is the failed second latch. Reuse the success badge
-            // and a single lit lamp from state 6, without touching gameplay.
-            for slot in [8, 20] {
-                let i = table + slot * 32;
-                image[i + 9] = image[i + 6];
-            }
-        }
+        let image = relay_spoof(id);
         let result = negative(Game::Relay, id, &image, &route, regions);
         if id == 37 {
             fs::write(demos.join("relay-loss.nes"), image).unwrap();
