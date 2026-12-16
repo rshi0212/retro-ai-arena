@@ -9,6 +9,7 @@ pub mod dataset {}
 pub mod explorer;
 pub mod impulse;
 pub mod survey;
+pub mod timing;
 pub mod policy_version {}
 
 pub const FRAMES: usize = 16;

@@ -7,6 +7,7 @@ mod planning;
 mod standings;
 mod study;
 mod survey;
+mod timing;
 mod web;
 
 use std::fs::File;
@@ -15,6 +16,9 @@ use std::sync::{Arc, Mutex};
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.get(1).is_some_and(|s| s == "--timing-rom") {
+        return timing::run(&args);
+    }
     if args.get(1).is_some_and(|s| s == "--chords-rom") {
         return chords::run(&args);
     }

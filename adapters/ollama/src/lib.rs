@@ -278,6 +278,16 @@ fn parse_pick(bytes: &[u8], limit: usize) -> Result<usize, String> {
 
 impl arena_model::Planner for Chat {
     fn choose(&mut self, turn: usize, options: &[arena_model::Candidate]) -> Result<usize, String> {
+        self.menu(turn, options, false)
+    }
+
+    fn choose_tap(&mut self, turn: usize, options: &[arena_model::Candidate]) -> Result<usize, String> {
+        self.menu(turn, options, true)
+    }
+}
+
+impl Chat {
+    fn menu(&mut self, turn: usize, options: &[arena_model::Candidate], tap: bool) -> Result<usize, String> {
         if !(2..=8).contains(&options.len()) || turn == 0 || turn > 16 {
             return Err("invalid planning menu".into());
         }
@@ -298,6 +308,11 @@ impl arena_model::Planner for Chat {
             }
         }
         let system = r#"Reach the finish of an unfamiliar game quickly. Choose one pending state to investigate next. Each route is a sequence of button masks from the start: 0 wait, 1 A, 2 B, 4 Select, 8 Start, 16 Up, 32 Down, 64 Left, 128 Right. RAM lists stable nonzero [address,value] pairs. Pixels counts changed stable pixels versus the start. Optional images follow the menu order. A controller will try each single button and wait from your chosen state. Reply with only {"choice":0} replacing 0 by the chosen index."#;
+        let system = if tap {
+            r#"Choose the next button to try in an unfamiliar game. Each route ends with ONE proposed mask. All earlier masks have been executed. Masks: 0 wait, 1 A, 2 B, 4 Select, 8 Start, 16 Up, 32 Down, 64 Left, 128 Right. RAM [offset,value], changed pixel count and optional images compare the common pre-tap state with waiting. Pick the index most likely to advance the game. Reply only with {"choice":0} replacing 0 with that index."#
+        } else {
+            system
+        };
         let state = json!({"turn":turn,"options":entries});
         let mut user = json!({"role":"user","content":state.to_string()});
         if !pictures.is_empty() {

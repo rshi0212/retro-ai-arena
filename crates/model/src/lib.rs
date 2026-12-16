@@ -35,4 +35,10 @@ pub struct Candidate {
 /// The trusted controller owns the experiment and validates the index.
 pub trait Planner {
     fn choose(&mut self, turn: usize, options: &[Candidate]) -> Result<usize, String>;
+
+    /// Propose one follow-up button. The last mask of each route is untried.
+    /// Observations describe the common boundary just before that button.
+    fn choose_tap(&mut self, turn: usize, options: &[Candidate]) -> Result<usize, String> {
+        self.choose(turn, options)
+    }
 }

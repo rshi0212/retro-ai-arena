@@ -34,8 +34,10 @@ class PlanningChat(BaseHTTPRequestHandler):
         if not 2 <= len(menu) <= 8 or not 1 <= state["turn"] <= 16:
             return self.send_error(400)
         rows = [[v["index"], v["route"], v["ram"], v["pixels"]] for v in menu]
-        text = ("<|im_start|>system\n" + PROMPT + "<|im_end|>\n<|im_start|>user\n"
+        text = ("<|im_start|>system\n" + getattr(self.server, "prompt", PROMPT) + "<|im_end|>\n<|im_start|>user\n"
                 + json.dumps(rows, separators=(",", ":")) + "<|im_end|>\n<|im_start|>assistant\n")
+        if hasattr(self.server, "capture"):
+            self.server.capture(state)
         scores, elapsed, tokens = self.server.decoders[name].forward(text)
         scores = scores[:len(menu)]
         choice = int(scores.argmax())
