@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drift · NES 动态避障复盘</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#edf4ff;background:#09131f;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1090px,94%);margin:0 auto;padding:28px 0}
+small{color:#79e7cc;font:bold 12px monospace;letter-spacing:2px}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,32px)}h2{font-size:18px}p,footer,label,th{color:#aec2d8;font-size:14px}
+b,a{color:#77f1d3}strong{color:#ffd07b}
+header,.row,nav,.stats{display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:1.05fr 1fr;gap:18px;margin:16px 0}
+section{background:#132237;border:1px solid #294159;border-radius:16px;padding:18px;min-width:0}
+select,button{font:inherit;color:inherit;border:1px solid #405b75;background:#172f47;border-radius:8px;padding:7px 12px;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:#63e6c2}button:disabled{opacity:.44;cursor:default}
+button[aria-pressed=true]{background:#75f1cf;color:#0b2531;font-weight:650}
+canvas{display:block;image-rendering:pixelated;width:100%;background:#040b16;margin:13px auto}
+input{accent-color:#6eeacb}input[type=range]{width:100%;margin:12px 0;cursor:pointer}
+.stats{background:#0a1828;padding:13px 15px;border-radius:10px;margin:14px 0}
+.stats div{display:grid;font-size:13px;color:#adc6db}
+.stats b,.stats strong{font-size:21px;letter-spacing:1px}
+hr{border:none;border-top:1px solid #29435c;margin:17px 0}
+table{width:100%;border-collapse:collapse;text-align:center;margin:10px 0}
+td,th{padding:6px 0;border-bottom:1px solid #28435b;font-weight:400}
+tr.active{color:#75f1cf;background:#153949}
+#controls{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;align-items:end}
+#controls label{display:grid;gap:4px;flex:1 1 120px}select{color:#ecf6ff}
+#events{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}
+#events button{font:13px monospace;padding:5px 7px}
+#events .hit{color:#ff9a97;background:#40283b}
+#events .gain{color:#89edd5}
+#note{min-height:50px;color:#d6e5f7}
+#track{height:21px;background:#0a1729;display:flex;gap:2px;margin:10px 0}
+#track i{flex:1;background:#233954;border-radius:2px}
+#track i[data-key='128'],#track i[data-key='1']{background:#ffcd77}
+#track i[data-key='64']{background:#83eedc}
+#track i.past{opacity:.35}
+#track i.now{outline:2px solid white}
+#position{font:600 15px monospace}
+#end{color:#ffda90}
+#status{color:#bee6ff}
+#totals{margin-top:12px}
+footer{padding-bottom:12px}
+@media(max-width:870px){
+.grid{grid-template-columns:1fr}
+main{max-width:570px;padding:16px 0}
+section{padding:12px}
+header,nav,.row{gap:5px}
+nav{width:100%}
+button,select{font-size:14px;padding:7px}
+th,td{font-size:13px}
+.stats{padding:9px}
+.stats b,.stats strong{font-size:18px}
+}
+</style>
+<main>
+<header>
+<div><small>RETRO AI ARENA　/　32</small><h1>Drift · 动态避障</h1></div>
+<nav><button id="falling">Falling</button><button id="flappy">Flappy NES</button></nav>
+</header>
+<div id="controls">
+<label>场景<select id="mode"></select></label>
+<label>开局延后<select id="delay"></select></label>
+<label>控制策略<select id="policy"><option>静止</option><option>即时反应</option><option selected>预判</option></select></label>
+</div>
+<div class="grid">
+<section>
+<div class="row"><h2 id="scene"></h2><label><input id="mark" type="checkbox" checked> 标记目标</label></div>
+<canvas width="256" height="240" id="screen" aria-label="模拟器采样画面"></canvas>
+<div class="row"><span id="position"></span><p id="stride"></p></div>
+<input type="range" id="step" min="0" aria-label="采样位置">
+<div class="row">
+<button id="prev">上一张</button><button id="play">播放</button><button id="next">下一张</button><button id="finish">末张</button>
+</div>
+</section>
+<section>
+<div class="row"><h2>此刻的操作</h2><b id="action"></b></div>
+<div class="stats" id="stats"></div>
+<p id="note"></p>
+<div id="track" aria-label="逐帧手柄掩码"></div>
+<p id="caption"></p>
+<hr>
+<div class="row"><h2>本局事件</h2><span id="end"></span></div>
+<div id="events"></div>
+<p>点击事件查看发生前的采样。数字为帧号，红色表示掉命，绿色表示得分或加命。</p>
+<hr>
+<h2>相同开局的三种策略</h2>
+<table><thead><tr><th>策略</th><th>持续帧</th><th>得分</th><th>掉命</th><th>按键帧</th></tr></thead><tbody id="results"></tbody></table>
+<p id="totals"></p>
+</section>
+</div>
+<footer>108 场冷启动复核 · 每局从 Start 释放后计时，首次失败或满 2,400 帧截止。采样回放省略中间画面，按键条保留逐帧记录。追加的三个开局未参与调参。画面来自 <a id="source"></a>，无外部资源依赖。</footer>
+</main>
+<script id="drift-data-v1" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('drift-data-v1').textContent);
+const ctx=$('screen').getContext('2d'),slider=$('step');
+const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const colors=d.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16)).concat(255)),cache=new Map();
+function paint(packed){
+ const img=ctx.createImageData(256,240),ids=[];
+ for(const n of packed){
+  if(n<0)ids.push(...Array(-n).fill(ids.at(-1)));
+  else ids.push(n);
+ }
+ ids.forEach((id,k)=>{
+  if(!cache.has(id)){
+   const tile=new Uint8ClampedArray(1024);
+   const pixels=d.tiles[id].replace(/!(..)(.)/g,(_,n,c)=>c.repeat(1+parseInt(n,16)));
+   [...pixels].forEach((p,i)=>tile.set(colors[abc.indexOf(p)],i*4));
+   cache.set(id,tile);
+  }
+  const tile=cache.get(id);
+  for(let y=0;y<16;y++)img.data.set(tile.subarray(y*64,y*64+64),((k>>4)*4096+(k%16)*16+y*256)*4);
+ });
+ ctx.putImageData(img,0,0);
+}
+const names={day:'日间',sunset:'日落',night:'夜间',flight:'飞行'};
+const policy=['静止','即时反应','预判'];
+let flight=false,run,keys,timer;
+const stop=()=>{clearInterval(timer);timer=null;$('play').textContent='播放'};
+function mark(s){
+ if(!s.player||!$('mark').checked)return;
+ const box=([x,y],w,h,c)=>{
+  ctx.strokeStyle=c;ctx.strokeRect(x-w-0.5,y-h-0.5,2*w+1,2*h+1);
+ };
+ box(s.player,10,flight?9:18,'#6bffed');
+ if(s.coin)box(s.coin,6,6,'#ffe25e');
+ for(const [x,y] of s.obstacles)box([x,y+4],17,5,'#ff7476');
+ const [x,y]=s.target;
+ ctx.fillStyle='#ffda59';
+ if(flight && x!==256)box([x+12,y],12,16,'#ffda59');
+ if(!flight)ctx.fillRect(x-1,y+21,3,7);
+}
+function render(){
+ const i=+slider.value,s=run.samples[i],t=s.t;
+ paint(run.pictures[i]);mark(s);
+ $('prev').disabled=i===0;
+ $('next').disabled=i===run.samples.length-1;
+ $('position').textContent=t+' / '+run.duration+' 帧';
+ $('action').textContent=({0:'松开',1:'轻按 A',64:'← 向左',128:'向右 →'})[keys[t]];
+ const stat=(name,val)=>'<div>'+name+'<b>'+val+'</b></div>';
+ $('stats').innerHTML=stat(flight?'已过管道':'已收金币',s.score)+stat('剩余命数',s.lives)+stat('角色坐标',s.player?s.player.join(', '):'—');
+ const strategy=$('policy').selectedIndex;
+ let note='角色暂时不可见，松开按键。';
+ if(s.player){
+  if(strategy===0)note='记录画面变化，手柄保持松开。';
+  else if(flight){
+   note=(s.target[0]===256?'等待下一道管口。':'管口中心高度 '+s.target[1]+' 像素。')+
+     (strategy===2?'比较滑行和不同起跳时机，尽量让飞行轨迹穿过管口中央。':'下降到目标下方 20 像素时轻按 A。');
+  }else{
+   note=(s.coin?'金币横坐标为 '+s.coin[0]+'。':'当前没有可追踪的金币，尝试回到中线。')+
+     (strategy===2?'预留避障距离后，目标横坐标为 '+s.target[0]+'。':'直接朝目标移动，不预判平台位置。');
+  }
+ }
+ $('note').textContent=note;
+ const start=Math.max(0,Math.min(t-20,run.duration-48));
+ $('track').replaceChildren();
+ for(let j=start;j<Math.min(run.duration,start+48);j++){
+  const node=document.createElement('i');
+  node.dataset.key=keys[j];node.className=j<t?'past':j===t?'now':'';
+  node.title='第 '+j+' 帧 · '+keys[j];$('track').append(node);
+ }
+ $('caption').textContent='白框是当前帧，灰色为松开。'+(flight?'黄色为 A 键。':'青色向左，黄色向右。');
+}
+function seek(i){stop();slider.value=i;render()}
+function select(initial=false,keepTime=false){
+ const mode=$('mode').value,delay=+$('delay').value;
+ const group=d.runs.filter(r=>r.mode===mode && r.delay===delay);
+ run=group[$('policy').selectedIndex];
+ keys=run.inputs.flatMap(([k,n])=>Array(n).fill(k)).slice(run.origin);
+ $('scene').textContent=(flight?'Flappy NES':'Falling')+' · '+names[mode];
+ $('stride').textContent='每 '+run.samples[1].t+' 帧采样';
+ $('end').textContent=run.end?'第 '+run.end+' 帧失败':'跑满 2,400 帧';
+ $('events').replaceChildren();
+ let lives=flight?1:3;
+ for(const [t,p,l] of run.events){
+  const b=document.createElement('button');
+  b.className=l<lives?'hit':'gain';
+  b.textContent=t+(l<lives?' −♥':l>lives?' +♥':' +1');
+  lives=l;
+  b.onclick=()=>seek(run.samples.findLastIndex(s=>s.t<t));
+  $('events').append(b);
+ }
+ $('results').innerHTML=group.map((r,i)=>'<tr class="'+(r===run?'active':'')+'">'+[policy[i],r.duration,r.score,r.hits,r.held].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('');
+ const all=d.runs.filter(r=>r.mode===mode && r.policy===run.policy);
+ $('totals').textContent='此场景的 9 个开局中，所选策略跑满 '+all.filter(r=>!r.end).length+' 场，合计得 '+all.reduce((v,r)=>v+r.score,0)+' 分。';
+ slider.max=run.samples.length-1;
+ seek(initial?100:Math.min(keepTime?+slider.value:3,+slider.max));
+}
+function switchGame(next,initial=false){
+ flight=next;
+ $('falling').setAttribute('aria-pressed',!flight);$('flappy').setAttribute('aria-pressed',flight);
+ $('mode').replaceChildren(...(flight?['flight']:['day','sunset','night']).map(m=>new Option(names[m],m)));
+ const source=d.sources[flight?'flappy':'falling'];
+ $('source').textContent=source.name+' ('+source.license+')';$('source').href=source.source;
+ select(initial);
+}
+for(const delay of new Set(d.runs.map(r=>r.delay)))$('delay').add(new Option(delay+' 帧'+(d.extra_delays.includes(delay)?' · 追加':''),delay));
+for(const id of ['mode','delay','policy'])$(id).onchange=()=>select(false,id==='policy');
+$('falling').onclick=()=>switchGame(false);$('flappy').onclick=()=>switchGame(true);
+$('mark').onchange=render;
+slider.oninput=()=>seek(slider.value);
+$('next').onclick=()=>seek(+slider.value+1);$('prev').onclick=()=>seek(+slider.value-1);
+$('finish').onclick=()=>seek(slider.max);
+$('play').onclick=()=>{
+ if(timer){stop();return}
+ if(slider.value===slider.max)seek(0);
+ $('play').textContent='暂停';
+ timer=setInterval(()=>{
+  slider.value=+slider.value+1;render();
+  if(slider.value===slider.max)stop();
+ },180);
+};
+switchGame(false,true);
+</script>
+</html>

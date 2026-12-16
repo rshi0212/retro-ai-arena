@@ -24,6 +24,31 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('drift-data-v1')) {
+        const pick=(id,n)=>{get(id).selectedIndex=n;get(id).dispatchEvent(new Event('change'))};
+        const image=()=>get('screen').toDataURL();
+        check(get('delay').length===9 && get('results').rows.length===3,'Drift cases');
+        check(get('position').textContent.includes('1200 / 2400'),'sample time');
+        const before=image();
+        get('mark').click();
+        check(before!==image() && get('track').children.length===48,'Drift overlay and inputs');
+        get('events').firstElementChild.click();
+        check(get('position').textContent.includes('300 /'),'first pickup');
+        get('next').click();
+        check(get('stats').querySelector('b').textContent==='1','score change');
+        pick('policy',0);check(get('position').textContent.includes('312 /'),'same time');
+        pick('mode',2);pick('policy',1);
+        check(get('scene').textContent.includes('夜间') && get('end').textContent.includes('失败'),'reactive loss');
+        get('flappy').click();pick('policy',2);pick('delay',4);
+        check(get('end').textContent.includes('694') && get('events').children.length===3,'flight loss');
+        pick('delay',8);get('finish').click();
+        check(get('stats').querySelector('b').textContent==='9' && get('next').disabled,'survival cap');
+        get('play').click();check(get('play').textContent==='暂停','play');
+        get('play').click();get('falling').click();pick('policy',0);
+        check(get('action').textContent==='松开' && get('mode').length===3,'idle');
+        check(doc.documentElement.scrollWidth<=width,'Drift overflow '+width);
+        frame.remove();continue;
+      }
       if (get('insight-data-v1')) {
         const pick=(id,n)=>{get(id).selectedIndex=n;get(id).dispatchEvent(new Event('change'))};
         const image=()=>get('screen').toDataURL();
@@ -946,7 +971,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=60)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["insight"]:
+    if sys.argv[2:] == ["drift"]:
+        assert 'id="drift-data-v1"' in Path(sys.argv[1]).read_text()
+        print("Drift UI passed seven widths, event jumps, controls, scores and failures")
+    elif sys.argv[2:] == ["insight"]:
         assert 'id="insight-data-v1"' in Path(sys.argv[1]).read_text()
         print("Insight UI passed seven widths, both puzzles, memory recall, wins and failures")
     elif sys.argv[2:] == ["maze"]:

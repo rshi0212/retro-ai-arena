@@ -4,6 +4,10 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
+> **第三十二轮 · Drift 动态避障**
+>
+> Falling 的预判策略在三种模式的 27 场测试中全部跑满 2,400 帧，收集 192 枚金币。Flappy NES 的 9 场中有 7 场跑满，另两场在第 694 和 1,205 帧失败。[查看 108 场对照、逐帧输入和离线复盘](docs/thirty-second-round.md)
+
 > **第三十一轮 · Insight 视觉推理与翻牌记忆**
 >
 > CodeMaster 困难模式的 6 个单人开局中，按反馈分组的策略全部解出，总提交次数由 46 降至 31。Concentration Room 五种桌面都完成清桌，即时回忆将轮次由 190 降至 151。[查看 38 场实验、两道特选难题和离线复盘](docs/thirty-first-round.md)

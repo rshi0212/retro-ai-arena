@@ -662,3 +662,19 @@ jobs:
           path: target/insight/
           if-no-files-found: error
           retention-days: 30
+      - name: Compare screen-only continuous controllers and replay frozen inputs
+        run: |
+          rustfmt --edition 2021 --check tests/drift.rs
+          python3 examples/drift.py prepare target/homebrew-cache target/drift-input
+          DRIFT_DIR=target/drift-input sh tests/paired.sh target/rae drift >target/drift.log
+          python3 examples/drift.py export target/drift-input target/drift.log target/drift
+          echo 'ab0f5dc91a906b146bbd5b6d2993be6b0fb1b48b21781726e9927e01f8f4c778  target/drift/Drift.json' | sha256sum -c -
+          python3 tests/browser_smoke.py target/drift/Drift.html drift
+          sha256sum target/drift/*
+      - name: Publish Drift inputs, survival data and visual replays
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Drift
+          path: target/drift/
+          if-no-files-found: error
+          retention-days: 30
