@@ -51,7 +51,7 @@ with TemporaryDirectory() as folder:
     short = json.loads(subprocess.check_output(command + ["--rounds", "1", "--save-prior", prior]))
     assert short["result"]["finish"] is None and short["stop"] == "limit"
     assert json.loads(prior.read_text()) == short["pairs"]
-    for flags in [["--rounds", "0"], ["--rounds", "6"], ["--vision"], ["--screen-prior"],
+    for flags in [["--rounds", "0"], ["--rounds", "6"], ["--vision"], ["--balanced"], ["--screen-prior"],
                   ["--save-prior", prior], ["--prior", prior, "--second"],
                   ["--local", "one", "--node", "1234", "two"]]:
         assert subprocess.run(command + flags, capture_output=True).returncode != 0

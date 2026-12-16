@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weave · Retro AI Arena Studio</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1f2030;--line:#dfdfea;--muted:#66667a;--paper:#f5f5fa;--violet:#6340ca;--soft:#eee9ff;--mint:#006854;--peach:#a63b16}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#131326;color:white}
+.wrap{max-width:1168px;padding:0 28px;margin:auto}
+nav,.flex,.brand,.switch,.controls,.title,.stats,.bottom,.tags{display:flex;align-items:center;gap:12px}
+nav{min-height:68px;gap:32px}
+.brand{font-weight:760;letter-spacing:-.6px;font-size:20px;white-space:nowrap}
+.mark{display:flex;gap:3px;transform:skew(-20deg);align-items:center;margin:0 4px 0 5px}
+.mark i{width:6px;height:24px;background:#c2a3ff;box-shadow:0 5px 0 #8c60ff}
+.mark i:nth-child(2){height:15px;background:#57ebcb;box-shadow:0 5px 0 #179f95}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(26px,3.2vw,36px);letter-spacing:-1.15px;line-height:1.3}
+h1 strong{font-weight:850;margin-right:10px}
+h2{font-size:19px;letter-spacing:-.4px}
+h3{font-size:15px}
+p,small,.sub{color:var(--muted)}
+small,.sub{font-size:13px}
+button,select{font:inherit;font-weight:600;font-size:14px;cursor:pointer;color:inherit;border:1px solid var(--line);background:white;border-radius:9px;padding:8px 13px;max-width:100%;min-height:39px}
+button:hover:not(:disabled),select:hover{border-color:var(--violet);color:var(--violet)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #9d79ff;outline-offset:3px}
+nav button{background:none;color:#c0bfd4;border:none;white-space:nowrap}
+nav .switch{gap:2px}
+nav button[aria-selected=true],nav button:hover:not(:disabled){background:#34314d;color:white}
+#download{margin-left:auto;border:1px solid #514e6b;color:#efebff}
+.title{justify-content:space-between;margin:28px 0 20px;flex-wrap:wrap}
+.title p{font-size:14px;margin-top:6px}
+.title select{min-width:215px;padding:10px 12px}
+.layout{display:grid;grid-template-columns:minmax(320px,39fr) minmax(0,61fr);align-items:stretch;gap:20px}
+.panel,.viewer{border-radius:18px;overflow:hidden}
+.panel{background:white;border:1px solid var(--line);padding:22px 25px;box-shadow:0 3px 9px #1b153704}
+.viewer{background:#101027;color:white;display:flex;flex-direction:column}
+.stage{position:relative;flex:1;display:grid;place-items:center;background:#08091c;min-height:285px;grid-template-columns:minmax(0,1fr)}
+#screen{display:block;width:100%;max-width:380px;height:auto;image-rendering:pixelated}
+#blank{padding:18px;color:#cbc9e5;text-align:center}
+.controls{padding:13px 17px;gap:8px;background:#191933;border-top:1px solid #393953}
+.controls button{background:#343452;border:none;min-width:38px;color:#f5f4ff;padding:5px 10px}
+.controls button:hover:not(:disabled){background:#55517c;color:white}
+.controls #play{min-width:80px;background:#c6b0ff;color:#21183c}
+#clock{margin-left:auto;font:600 14px ui-monospace,Consolas,monospace;color:#c7c3e3}
+.flex,.bottom{justify-content:space-between;flex-wrap:wrap}
+.status{font-size:13px;font-weight:650;color:var(--mint);background:#def7ee;padding:4px 10px;border-radius:7px}
+.bad{background:#fff0e6;color:var(--peach)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:17px 0;border-block:1px solid var(--line);padding:11px 0}
+.stats b{display:block;font-size:25px;line-height:1.25;letter-spacing:-.6px}
+.stats div+div{border-left:1px solid var(--line);padding-left:22px}
+#timeline{display:flex;gap:5px;margin:11px 0 9px}
+#timeline button{background:#f1effa;flex:1;min-width:0;padding:5px 0 7px;color:#403659;border-color:transparent;line-height:1.45;font:700 14px/1.7 ui-monospace,Consolas,monospace}
+#timeline .cut{margin-left:7px}
+#timeline small{display:block;color:#70678e;font:12px/1.6 ui-monospace,monospace}
+#timeline button[aria-pressed=true]{background:var(--violet);color:#fff}
+#timeline [aria-pressed=true] small{color:#e7ddff}
+#timeline button:hover{border-color:#7959d3}
+#event{font-size:14px;min-height:23px;color:var(--violet);font-weight:650}
+.padzone{display:flex;align-items:center;gap:22px;margin-top:18px}
+.pad{flex-shrink:0;position:relative;width:244px;height:92px;background:#262638;border-radius:14px;box-shadow:0 4px #121220,inset 0 0 0 5px #3b3b51;color:#d1d1e3;user-select:none}
+.pad span{position:absolute;display:grid;place-items:center;font:bold 11px/1 system-ui}
+.pad i{position:absolute;width:18px;height:18px;left:34px;top:36px;background:#080b17}
+.pad .dir{background:#080b17;width:18px;height:18px;border-radius:2px}
+#k16{left:34px;top:18px}#k32{left:34px;top:54px}#k64{left:16px;top:36px}#k128{left:52px;top:36px}
+.pad .round{border-radius:50%;width:29px;height:29px;background:#574a83;box-shadow:0 3px #0b0c1a}
+#k1{right:15px;top:23px}#k2{right:50px;top:39px}
+.pad .bar{background:#10101d;width:29px;height:9px;top:44px;border-radius:12px;font-size:9px}
+.pad .bar em{position:absolute;top:15px;font-style:normal;color:#e4e3f4}
+#k4{left:83px}#k8{left:119px}
+.pad .on{color:#1c1733;background:#8af4d2;box-shadow:0 0 12px #5efbc386}
+#press{font-size:21px;letter-spacing:-.5px}
+#sinks{display:flex;gap:8px;flex-wrap:wrap}
+#sinks:not(:empty){margin:12px 0}
+#sinks [aria-pressed=true]{color:var(--violet);background:var(--soft);border-color:#bea9fc}
+.more{margin-top:20px}
+.detail{margin-top:10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.table{margin:12px 0;overflow-x:auto}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:14px}
+td,th{padding:9px 11px;border-bottom:1px solid #eaeaf2}
+th{font-size:13px;color:var(--muted);font-weight:500}
+th:first-child,td:first-child{text-align:left}
+tr.sel{background:#f2eeff}
+td button{border:0;min-height:30px;padding:2px 4px;color:var(--violet);background:transparent}
+meter{display:block;width:100%}
+.tag{color:var(--violet);font-weight:700}
+.line{display:grid;grid-template-columns:64px minmax(0,1fr) 44px;align-items:center;gap:10px;margin-top:10px;font-size:13px}
+.line b{text-align:right}
+.track{height:13px;border-radius:4px;background:#efedf5;overflow:hidden}
+.track i{height:100%;display:block;background:#9283b0;border-radius:4px}
+.hot i{background:#6a45dd}
+.note{margin-top:12px;font-size:14px}
+#response{margin:8px 0 0}
+#compare p{margin-top:14px;font-size:14px}
+#probe{min-width:110px}
+#votes{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}
+#votes div{text-align:center;background:var(--soft);border-radius:8px;padding:9px 0}
+#votes .correct{background:#d9f6ed;color:#016855}
+#votes b{display:block;font-size:23px}
+#models select{width:auto}
+footer{padding:18px 0 32px;font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+@media(max-width:940px){
+ .wrap{padding:0 18px}.layout{grid-template-columns:minmax(290px,39fr) minmax(0,61fr);gap:12px}.panel{padding:18px}
+ .padzone{gap:12px;flex-wrap:wrap}.stats div+div{padding-left:12px}.stage{min-height:245px}
+ #timeline{gap:3px}#timeline .cut{margin-left:3px}#timeline button{font-size:12px}
+ .detail{gap:15px}#press{font-size:17px}
+}
+@media(max-width:760px){
+ .wrap{padding:0 13px}nav{gap:10px;flex-wrap:wrap;padding:13px 0}.brand{font-size:18px}
+ nav .switch{order:3;width:100%}nav .switch button{flex:1}
+ .layout,.detail{grid-template-columns:100%}.title{margin:19px 0 14px;gap:12px}.title select{width:100%;min-width:0}
+ #screen{max-width:300px}.controls{padding:11px 13px}.panel{padding:16px}.stats{margin:13px 0}.stats b{font-size:22px}
+ .more{margin-top:13px}.padzone{justify-content:space-between;margin:14px 0 6px}.pad{margin-bottom:3px}
+ #votes{gap:3px}td,th{padding:8px}.table{font-size:13px}h2{font-size:17px}
+}
+@media(max-width:440px){
+ #download{font-size:12px;padding:6px 8px}.padzone{gap:10px}.brand{font-size:17px}
+ #timeline button{font-size:11px;letter-spacing:-.7px}#timeline .cut{margin-left:1px}#timeline{gap:2px}
+ .stats{gap:5px}.stats div+div{padding-left:9px}.stats small{font-size:12px}
+ #clock{font-size:12px}.controls{gap:6px}.panel{padding:14px}.title p{font-size:13px}
+ .detail{gap:12px}select{min-width:0}.padzone small{margin-left:0}.stats small{font-size:11px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap"><nav aria-label="实验视图">
+<div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Retro AI Arena</div>
+<div class="switch" role="tablist">
+<button id="gameTab" role="tab" aria-selected="true" aria-controls="game">按键复盘</button>
+<button id="modelTab" role="tab" aria-selected="false" aria-controls="models">模型对照</button></div>
+<button id="download">↓ 导出数据</button>
+</nav></div></header>
+<main class="wrap">
+<div id="game" role="tabpanel" aria-labelledby="gameTab">
+<div class="title"><div><h1><strong>Weave</strong>混合按键复盘</h1>
+<p>从手柄输入与 RAM 变化中找出动作段，再用冷启动回放核验终点。</p></div>
+<select id="run" aria-label="切换卡带与策略"></select></div>
+<div class="layout">
+<section class="viewer" aria-label="独立裁判逐帧回放">
+<div class="stage"><img id="screen" width="256" alt="模拟器原始回放画面"><p id="blank" hidden>未发现候选终点，没有复核画面。</p></div>
+<div class="controls">
+<button id="play" aria-label="播放或暂停">▶ 播放</button>
+<button id="prev" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button>
+<span id="clock"></span>
+</div></section>
+<section class="panel">
+<div class="flex"><h2 id="heading"></h2><span id="status" class="status"></span></div>
+<div id="sinks" aria-label="终点切换"></div>
+<div class="stats">
+<div><small>首次到达该终点</small><b id="first"></b></div>
+<div><small>完整搜索试验</small><b id="count"></b></div>
+<div><small>观测状态</small><b id="states"></b></div>
+</div>
+<div class="flex"><h3>逐帧输入</h3><small id="help">0 松键 · S 选择 · T 开始</small></div>
+<div id="timeline" aria-label="选择回放帧"></div>
+<p id="event"></p>
+<div class="padzone" id="padzone">
+<div class="pad" aria-hidden="true">
+<i></i><span class="dir" id="k16">↑</span><span class="dir" id="k32">↓</span><span class="dir" id="k64">←</span><span class="dir" id="k128">→</span>
+<span class="bar" id="k4"><em>SELECT</em></span><span class="bar" id="k8"><em>START</em></span>
+<span class="round" id="k2">B</span><span class="round" id="k1">A</span>
+</div>
+<div><b id="press"></b><br><small id="kind"></small></div>
+</div></section>
+</div>
+<div class="detail more">
+<section class="panel" id="compare"><h2 id="question">动作换序后，旧经验有用吗？</h2>
+<div id="bars"></div><p id="effect"></p></section>
+<section class="panel">
+<div class="heading"><h2>换个按键会怎样？</h2><select id="probe" aria-label="查看另一种手柄输入"></select></div>
+<p class="note" id="context"></p><p id="response" class="tag" aria-live="polite"></p>
+<p class="note">查询当前帧输入前的实测转移。下拉菜单只查看已记录的按键效果，不会修改回放。</p>
+</section>
+</div>
+<section class="panel more"><h2>全部实验</h2>
+<div class="table"><table><thead><tr><th>卡带与策略</th><th>状态</th><th>候选终点</th><th>首次到达通关状态</th><th>完整搜索</th><th>通关帧</th></tr></thead><tbody id="all"></tbody></table></div>
+<p class="note">首次到达指事后经裁判确认的获胜状态第一次出现在哪次试验。完整搜索覆盖每个已发现状态的全部候选输入，并包含两次额外等待。每次试验由宿主复跑，终点另从冷启动回放两次。</p></section>
+</div>
+<div id="models" hidden role="tabpanel" aria-labelledby="modelTab">
+<div class="title"><div><h1><strong>Tempo</strong>候选位置对照</h1>
+<p>七个接键轮流占据每个位置。把模型的选择还原成按键，再看是否存在唯一最高票。</p></div></div>
+<section class="panel"><h2>模型反复选择的是哪个位置？</h2>
+<div class="table"><table><thead><tr><th>策略</th><th>选择第二项</th><th>平票</th><th>首试命中</th><th>试验总数</th><th>CPU 前向</th></tr></thead><tbody id="totals"></tbody></table></div>
+<p class="note">每种策略在 3 份卡带上分别跑正序与逆序。模型每段推理 7 次，平票后先试原菜单第一项。360M 比固定第二项少一次试验，代价是 126 次推理。这里复用了原始 CPU 推理记录。</p>
+</section>
+<section class="panel more">
+<div class="heading"><h2>逐段检查选票</h2><div class="flex"><select id="rotation" aria-label="轮换实验"></select><select id="beat" aria-label="动作段"><option>第 1 段</option><option>第 2 段</option><option>第 3 段</option></select></div></div>
+<div id="votes"></div><p id="voteText"></p>
+<div class="table"><table><thead><tr><th>轮换次序</th><th>位置 1</th><th>位置 2</th><th>位置 3</th><th>位置 4</th><th>位置 5</th><th>位置 6</th><th>位置 7</th></tr></thead><tbody id="choices"></tbody></table></div>
+<p class="note">紫色粗体表示模型选中的位置。绿色票格表示实际命中的接键。候选得到相同的行动前观察，模型只能改变首试顺序。</p>
+</section>
+</div>
+<footer>实验使用同一生成器下的原创 NES 样本。Weave 由 Rust 控制器探索，模型对照使用独立的 Tempo 样本。两者均不代表任意游戏的通关能力。</footer>
+</main>
+<script type="application/json" id="weave">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), data=JSON.parse($('weave').textContent);
+const {sets,rotation}=data, bits=[1,2,4,8,16,32,64,128];
+const text=(id,value)=>$(id).textContent=value;
+const key=(mask,compact=false)=>bits.flatMap((v,i)=>v&mask?[(compact?['A','B','S','T','↑','↓','←','→']:['A','B','Select','Start','↑','↓','←','→'])[i]]:[]).join(compact?'':' + ')||(compact?'0':'松开');
+function add(parent,tag,value,cls=''){
+ const n=document.createElement(tag);n.textContent=value;n.className=cls;parent.append(n);return n;
+}
+const label=s=>s.profile+' · '+({cold:'独立探索',transfer:'迁移动作',singles:'仅单键与松键'})[s.label];
+let index=0,s,review,step=0,timer=null,state,src;
+function pause(){clearInterval(timer);timer=null;text('play','▶ 播放')}
+function lookup(){
+ const k=Number($('probe').value),dest=src.edges[src.keys.indexOf(k)];
+ const result=s.reviews.find(v=>v.node===dest);
+ let next=result?(result.finish?'到达通关状态':'进入未通关终点'):dest===state?'停在原状态':dest===src.rollback?'退回到第 '+s.nodes[dest].route.length+' 帧后的状态':'前进到第 '+s.nodes[dest].route.length+' 帧后的状态';
+ if(dest===0&&dest!==state)next='退回起点';
+ text('response',key(k)+' → '+next);
+}
+function seek(n){
+ const route=review?.route||[];
+ step=Math.min(Math.max(n,0),Math.max(0,route.length-1));
+ const mask=route[step]||0;
+ $('screen').hidden=!review;$('blank').hidden=!!review;
+ if(review)$('screen').src='data:image/png;base64,'+review.images[step];else $('screen').removeAttribute('src');
+ $('play').disabled=route.length<=1;$('prev').disabled=step===0;$('next').disabled=step>=route.length-1;
+ text('clock',(review?step+1:0)+' / '+route.length+' 帧');
+ const prefix=route.slice(0,step);
+ state=s.nodes.findIndex(v=>v.route.length===prefix.length&&v.route.every((k,i)=>k===prefix[i]));
+ src=s.nodes[state];
+ [...$('timeline').children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===step)));
+ for(const bit of bits)$('k'+bit).classList.toggle('on',!!(mask&bit));
+ text('press',key(mask));
+ text('kind',!mask?'全松开':step&&mask===route[step-1]?'连续保持':bits.includes(mask)?'单键输入':'双键同时按下');
+ const end=src.edges[src.keys.indexOf(mask)];
+ const action=!review?'仅靠单键和等待无法离开起点。':step===route.length-1?(review.finish?'裁判确认通关':'停止响应，裁判未检测到通关标志'):s.nodes[end].rollback===end?'到达新的回退点':'动作进行中';
+ text('event',review?'第 '+(step+1)+' 帧 · '+action:action);
+ text('context',(step?'已输入 '+step+' 帧':'从起点开始')+'，共记录 '+src.keys.length+' 种输入。');
+ $('probe').replaceChildren();
+ for(const k of src.keys.slice().sort((a,b)=>a-b)){add($('probe'),'option',key(k)).value=k}
+ $('probe').value=String(mask);lookup();
+}
+function choose(v){
+ pause();review=v;
+ [...$('sinks').children].forEach((e,i)=>e.setAttribute('aria-pressed',String(s.reviews[i]===v)));
+ text('status',!v?'未找到路线':v.finish?'第 '+v.finish+' 帧通关':'未通关');
+ $('status').classList.toggle('bad',!v?.finish);
+ text('first',v?'#'+s.nodes[v.node].first:'—');
+ $('timeline').replaceChildren();$('help').hidden=$('padzone').hidden=!v;
+ let id=0;
+ (v?.route||[]).forEach((k,i)=>{
+   const node=s.nodes[id];
+   const b=add($('timeline'),'button','',i&&node.rollback===id?'cut':'');
+   add(b,'small',String(i+1).padStart(2,'0'));add(b,'span',key(k,true));
+   b.title='第 '+(i+1)+' 帧 · '+key(k);b.setAttribute('aria-label',b.title);b.onclick=()=>{pause();seek(i)};
+   id=node.edges[node.keys.indexOf(k)];
+ });
+ seek(v?v.route.length-1:0);
+}
+function draw(i){
+ index=i;s=sets[i];$('run').selectedIndex=i;
+ text('heading',label(s));text('states',s.nodes.length);text('count',s.trials);
+ $('sinks').replaceChildren();
+ if(s.sinks.length>1)s.reviews.forEach(v=>{add($('sinks'),'button',v.finish?'通关终点':'失败终点').onclick=()=>choose(v)});
+ choose(s.reviews.find(v=>v.finish)||s.reviews[0]);
+ [...$('all').children].forEach((r,j)=>r.classList.toggle('sel',i===j));
+ const profile=['Weave 47','Weave 101'].includes(s.profile)?s.profile:'Weave 101';
+ text('question',profile==='Weave 47'?'动作改变后，旧经验有用吗？':'动作换序后，旧经验有用吗？');
+ const [a,b]=sets.filter(t=>t.profile===profile);
+ $('bars').replaceChildren();
+ for(const v of [a,b]){
+   const row=add($('bars'),'div','','line');add(row,'span',v.label==='cold'?'独立探索':'使用经验');
+   const bar=add(row,'div','','track'+(v===b?' hot':''));
+   add(bar,'i','').style.width=100*v.first/Math.max(a.first,b.first)+'%';add(row,'b',v.first);
+ }
+ const diff=a.first-b.first;
+ text('effect',profile+' 复用 37 号的动作段。'+(diff?'首次到达通关状态少试 '+diff+' 次，减少 '+(100*diff/a.first).toFixed(1)+'%。':'动作已更换，首次到达通关状态所需试验次数未变。')+'两次完整搜索各需 '+a.trials+' 次试验。');
+}
+sets.forEach((v,i)=>{
+ add($('run'),'option',label(v)).value=i;
+ const tr=add($('all'),'tr','');const btn=add(add(tr,'td',''),'button',label(v));
+ btn.onclick=()=>{draw(i);$('run').focus();$('game').scrollIntoView()};
+ [v.nodes.length,v.sinks.length,v.first??'—',v.trials,v.finish??'—'].forEach(n=>add(tr,'td',n));
+});
+$('probe').onchange=lookup;$('run').onchange=()=>draw($('run').selectedIndex);
+$('prev').onclick=()=>{pause();seek(step-1)};$('next').onclick=()=>{pause();seek(step+1)};
+$('play').onclick=()=>{
+ if(timer){pause();return}
+ if(step===review.route.length-1)seek(0);
+ text('play','Ⅱ 暂停');
+ timer=setInterval(()=>{seek(step+1);if(step===review.route.length-1)pause()},620);
+};
+document.addEventListener('keydown',e=>{
+ if($('game').hidden||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();pause();seek(step+(e.key==='ArrowLeft'?-1:1))}
+});
+function tab(model){
+ pause();$('game').hidden=model;$('models').hidden=!model;
+ $('gameTab').setAttribute('aria-selected',String(!model));$('modelTab').setAttribute('aria-selected',String(model));
+}
+$('gameTab').onclick=()=>tab(false);$('modelTab').onclick=()=>tab(true);
+$('download').onclick=()=>{
+ const link=document.createElement('a');link.download='Weave-study.json';
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+};
+function total(values){const tr=add($('totals'),'tr','');values.forEach(v=>add(tr,'td',v))}
+for(const r of data.controls)total([r.label,'—','—',r.hits+' / 18',r.trials,'—']);
+for(const model of new Set(rotation.map(r=>r.name))){
+ const rows=rotation.filter(s=>s.name===model),beats=rows.flatMap(s=>s.beats);
+ total([model.split('-').slice(0,2).join(' '),beats.flatMap(b=>b.positions).filter(x=>x===1).length+' / 126',
+     beats.filter(b=>b.tie).length+' / 18',beats.filter(b=>b.attempts.length===1).length+' / 18',
+     rows.reduce((n,s)=>n+s.trials,0),(rows.reduce((n,s)=>n+s.us,0)/1e6).toFixed(2)+' s']);
+}
+rotation.forEach(v=>add($('rotation'),'option',v.name.split('-')[1]+' · '+v.profile+(v.reverse?' 逆序':' 正序')));
+function vote(){
+ const b=rotation[$('rotation').selectedIndex].beats[$('beat').selectedIndex];
+ $('votes').replaceChildren();$('choices').replaceChildren();
+ b.votes.forEach((n,i)=>add(add($('votes'),'div',key(b.menu[i]),b.menu[i]===b.tap?'correct':''),'b',n+' 票'));
+ text('voteText',(b.tie?'最高票并列，回到第一项':'最高票唯一')+'。首试 '+key(b.menu[b.choice])+'，第 '+b.attempts.length+' 次试按命中 '+key(b.tap)+'。');
+ b.positions.forEach((pos,i)=>{
+   const tr=add($('choices'),'tr','');add(tr,'td','第 '+(i+1)+' 轮');
+   for(let j=0;j<7;j++)add(tr,'td',key(b.menu[(j+i)%7]),pos===j?'tag':'');
+ });
+}
+$('rotation').onchange=$('beat').onchange=vote;
+vote();draw(sets.findIndex(s=>s.profile==='Weave 101'&&s.label==='transfer'));
+</script>
+</body>
+</html>

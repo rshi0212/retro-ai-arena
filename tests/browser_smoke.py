@@ -24,6 +24,56 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('weave')) {
+        const {sets,rotation}=JSON.parse(get('weave').textContent);
+        check(sets.length===7 && get('run').options.length===7,'Weave runs');
+        check(get('first').textContent==='#47','initial transfer');
+        const change=(id,i)=>{
+          get(id).selectedIndex=i;
+          get(id).dispatchEvent(new Event('change'));
+        };
+        for(const [i,s] of sets.entries()){
+          change('run',i);
+          check(get('count').textContent===String(s.trials),'trial total');
+          check(get('blank').hidden===!!s.reviews.length,'empty state');
+          check(get('probe').options.length===(s.singles?9:35),'action menu');
+          for(const [k,r] of s.reviews.entries()){
+            if(s.reviews.length>1)get('sinks').children[k].click();
+            check(get('timeline').children.length===r.route.length,'route length');
+            check(get('status').classList.contains('bad')===!r.finish,'false goal');
+            for(const [j,mask] of r.route.entries()){
+              get('timeline').children[j].click();
+              check(get('screen').src==='data:image/png;base64,'+r.images[j],'recorded frame');
+              check(get('probe').value===String(mask),'applied input');
+              for(const bit of [1,2,4,8,16,32,64,128])
+                check(get('k'+bit).classList.contains('on')===!!(bit&mask),'pad light');
+            }
+          }
+          check(doc.documentElement.scrollWidth<=width,'Weave overflow '+width);
+        }
+        get('all').rows[0].querySelector('button').click();
+        get('prev').click();check(get('clock').textContent==='8 / 9 帧','rewind');
+        get('next').click();get('play').click();
+        check(get('clock').textContent==='1 / 9 帧','playback restart');get('play').click();
+        change('probe',0);check(get('response').textContent.includes('原状态'),'test wait');
+        get('modelTab').click();
+        check(!get('models').hidden && get('game').hidden,'model tab');
+        check(get('totals').rows.length===4 && get('totals').rows[3].cells[4].textContent==='375','controls');
+        for(const [i,m] of rotation.entries()){
+          change('rotation',i);
+          for(const [j,b] of m.beats.entries()){
+            change('beat',j);
+            check(get('votes').children.length===7 && get('choices').rows.length===7,'seven votes');
+            check(get('votes').querySelectorAll('.correct').length===1,'winning tap');
+            check(get('choices').querySelectorAll('.tag').length===7,'selected positions');
+            check(get('voteText').textContent.includes(b.tie?'并列':'唯一'),'tie handling');
+          }
+        }
+        check(doc.documentElement.scrollWidth<=width,'vote overflow '+width);
+        get('gameTab').click();check(!get('game').hidden,'return to viewer');
+        frame.remove();
+        continue;
+      }
       if (get('tempo')) {
         const sets = JSON.parse(get('tempo').textContent).sets;
         check(sets.length===28&&get('runs').options.length===28,'timing runs');
@@ -299,7 +349,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["tempo"]:
+    if sys.argv[2:] == ["weave"]:
+        assert 'id="weave"' in Path(sys.argv[1]).read_text()
+        print("Weave UI passed: seven widths, frames, switches, trap, controls and 252 choices")
+    elif sys.argv[2:] == ["tempo"]:
         assert 'id="tempo"' in Path(sys.argv[1]).read_text()
         print("Tempo UI passed: seven widths, 28 runs, segment and response checks")
     elif sys.argv[2:] == ["chords"]:

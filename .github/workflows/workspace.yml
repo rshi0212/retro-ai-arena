@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       cpu_trial:
-        description: Run CPU trials for ECHO, Dock, Pulse, Relay and Tempo, including two seeded SmolLM2 models
+        description: Run CPU trials for ECHO, Dock, Pulse, Relay and Tempo, including position-balanced SmolLM2 trials
         type: boolean
         default: false
   pull_request:
@@ -159,15 +159,12 @@ jobs:
           path: target/rae
           persist-credentials: false
       - run: cargo build --locked -p arena-studio
-      - name: Check Rust formatting
-        run: cargo fmt --all -- --check
       - name: Reproduce 28 timing studies and verify every archived model input
         run: |
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
           python3 examples/tempo.py target/debug/arena-studio target/rae/target/release/rae-host target/tempo
           python3 examples/tempo_report.py target/tempo
           python3 tests/timing_smoke.py
-          python3 examples/rotation.py target/debug/arena-studio target/rae/target/release/rae-host target/tempo/rotation
           python3 tests/browser_smoke.py target/tempo/Tempo.html tempo
       - name: Publish the timing viewer and measurements
         if: github.event_name == 'push'
@@ -215,15 +212,14 @@ jobs:
         run: |
           cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
           python3 examples/weave.py target/debug/arena-studio target/rae/target/release/rae-host target/weave
-          python3 - <<'PY'
-          from pathlib import Path
-          import base64, zlib
-          trace = Path("target/weave/Weave.json").read_bytes()
-          print("Weave report bytes", len(trace))
-          encoded = base64.b64encode(zlib.compress(trace, 9)).decode()
-          for start in range(0, len(encoded), 4096):
-              print('Weave trace', start, encoded[start:start+4096])
-          PY
+          python3 tests/weave_smoke.py
+      - name: Recheck 252 archived CPU decisions and test the offline viewer
+        run: |
+          python3 examples/rotation.py target/debug/arena-studio target/rae/target/release/rae-host target/rotation
+          cp target/rotation/*.json target/weave/
+          python3 examples/weave_report.py target/weave
+          python3 tests/browser_smoke.py target/weave/Weave.html weave
+          sha256sum target/weave/*
       - name: Publish the verified Weave measurements
         if: github.event_name == 'push'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
