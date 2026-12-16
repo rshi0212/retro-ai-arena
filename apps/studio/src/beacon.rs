@@ -285,11 +285,15 @@ impl Gate {
         Ok(stop)
     }
 
-    pub fn report(self, graph: &Graph) -> Result<(Value, Option<usize>), String> {
+    pub fn report(
+        self,
+        graph: &Graph,
+        depth: Option<usize>,
+    ) -> Result<(Value, Option<usize>), String> {
         let mut checks = vec![];
         let mut frames = 0;
-        let mut selected = None;
         let mut supported = Vec::new();
+        let (mut extra_visual, mut extra_controls) = (0, 0);
         let (mut control_processes, mut control_frames) = (0, 0);
         for check in self.checks {
             let i = graph
@@ -301,25 +305,53 @@ impl Gate {
             frames += n;
             control_processes += check.controls;
             control_frames += n * check.controls;
+            if !supported.is_empty() {
+                extra_visual += n;
+                extra_controls += n * check.controls;
+            }
             let mut row = check.detail;
             row["node"] = i.into();
             checks.push(row);
             if check.matched {
                 supported.push(i);
-                if !self.finish_map {
-                    selected = Some(i);
-                }
             }
         }
-        if selected.is_some() != (graph.stop == "candidate") {
-            return Err("inconsistent Beacon stop".into());
-        }
+        // A hit remains provisional on budget/state exhaustion or conflict.
+        let selected = match (graph.stop, supported.as_slice()) {
+            ("candidate", [i]) if !self.finish_map => Some(*i),
+            ("candidate", _) => return Err("inconsistent Beacon stop".into()),
+            _ => None,
+        };
         let mut info = json!({"format":FORMAT,"sha256":checksum(&self.goal),
             "examples":self.goal.examples(),"points":self.goal.points().len(),
             "finish_map":self.finish_map,"checks":checks,"candidate":selected,
             "visual_frames":frames,"visual_processes":checks.len()});
         if let Some(mode) = self.matcher.version() {
             info["mode"] = mode.into();
+        }
+        if let Some(depth) = depth {
+            let status = match graph.stop {
+                "candidate" => "local-only",
+                "ambiguous" => "ambiguous",
+                "complete" => "none",
+                _ => "incomplete",
+            };
+            let mut row = json!({"format":"challenge/1","depth":depth,"status":status,
+                "nodes":supported, "extra_probes":0, "extra_frames":0,
+                "extra_visual_frames":extra_visual,"extra_control_frames":extra_controls});
+            if let Some(active) = &graph.challenge {
+                if supported.first() != Some(&active.first)
+                    || supported.get(1) != active.rival.as_ref()
+                    || active.rival.is_some() != (graph.stop == "ambiguous")
+                {
+                    return Err("inconsistent challenge results".into());
+                }
+                row["anchor"] = active.anchor.into();
+                row["first_at"] = active.trials.into();
+                row["extra_probes"] = (graph.trials - active.trials).into();
+                row["extra_frames"] = (graph.frames - active.frames).into();
+            }
+            info["challenge"] = row;
         }
         if matches!(self.matcher, Matcher::Fusion(_)) {
             info["control_processes"] = control_processes.into();
