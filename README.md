@@ -4,6 +4,10 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
+> **第三十轮 · Maze 视觉导航通关 Chase**
+>
+> 通道预判策略在三个起步时点都连续通过 5 关，收齐 257 颗宝石，全程没有掉命或恢复存档。标准开局共 471 次移动，冷启动复核 7,514 帧输入。[查看对照、通关复盘与复现方法](docs/thirtieth-round.md)
+
 > **第二十九轮 · Compass 跨类型位移与路线复用**
 >
 > Compass 在 21 个开源 NES 样本中发现 10 个可重复位移的局部图形。更换起步时间后，查找实测路线命中 38 个已见目标中的 36 个，按单步位移相加选键命中 25 个。[查看逐项结果与离线复盘](docs/twenty-ninth-round.md)

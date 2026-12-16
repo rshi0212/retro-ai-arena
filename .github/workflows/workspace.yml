@@ -628,3 +628,21 @@ jobs:
           path: target/compass/
           if-no-files-found: error
           retention-days: 30
+      - name: Navigate five Chase levels and independently replay the exported pad stream
+        run: |
+          rustfmt --edition 2021 --check tests/maze.rs
+          python3 examples/maze.py prepare target/homebrew-cache target/chase.nes
+          export CHASE_ROM=target/chase.nes
+          sh tests/paired.sh target/rae maze >target/maze.log
+          python3 examples/maze.py export target/chase.nes target/maze.log target/maze
+          echo 'a661b37d3d471b5c058e10b97f51bc65c26c38f36996a471a839ceeff60d94f4  target/maze/Maze.json' | sha256sum -c -
+          MAZE_PAD=target/maze/Corridor.pad sh tests/paired.sh target/rae maze
+          python3 tests/browser_smoke.py target/maze/Maze.html maze
+          sha256sum target/maze/*
+      - name: Publish Maze navigation decisions, controls and visual replay
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Maze
+          path: target/maze/
+          if-no-files-found: error
+          retention-days: 30

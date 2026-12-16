@@ -24,6 +24,30 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('maze')) {
+        const pick=(id,value)=>{get(id).value=value;get(id).dispatchEvent(new Event('change'))};
+        const image=()=>get('screen').toDataURL();
+        check(get('levels').children.length===5 && get('results').rows.length===4,'Maze schedule');
+        const before=image();
+        get('risk').click();
+        check(image()!==before,'Maze enemy overlay');
+        get('risk').click();get('gem').click();
+        check(+get('step').value>0 && image()!==before,'Maze pickup');
+        get('levels').children[0].click();
+        check(image()===before,'Maze seek');
+        get('finish').click();
+        check(get('gems').textContent==='257 / 257' && get('status').textContent==='CLEAR','Maze ending');
+        get('prev').click();
+        check(get('gems').textContent==='95 / 95','Maze final room');
+        pick('policy','Search');
+        check(get('results').rows[3].cells[4].textContent==='516','Maze branches');
+        pick('policy','Avoid');pick('delay','24');
+        check(get('finish').disabled && get('results').rows[1].cells[2].textContent==='245','Maze delay');
+        pick('policy','Nearest');get('play').click();get('play').click();
+        check(get('levels').children.length===1 && get('play').textContent==='播放','Maze stop');
+        check(doc.documentElement.scrollWidth<=width,'Maze overflow '+width);
+        frame.remove();continue;
+      }
       if (get('compass')) {
         const pick=(id,n)=>{get(id).selectedIndex=n;get(id).dispatchEvent(new Event('change'))};
         const image=()=>get('action').toDataURL();
@@ -896,7 +920,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=60)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["compass"]:
+    if sys.argv[2:] == ["maze"]:
+        assert 'id="maze"' in Path(sys.argv[1]).read_text()
+        print("Maze UI passed seven widths, pickups, enemy markers, ending and delayed controls")
+    elif sys.argv[2:] == ["compass"]:
         assert 'id="compass"' in Path(sys.argv[1]).read_text()
         print("Compass UI passed seven widths, paired input probes, goal selection and grid routes")
     elif sys.argv[2:] == ["scout"]:

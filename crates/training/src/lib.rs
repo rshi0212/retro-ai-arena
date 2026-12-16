@@ -9,6 +9,7 @@ pub mod chords;
 pub mod dataset {}
 pub mod explorer;
 pub mod impulse;
+pub mod maze;
 pub mod rally;
 pub mod stride;
 pub mod survey;
