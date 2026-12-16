@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prism · 隐藏状态复盘 | Retro AI Arena</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142640;--teal:#006c62;--mint:#82f4ce;--paper:#eff3f5;--line:#d8e1e5;--muted:#51647a;--rust:#984119}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div,footer{width:min(1160px,94%);margin:auto}
+header{background:#101f35;color:white;padding:23px 0 46px}
+.flex,.brand,.tools,.tags,.screens,.edge,.heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand,.heading,.tools{justify-content:space-between}
+.brand,small,.mono{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.07em}
+.brand{color:var(--mint);margin-bottom:19px}
+.logo:before{display:inline-block;content:"";width:7px;height:12px;margin:0 26px 0 3px;background:var(--mint);box-shadow:9px 0 #78beff,18px 0 #ffb480;transform:skewX(-25deg)}
+h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(25px,3vw,38px);line-height:1.35}h1 em{color:var(--mint);font-style:normal;margin-right:14px}
+header p{color:#c2d0e1;margin-top:7px}
+h2{font-size:20px}h2 span{margin-right:10px;font:700 14px monospace;color:var(--teal)}
+main{margin-top:-25px}
+section{background:white;box-shadow:0 2px 4px #1e32460e;border:1px solid var(--line);border-radius:15px;margin-bottom:18px;padding:23px}
+.heading{margin-bottom:18px}
+button,select{font:inherit;color:inherit;min-height:38px;background:white;cursor:pointer;border-radius:7px;border:1px solid #b9c8d2;padding:5px 12px;max-width:100%}
+button:hover:not(:disabled),select:hover{border-color:var(--teal)}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #008cbe;outline-offset:2px}
+.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:24px}
+.grid>*{min-width:0}
+.deck{background:#102138;color:white;border-radius:11px;padding:15px}
+.screens{flex-wrap:nowrap;gap:12px}
+figure{flex:1;min-width:0}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0 2px 9px;color:var(--mint)}
+figure+figure figcaption{color:#ffb480}
+img{width:100%;display:block;aspect-ratio:16/15;image-rendering:pixelated;border-radius:5px}
+.seek{display:flex;gap:13px;align-items:center;margin:12px 0}
+input{min-width:0;flex:1;accent-color:var(--mint);cursor:pointer}
+.deck button{background:#243951;color:white;border-color:#4c6076;flex:1;font-size:14px;padding-inline:4px}
+.deck button:hover:not(:disabled){border-color:var(--mint)}
+#note{font-size:14px;color:#ccdae8;margin-top:10px}
+.tabs{display:flex;gap:6px;margin-bottom:18px}.tabs button{flex:1;padding:6px 2px}
+.graph{background:#f1f5f7;border-radius:10px;padding:16px;margin:12px 0}
+.edge{flex-wrap:nowrap;justify-content:center}
+.edge+.edge{margin-top:10px}
+.edge b,.edge strong{border:1px solid var(--line);border-radius:7px;padding:6px 10px;background:white;white-space:nowrap}
+.edge span{text-align:center;flex:1;color:var(--muted);font-weight:600}
+.edge strong{background:#d3f8ea;color:var(--teal);border-color:#a0e4d2}
+.edge+.edge strong{background:#ffebdc;color:var(--rust);border-color:#f8cbaa}
+#trace{font-size:14px;overflow-wrap:anywhere;margin-top:12px}
+#explain{margin:9px 0}
+.good,.hold{border-radius:7px;padding:10px 14px;font-weight:650;background:#daf6ee;color:var(--teal)}
+.hold{color:var(--rust);background:#fff0e2}
+.sub,footer{font-size:14px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:right;padding:10px 7px;border-bottom:1px solid var(--line)}
+th{font-weight:500;font-size:14px;color:var(--muted)}
+th:first-child,td:first-child{text-align:left}
+tbody tr:last-child{font-weight:bold;color:var(--teal);background:#edf9f6}
+#summary{font-weight:bold;margin:13px 0 6px}
+.tags{margin:12px 0}
+.tags span{border-radius:6px;background:#f1f5f7;padding:6px 10px}
+footer{padding:0 0 24px;text-align:center}
+@media(max-width:950px){.grid{grid-template-columns:1fr}.deck{max-width:630px;margin:auto;width:100%}section{padding:18px}}
+@media(max-width:600px){
+body{font-size:14px}.brand{font-size:11px}.brand,.heading,.flex,.tools{gap:6px}h1 em{display:block}h2{font-size:18px}
+section{padding:13px}.deck{padding:10px}.screens{gap:7px}.deck button{font-size:13px}
+.graph{padding:10px}.edge{gap:4px}.edge b,.edge strong{padding:6px}.tabs{margin-bottom:12px}
+table,tbody,tr,th,td{display:block}thead{display:none}tbody{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+td,td:first-child{text-align:left}td{padding:6px}td:before{display:block;content:attr(data-label);font-size:12px;color:var(--muted);font-weight:400}
+select{padding:6px}#seed{flex:1}.heading>.flex{width:100%}
+}
+</style>
+<header><div>
+<div class="brand"><span class="logo">RETRO AI ARENA</span><span>RELAY &nbsp; / &nbsp; 24</span></div>
+<h1><em>Prism</em>画面相同，下一步会怎样？</h1>
+<p>两条路线显示相同的画面，稳定内存也相同。用同一组按键，检查它们接下来能否走到同一处。</p>
+</div></header>
+<main>
+<section>
+<div class="heading"><h2><span>01</span>双路逐帧复盘</h2><select id="scene" aria-label="演示卡带"></select></div>
+<div class="grid">
+<div class="deck">
+<div class="screens">
+<figure><figcaption>原入口 <b id="leftKey"></b></figcaption><img id="base" alt="原入口的模拟器画面" width="256" style="height:auto"></figure>
+<figure><figcaption>替代入口 <b id="rightKey"></b></figcaption><img id="test" alt="替代入口的模拟器画面" width="256" style="height:auto"></figure>
+</div>
+<div class="seek"><input id="frame" type="range" min="1" aria-label="帧号"><output class="mono" id="counter" for="frame"></output></div>
+<div class="tools"><button id="prev">上一帧</button><button id="fork">分叉帧</button><button id="result">响应帧</button><button id="next">下一帧</button></div>
+<p id="note" aria-live="polite"></p>
+</div>
+<div>
+<div class="tabs" id="steps"><button>原图预测</button><button>试探入口</button><button>最终判断</button></div>
+<div aria-live="polite">
+<h3 id="stage"></h3>
+<div class="graph"><div id="edges"></div><div id="trace"></div></div>
+<p class="sub" id="sequence"></p><p id="explain"></p>
+<div id="verdict"></div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<div class="heading"><h2><span>02</span>提交结果与成本</h2><select id="group" aria-label="统计范围">
+<option value="all">全部 17 组</option><option value="prior">上轮 13 组</option><option value="new">新增 4 组</option></select></div>
+<table><thead><tr><th>策略</th><th>选对</th><th>误选</th><th>暂缓</th><th>试按次数</th><th>逻辑帧</th></tr></thead><tbody id="totals"></tbody></table>
+<p id="summary" aria-live="polite"></p>
+<p class="sub">每组复用同一批 224 个留出变体。搜索结束后，用未伪装终点的对应卡带独立复核。逻辑帧含画面与内存对照，不计训练与事后复核。</p>
+</section>
+<section>
+<div class="heading"><h2><span>03</span>按编号查阅试按记录</h2><div class="flex"><select id="style" aria-label="条件"></select><select id="seed" aria-label="变体编号"></select></div></div>
+<div id="decision" aria-live="polite"></div><div class="tags" id="cost"></div>
+<p class="sub">上方画面仅对应五份演示卡带。这里显示各变体的独立记录，状态编号只在单次实验内有效。</p>
+</section>
+</main>
+<footer>原创 NES 诊断程序 · 仅测试单键与松开 · 有限次试探无法排除更长延迟或其他隐藏入口</footer>
+<script id="prism" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), d=JSON.parse(el('prism').textContent);
+const names={clean:'原始画面',badge:'角标',copy:'局部复制',twin:'末步分叉',fork2:'第 5 步分叉',fork3:'第 4 步分叉',
+  fork4:'第 3 步分叉',fork5:'第 2 步分叉',fork6:'第 1 步分叉',equal:'按键数量相等',drift:'数量反转',shuffle:'顺序改变',
+  alias:'单个隐藏入口',early:'提前分叉',double:'两个隐藏入口',moving:'立即跳转',delayed:'延迟跳转'};
+const reasons={single:'只有一处匹配','verified-pattern':'替换结果与预测一致','no-consensus':'按键规律无法唯一选路',
+  repaired:'修正后所有替换均通过',residual:'重放时仍有预测冲突',moving:'一次输入后离开',delayed:'两次输入后离开'};
+const key=k=>({0:'松开',1:'A',2:'B',4:'Select',8:'Start',16:'上',32:'下',64:'左',128:'右'})[k];
+const keys=seq=>seq.map(key).join(' → '), num=n=>n.toLocaleString('en-US');
+const scene=el('scene'), slider=el('frame'), steps=[...el('steps').children];
+const group=el('group'), style=el('style'), seed=el('seed');
+const row=(s,id)=>d.rows[s].find(r=>r.id===+id);
+const example=()=>d.demos[scene.value];
+for(const [s,demo] of Object.entries(d.demos))scene.add(new Option(names[s]+' · '+demo.seed+' 号',s));
+for(const s of Object.keys(d.rows))for(const select of [group,style])select.add(new Option(names[s]+' · '+s,s));
+for(const r of d.rows.alias)seed.add(new Option(r.id+' 号',r.id));
+function seek(n){
+  const m=example(), [a,b]=m.videos, fork=m.alternate.length, end=fork+m.tail.length;
+  slider.value=n;
+  el('counter').textContent=n+' / '+a.length;
+  el('prev').disabled=n===1;
+  el('next').disabled=n===a.length;
+  el('leftKey').textContent=key([...m.canonical,...m.tail,0,0][n-1]);
+  el('rightKey').textContent=key([...m.alternate,...m.tail,0,0][n-1]);
+  el('base').src='data:image/png;base64,'+d.images[a[n-1]];
+  el('test').src='data:image/png;base64,'+d.images[b[n-1]];
+  const phase=n<fork?'共同路线':n===fork?'分叉输入':n>end?'末尾松键':'共同试探';
+  el('note').textContent=phase+' · '+(a[n-1]===b[n-1]?'两幅画面相同':'两幅画面不同')+' · '+(n>fork?'后续输入 '+keys(m.tail):'第 '+fork+' 帧分叉');
+}
+slider.oninput=()=>seek(+slider.value);
+el('prev').onclick=()=>seek(+slider.value-1);
+el('next').onclick=()=>seek(+slider.value+1);
+el('fork').onclick=()=>seek(example().alternate.length);
+el('result').onclick=()=>seek(+slider.max-2);
+function stage(index){
+  const m=example(), r=row(scene.value,m.seed), s=m.split, f=m.failure;
+  steps.forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+  const added=index>0 && s.added!==null;
+  const edge=(k,n)=>'<div class="edge"><b>状态 '+s.parent+'</b><span>─ '+key(k)+' →</span><strong>状态 '+n+'</strong></div>';
+  el('edges').innerHTML=edge(m.canonical.at(-1),s.original)+edge(s.key,added?s.added:s.original);
+  el('trace').textContent=added?'状态 '+s.original+' 和 '+s.added+' 共用 RAM 观测 '+s.original+'，按入口区分。':
+    '原图把两个入口都连到状态 '+s.original+'。';
+  el('sequence').textContent='首次冲突的操作序列　'+keys(f[0]);
+  const changed=s.trigger!==r.fork?'第 '+r.fork+' 步分叉，第 '+s.trigger+' 步才离开。画面演示省去了原地停留的输入。':'';
+  const result=r.selected===null?'暂缓提交':'提交候选 '+r.selected+' · 独立复核通过';
+  let title,why,verdict;
+  if(index===0){
+    title='第 '+r.before+' 次试按 · 发现冲突';
+    why=changed+'按原图推算，序列结束时应观测到 '+f[1]+'，实测为 '+f[2]+'。';
+    verdict='Pivot 暂缓提交';
+  }else if(index===1){
+    title='追加 '+r.diag+' 次试探 · '+(added?'拆分入口':'停止拆分');
+    why=added?'原入口松开后按 '+key(s.witness)+' 可以离开。替代入口经松开或八种单键，再追加同一按键，观测仍不变。':
+      '替代入口继续输入 '+keys(m.tail)+' 后，观测从 '+s.original+' 变成 '+m.last[1]+'，无法当作停留状态。';
+    verdict=added?'新状态仍需检查画面和重放路线':'没有新增状态 · '+result;
+  }else{
+    title='共 '+r.after+' 次试按 · '+reasons[r.reason];
+    why=changed+(r.reason==='repaired'?'新状态未匹配终点。忽略可疑按键后仍只有一个候选符合规律，全部 '+r.replay+' 次替换重放与修正图相符。':
+      r.reason==='residual'?'修正一个入口后，第 '+r.replay+' 次重放预测为 '+m.last[1]+'，实测为 '+m.last[2]+'。仍有未解释的入口。':
+      '试探在第 '+r.diag+' 次发现观测改变，保留原图，不提交候选。');
+    verdict=result;
+  }
+  el('stage').textContent=title;
+  el('explain').textContent=why;
+  el('verdict').textContent=verdict;
+  el('verdict').className=index===2&&r.selected!==null?'good':'hold';
+}
+steps.forEach((b,i)=>b.onclick=()=>stage(i));
+function summary(){
+  const g=group.value;
+  const rows=Object.entries(d.rows).filter(([s])=>g==='all'||g===s||(g==='new'&&d.new.includes(s))||
+    (g==='prior'&&!d.new.includes(s))).flatMap(([,runs])=>runs);
+  const sum=k=>rows.reduce((total,r)=>total+r[k],0);
+  const count=k=>rows.filter(r=>r[k]===r.winner).length;
+  const wrong=k=>rows.filter(r=>r[k]!==null&&r[k]!==r.winner).length;
+  const labels=[...document.querySelectorAll('th')].map(t=>t.textContent);
+  const line=(name,k,t,f)=>'<tr>'+[name,count(k),wrong(k),rows.length-count(k)-wrong(k),sum(t),sum(f)].map((v,i)=>
+    '<td data-label="'+labels[i]+'">'+(i?num(v):v)+'</td>').join('')+'</tr>';
+  el('totals').innerHTML=line('Pivot','old','before','prior')+line('Prism','selected','after','frames');
+  el('summary').textContent=num(rows.length)+' 例中多选对 '+num(count('selected')-count('old'))+' 例，试按增加 '+
+    num(sum('after')-sum('before'))+' 次（'+((sum('after')/sum('before')-1)*100).toFixed(2)+'%）。';
+}
+function detail(){
+  const r=row(style.value,seed.value);
+  el('decision').textContent=reasons[r.reason]+' · '+(r.selected===null?'暂缓提交':'提交候选 '+r.selected)+' · 共 '+r.after+' 次试按';
+  const items=['Pivot '+r.before+' 次','诊断 +'+r.diag,'重放 +'+r.replay,'逻辑帧 '+num(r.frames)];
+  if(r.fork)items.push('分叉第 '+r.fork+' 步');
+  if(r.trigger)items.push('离开第 '+r.trigger+' 步');
+  el('cost').innerHTML=items.map(s=>'<span>'+s+'</span>').join('');
+}
+group.onchange=summary;
+style.onchange=seed.onchange=detail;
+scene.onchange=()=>{
+  slider.max=example().videos[0].length;
+  el('result').click();
+  stage(2);
+  style.value=scene.value;
+  seed.value=example().seed;
+  detail();
+};
+scene.value='alias';
+scene.onchange();
+summary();
+</script>
+</html>

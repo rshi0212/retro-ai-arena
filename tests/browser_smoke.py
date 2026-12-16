@@ -24,6 +24,53 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('prism')) {
+        const d=JSON.parse(get('prism').textContent);
+        const scene=get('scene'),group=get('group'),style=get('style'),seed=get('seed');
+        const select=(el,n)=>{el.value=n;el.dispatchEvent(new Event('change'))};
+        const [old,probe,final]=get('steps').children;
+        check(scene.length===5 && style.length===17 && seed.length===224,'Prism cohorts');
+        check(get('summary').textContent.includes('448') && get('totals').textContent.includes('1,344'),'Prism totals');
+        for(const [s,m] of Object.entries(d.demos)){
+          select(scene,s);
+          const r=d.rows[s].find(x=>x.id===m.seed);
+          check(+seed.value===m.seed && style.value===s,'demo link');
+          get('fork').click();
+          check(get('base').src===get('test').src && +get('frame').value===r.fork,'same frame');
+          check(get('leftKey').textContent!==get('rightKey').textContent,'different keys');
+          get('result').click();
+          check(get('base').src!==get('test').src && +get('frame').value===r.fork+m.tail.length,'different response');
+          for(const [i,img] of [get('base'),get('test')].entries()){
+            if(!img.complete)await new Promise(done=>{img.onload=img.onerror=done});
+            check(img.naturalWidth===256 && img.naturalHeight===240 &&
+              img.src.endsWith(d.images[m.videos[i].at(-3)]),'Prism cold clip');
+          }
+          get('next').click();get('next').click();
+          check(get('next').disabled,'end of clip');
+          get('prev').click();
+          check(+get('frame').value===m.videos[0].length-1,'reverse');
+          const destination=()=>get('edges').lastElementChild.lastElementChild.textContent;
+          old.click();
+          check(destination()==='状态 '+m.split.original && get('stage').textContent.includes(r.before+' 次'),'original edge');
+          probe.click();
+          check(destination()==='状态 '+(m.split.added??m.split.original),'diagnosed edge');
+          final.click();
+          check(get('verdict').textContent.includes(r.selected===null?'暂缓提交':'独立复核通过'),'decision');
+          if(s==='early')check(get('cost').textContent.includes('离开第 5 步') && r.fork===3,'delayed departure');
+          check(doc.documentElement.scrollWidth<=width,'Prism demo overflow '+width);
+        }
+        for(const [s,rows] of Object.entries(d.rows)){
+          select(group,s);select(style,s);select(seed,rows.at(-1).id);
+          check(get('decision').textContent.includes(rows.at(-1).after+' 次'),'Prism cost');
+          check(get('summary').textContent.includes('224 例'),'cohort');
+          check(doc.documentElement.scrollWidth<=width,'Prism lookup overflow '+width);
+        }
+        select(group,'prior');
+        check(get('totals').textContent.includes('406,622') && get('summary').textContent.includes('1.91%'),'prior totals');
+        select(group,'new');
+        check(get('totals').textContent.includes('672') && get('summary').textContent.includes('896 例'),'new controls');
+        frame.remove();continue;
+      }
       if (get('pivot')) {
         const d=JSON.parse(get('pivot').textContent);
         const scene=get('scene'),group=get('group'),style=get('style'),seed=get('seed');
@@ -751,7 +798,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["pivot"]:
+    if sys.argv[2:] == ["prism"]:
+        assert 'id="prism"' in Path(sys.argv[1]).read_text()
+        print("Prism UI passed: seven widths, five replay pairs, diagnostic stages and seventeen conditions")
+    elif sys.argv[2:] == ["pivot"]:
         assert 'id="pivot"' in Path(sys.argv[1]).read_text()
         print("Pivot UI passed: seven widths, thirteen conditions, fork inputs, aligned frames and profiles")
     elif sys.argv[2:] == ["horizon"]:

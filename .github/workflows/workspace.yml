@@ -425,7 +425,7 @@ jobs:
 
   context:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -510,5 +510,21 @@ jobs:
         with:
           name: Retro-AI-Arena-Pivot
           path: target/pivot/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Verify hidden-state splits, replay vetoes and strict Recall
+        run: |
+          python3 examples/prism.py target/challenge.log target/pivot target/prism
+          echo 'afcd1ab8a45f246e58c73bccae9fbe07db007380f964f608bd1cc3a62a22341a  target/prism/Prism.json' | sha256sum -c -
+          python3 tests/prism_smoke.py target/debug/arena-studio target/rae/target/release/rae-host target/prism target/challenge-samples
+          python3 examples/prism_report.py target/prism
+          python3 tests/browser_smoke.py target/prism/Prism.html prism
+          sha256sum target/prism/*
+      - name: Publish Prism replay, diagnostic cartridges and paired evidence
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Prism
+          path: target/prism/
           if-no-files-found: error
           retention-days: 30
