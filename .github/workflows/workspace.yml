@@ -392,6 +392,17 @@ jobs:
           python3 examples/fusion.py target/regions.log target/regions target/fusion
           echo '7c4e89060d776f785f21b3c6b9a3a8f4cf2f5af70da9839e3c69f0072fb1d9de  target/fusion/Fusion.json' | sha256sum -c -
           python3 tests/fusion_smoke.py target/debug/arena-studio target/rae/target/release/rae-host target/fusion target/region-samples
+          python3 examples/fusion_report.py target/fusion
+          python3 tests/browser_smoke.py target/fusion/Fusion.html fusion
+          sha256sum target/fusion/*
+      - name: Publish Fusion results, control replays and offline viewer
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Fusion
+          path: target/fusion/
+          if-no-files-found: error
+          retention-days: 30
       - name: Publish the visual transfer study and frozen template
         if: github.event_name == 'push'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

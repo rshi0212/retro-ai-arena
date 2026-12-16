@@ -96,6 +96,17 @@ def check(studio, host, out, carts, tmp):
         assert item["control_processes"] == (2 if expected["contrast"] is not None else 0)
         assert item["control_frames"] == item["control_processes"] * item["visual_frames"]
         verify(item["check"], expected)
+        # Control probes in Studio are RAM-only. Render separate illustrative
+        # replays after the decision, outside the measured search.
+        if item["control_processes"]:
+            item["comparisons"] = []
+            for keys in [[0] * (len(route) - 1) + route[-1:], route[:-1] + [0]]:
+                replay = invoke(diagnose, cart, goal, json.dumps(keys))
+                assert replay["route"] == keys and replay["sha256"] == item["sha256"]
+                assert len(replay["images"]) == len(item["images"])
+                assert not replay["check"]["matched"]
+                item["comparisons"].append(replay["images"])
+            assert item["comparisons"][1][:-3] == item["images"][:-3]
         demo[label] = item
 
     sample = cases["Weave", 128]

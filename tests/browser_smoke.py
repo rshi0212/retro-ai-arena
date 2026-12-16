@@ -24,6 +24,47 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('fusion')) {
+        const d=JSON.parse(get('fusion').textContent);
+        const slider=get('frame');
+        check(get('warning').textContent.includes('128 / 128') && get('losses').children.length===3,'adverse controls');
+        check(get('stats').textContent.includes('736 / 736') && get('stats').textContent.includes('+0.27%'),'Fusion totals');
+        check(get('cases').children.length===6,'route count');
+        for(const b of get('cases').children){
+          b.click();
+          const r=d.demo[b.value],n=r.route.length;
+          const clips=[r.images,...(r.comparisons||[])];
+          const images=async i=>{
+            const imgs=[...get('shots').querySelectorAll('img')];
+            await Promise.all(imgs.map(img=>img.complete ? null : new Promise(resolve=>{
+              img.onload=img.onerror=resolve;
+            })));
+            check(imgs.length===clips.length && imgs.every((img,j)=>
+              img.naturalWidth===256 && img.naturalHeight===240 && img.src.endsWith(clips[j][i])),'synchronised PNGs');
+            check(doc.documentElement.scrollWidth<=width,'Fusion overflow '+width);
+          };
+          check(get('facts').lastChild.querySelector('b').textContent===String(r.check.contrast?.joint??'—'),'shared RAM');
+          check(get('shots').querySelectorAll('rect').length===r.check.regions.length,'Fusion features');
+          check(get('verdict').classList.contains('warn')===['relay','damaged'].includes(b.value),'truth vs match');
+          await images(n-1);
+          get('prev').click();
+          check(!get('shots').querySelector('rect'),'no early boxes');
+          slider.value=1;slider.dispatchEvent(new Event('input'));
+          await images(0);
+          get('end').click();get('next').click();get('next').click();
+          check(get('next').disabled && +slider.value===n+2,'two release frames');
+          await images(n+1);
+        }
+        get('overlay').click();check(get('shots').classList.contains('plain'),'unmarked');
+        get('overlay').click();check(!get('shots').classList.contains('plain'),'marked');
+        for(const [name,g] of Object.entries(d.groups)){
+          get('group').value=name;get('group').dispatchEvent(new Event('change'));
+          check(get('stats').textContent.includes(g.fusion.passed+' / '+g.n),'group selection');
+          check(get('costs').lastChild.lastChild.textContent===g.fusion.logical.toLocaleString('en-US'),'total frames');
+          check(doc.documentElement.scrollWidth<=width,'cost overflow '+width);
+        }
+        frame.remove();continue;
+      }
       if (get('regions')) {
         const d=JSON.parse(get('regions').textContent);
         const select=(name,v)=>{get(name).value=v;get(name).dispatchEvent(new Event('change'))};
@@ -522,7 +563,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["regions"]:
+    if sys.argv[2:] == ["fusion"]:
+        assert 'id="fusion"' in Path(sys.argv[1]).read_text()
+        print("Fusion UI passed: seven widths, six routes, controls, interventions and group totals")
+    elif sys.argv[2:] == ["regions"]:
         assert 'id="regions"' in Path(sys.argv[1]).read_text()
         print("Regions UI passed: seven widths, three games, six renderings, costs and missed lamp")
     elif sys.argv[2:] == ["beacon"]:

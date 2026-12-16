@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fusion · 第十九轮 | Retro AI Arena Studio</title>
+<style>
+:root{--navy:#0d1b30;--mint:#65f0cb;--jade:#006b58;--muted:#52647a;--line:#dae2ea;--gold:#ffce8e}
+*{box-sizing:border-box}body{margin:0;background:#eff3f7;color:var(--navy);font:15px/1.65 system-ui,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1064px,94%);margin:auto}
+header{background:var(--navy);color:white;padding:20px 0 26px}header p{color:#c1d3e7;margin-bottom:0}
+.brand,.row,figcaption,.controls,nav,.facts{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.brand,.row,figcaption{justify-content:space-between}
+.brand{font:700 12px/1.4 monospace;letter-spacing:1.6px;color:#bed1e5;padding-bottom:17px;border-bottom:1px solid #32435d}
+.brand b{color:var(--mint)}.brand b:before{content:"";display:inline-block;background:var(--mint);width:8px;height:8px;margin-right:10px;box-shadow:4px -4px #34a592}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(26px,4.2vw,40px);letter-spacing:-.5px;margin:14px 0 2px}h1 span{color:var(--mint)}
+h2{font-size:21px;line-height:1.35}h2 small{font:600 14px monospace;color:#6f829a;margin-right:10px}
+aside,section{border:1px solid var(--line);border-radius:15px;background:white;padding:24px;margin:17px 0}
+aside{padding:12px 20px;color:#7b3a09;background:#fff3df;border-color:#f2ce9d}aside b{margin-right:8px}
+button,input,select{cursor:pointer;max-width:100%}
+button,select{font:inherit;font-weight:600;font-size:14px;color:inherit;background:white;border:1px solid #c6d3df;border-radius:8px;min-height:38px;padding:6px 13px}
+button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #5495f6;outline-offset:2px}
+.dark{background:var(--navy);color:white;border:0}.dark small,.dark p{color:#b9cde0}
+.dark button{background:#1e314c;border-color:#425671}.dark button[aria-pressed=true]{color:var(--mint);background:#0a403e;border-color:#4abfa9}
+.dark button:enabled:hover{border-color:var(--mint)}
+nav{margin:17px 0;gap:7px}nav button{flex:auto}
+.row strong{color:var(--mint)}.row strong.warn{color:var(--gold)}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:15px 0}
+figure{min-width:0}
+figcaption{background:#233751;font-size:14px;border-radius:8px 8px 0 0;padding:7px 12px;gap:3px}
+figcaption b{color:var(--mint)}.screen{position:relative;overflow:hidden;border-radius:0 0 8px 8px;background:#050910}
+.screen img{width:100%;display:block;image-rendering:pixelated}
+.screen svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--mint);stroke-width:1;stroke-dasharray:3 1}
+#shots.plain svg{display:none}.empty{grid-column:span 2;align-self:center;text-align:center}
+.controls{font-size:14px}.controls input{min-width:65px;width:100px;flex:1;accent-color:var(--mint)}
+.controls output{min-width:112px;text-align:center}.controls button{padding:5px 11px}
+.facts{margin:16px 0 10px;gap:0;padding:12px 0;border-block:1px solid #324761}
+.facts div{flex:1;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;color:#bed1e5;font-size:13px}
+.facts b{font-size:19px;color:white}.facts div:last-child b{color:var(--mint)}
+p.note,footer{font-size:13px;color:var(--muted);margin-top:10px}.dark p.note{color:#a7bed8}
+#detail{color:white}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+.stats div{background:#f2f6fa;border-radius:10px;padding:15px;color:var(--muted);font-size:14px}
+.stats b{display:block;font-size:clamp(22px,3vw,32px);line-height:1.45;color:var(--navy)}
+.stats strong{color:var(--jade);margin-left:8px}.stats strong.up{color:#97440b}
+table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}
+th,td{padding:10px 5px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}td:last-child{color:var(--jade);font-weight:700}
+tr>*:first-child{text-align:left}.losses tr:last-child td:last-child{color:#97440b}
+section>p{margin-top:12px}.losses{margin-top:10px}footer{text-align:center;padding:0 0 24px}
+@media(max-width:750px){
+section{padding:15px}.shots{gap:6px}figcaption{padding:5px;font-size:12px}
+.stats{gap:6px}.stats div{padding:10px;font-size:12px}.stats strong{display:block;margin:0}
+.facts div{flex-basis:50%}nav button{flex:1 1 30%;font-size:13px;padding:5px 2px}.controls{gap:6px}
+}
+@media(max-width:540px){
+.brand{font-size:10px;letter-spacing:.7px}.shots{grid-template-columns:repeat(2,minmax(0,1fr))}
+figure:first-child{grid-column:span 2;width:min(100%,256px);margin:auto}
+figcaption{flex-direction:column;gap:0}.controls input{order:-1;flex-basis:100%}.controls{justify-content:center}
+.controls button{padding:4px 7px;font-size:12px}.controls output{min-width:90px;font-size:12px}
+.stats{grid-template-columns:1fr}.stats div{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 5px;padding:9px 12px}
+.stats b{grid-column:2;grid-row:1 / 3}.stats strong{display:inline-block;margin-left:5px}
+h2{font-size:18px}th,td{padding:8px 2px;font-size:12px}aside{padding:12px}body{font-size:14px}
+}
+</style>
+<header><div><div class="brand"><b>RETRO AI ARENA STUDIO</b><span>19 / FUSION</span></div>
+<h1><span>Fusion</span> · 这一帧真的通关了吗？</h1>
+<p>把前面的操作全部松开，或拿掉最后一键。两次重放后，检查同一处内存变化是否都消失了。</p>
+</div></header>
+<main>
+<aside id="warning"></aside>
+<section class="dark">
+<div class="row"><h2><small>01</small>三路同步回放</h2><strong id="verdict" aria-live="polite"></strong></div>
+<nav id="cases" aria-label="切换路线">
+<button value="win">Weave 通关</button><button value="late">末步踩陷阱</button>
+<button value="short">开局踩陷阱</button><button value="pulse">Pulse 复亮</button>
+<button value="relay">Relay 误判</button><button value="damaged">缺一像素</button>
+</nav>
+<div id="shots" class="shots"></div>
+<div class="controls">
+<button id="prev" aria-label="上一帧">◀</button><button id="next" aria-label="下一帧">▶</button>
+<input id="frame" type="range" min="1" aria-label="同步逐帧查看">
+<output for="frame" id="clock"></output><button id="end">末步</button>
+<button id="overlay" aria-pressed="true">隐藏特征框</button>
+</div>
+<div id="facts" class="facts"></div>
+<p id="detail"></p>
+<p class="note">上方数字汇总整条路线。绿色框标出原路线末步命中的区域，之后再松键两帧确认稳定。两组对照各自从头启动，搜索只读取其内存。对照画面在实验后另外录制。</p>
+</section>
+<section>
+<div class="row"><h2><small>02</small>换色重排后的搜索成本</h2>
+<select id="group" aria-label="选择实验组"><option value="all">三款合计</option><option>Weave</option><option>Tempo</option><option>Pulse</option></select></div>
+<div class="stats" id="stats" aria-live="polite"></div>
+<table><thead><tr><th>计量项</th><th>Regions</th><th>Fusion</th></tr></thead><tbody id="costs"></tbody></table>
+<p id="costNote"></p>
+<p class="note">固定动作顺序，同一份 Weave 模板。总逻辑帧按每条路线从头重放计，未扣快照复用，未计训练、独立复核和报告录制。逻辑帧不能直接换算为实际用时。</p>
+</section>
+<section>
+<h2><small>03</small>失败路线也能触发终点信号</h2>
+<p>以下单独测试已知失败路线。每格表示识别器误认的条数和样本总数，均未计入上面的正常搜索。</p>
+<table class="losses"><thead><tr><th>失败情形</th><th>Regions</th><th>Fusion</th></tr></thead><tbody id="losses"></tbody></table>
+<p>Weave 的陷阱只要末键就能触发。Relay 必须先解开第一道锁，才会在第二道锁失败。两次改动输入都会让这次失败消失，所以 Fusion 也会把它当成候选。</p>
+<p class="note">另做遮挡对照。删去图标一角的一个像素后，736 次搜索均未提前提交，也未启动内存对照。未知卡带仍不计分。</p>
+</section>
+<footer>RETRO AI ARENA STUDIO　·　原创 NES 诊断程序　·　离线复盘</footer>
+</main>
+<script id="fusion" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {demo,groups,losses,points}=JSON.parse($('fusion').textContent);
+const num=n=>n.toLocaleString('en-US');
+const actions=k=>['A','B','Select','Start','↑','↓','←','→'].filter((_,i)=>k&(1<<i)).join(' + ')||'松键';
+const notes={
+ win:['Weave 128',true,'前八步与末步缺一不可。两种改动都让相同的两处稳定变化消失。切换到「末步踩陷阱」可比较只改一键的结果。'],
+ late:['Weave 128',false,'路线与通关路线等长，也出现了完整图案。但只按最后一键仍会掉进陷阱，前八步没有贡献。'],
+ short:['Weave 128',false,'第一帧已经松键，只保留末键与原路线完全相同，因而没有共同差异。'],
+ pulse:['Pulse 7',true,'中间的灯在第 1 帧亮起，第 2 帧熄灭，末步再度亮起。允许灯再次出现后，图标和灯同时匹配，两次对照也指向同一处内存。'],
+ relay:['Relay 37',false,'第二道锁的失败依赖第一道锁和末步操作。换上通关图案后，两次对照都无法排除它。独立复核确认这条路线失败。'],
+ damaged:['Weave 128',true,'这是同一条通关路线。删去图标的一个像素后，只剩 37 像素的灯完整匹配，识别器放弃提前提交。']
+};
+const buttons=[...$('cases').children],slider=$('frame');
+let sample;
+function seek(value){
+  const {images,route,comparisons=[],check}=sample;
+  slider.value=value;
+  const i=Number(slider.value)-1,n=route.length;
+  $('prev').disabled=i===0;
+  $('next').disabled=i===images.length-1;
+  $('clock').textContent=(i+1)+' / '+images.length+' · '+(i<n-1?'输入':i===n-1?'末步':'松键 '+(i-n+1));
+  const keys=[route[i],i===n-1?route[i]:0,i<n-1?route[i]:0];
+  const cards=[images,...comparisons].map((frames,j)=>{
+    const card=document.createElement('figure');
+    const title=['原路线','只保留末键','去掉末键'][j];
+    card.innerHTML='<figcaption>'+title+'<b>'+actions(keys[j])+'</b></figcaption><div class="screen"><img></div>';
+    const img=card.querySelector('img');
+    img.alt=title+'第 '+(i+1)+' 帧';
+    img.src='data:image/png;base64,'+frames[i];
+    if(!j && i>=n-1){
+      const boxes=check.regions.map(({bounds:[x,y,w,h]})=>
+        '<rect x="'+(x-3)+'" y="'+(y-3)+'" width="'+(w+6)+'" height="'+(h+6)+'"/>').join('');
+      img.parentElement.insertAdjacentHTML('beforeend','<svg viewBox="0 0 256 240" aria-hidden="true">'+boxes+'</svg>');
+    }
+    return card;
+  });
+  $('shots').replaceChildren(...cards);
+  if(!comparisons.length)$('shots').insertAdjacentHTML('beforeend','<p class="empty">图案不完整，跳过两次对照</p>');
+}
+function choose(key){
+  sample=demo[key];
+  const {strict,support,contrast,matched}=sample.check;
+  const [name,win,detail]=notes[key];
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.value===key)));
+  $('verdict').textContent=name+' · '+(matched?'识别命中':'未命中')+' / '+(win?'实际通关':'实际失败');
+  $('verdict').classList.toggle('warn',win!==matched);
+  $('detail').textContent=detail;
+  $('facts').innerHTML=[['严格 → 放宽后像素',strict+' → '+support],['只保留末键的差异',contrast?.prefix],
+    ['去掉末键的差异',contrast?.last],['共同差异（字节）',contrast?.joint]]
+    .map(([label,v])=>'<div>'+label+'<b>'+(v??'—')+'</b></div>').join('');
+  slider.max=sample.images.length;
+  seek(sample.route.length);
+}
+buttons.forEach(b=>b.onclick=()=>choose(b.value));
+slider.oninput=()=>seek(slider.value);
+$('prev').onclick=()=>seek(+slider.value-1);
+$('next').onclick=()=>seek(+slider.value+1);
+$('end').onclick=()=>seek(sample.route.length);
+$('overlay').onclick=()=>{
+  const hidden=$('shots').classList.toggle('plain');
+  $('overlay').setAttribute('aria-pressed',String(!hidden));
+  $('overlay').textContent=hidden?'显示特征框':'隐藏特征框';
+};
+function costs(){
+  const {n,regions:a,fusion:b}=groups[$('group').value];
+  const change=k=>{
+    const pct=(b[k]/a[k]-1)*100;
+    return '<strong class="'+(pct>0?'up':'')+'">'+(pct>0?'+':'')+pct.toFixed(2)+'%</strong>';
+  };
+  $('stats').innerHTML=[['提前复核通过',b.passed+' / '+n,a.passed],['试按次数',num(b.probes),num(a.probes)+change('probes')],
+    ['总逻辑帧',num(b.logical),num(a.logical)+change('logical')]]
+    .map(([label,value,ref])=>'<div>'+label+'<b>'+value+'</b><span>原为 '+ref+'</span></div>').join('');
+  $('costs').innerHTML=[['passed','提前通过'],['failed','提前误停'],['frames','搜索帧'],['visual_frames','画面检查帧'],['control_frames','内存对照帧'],['logical','总逻辑帧']]
+    .map(([k,label])=>'<tr><td>'+label+'</td><td>'+num(a[k])+'</td><td>'+num(b[k])+'</td></tr>').join('');
+  $('costNote').textContent='Fusion 额外启动 '+num(b.controls)+' 次内存对照。'+(a.passed===b.passed?
+    '本组两种方式的通过数和试按次数相同，额外开销来自对照。':'新增通过的 '+(b.passed-a.passed)+' 条均来自 Pulse。允许灯再次亮起补回了漏检，内存对照负责筛查候选。');
+}
+$('group').onchange=costs;
+$('losses').innerHTML=losses.map(([n,a,b],i)=>'<tr><td>'+['Weave 开局','Weave 末步','Relay 第二道锁'][i]+'</td><td>'+a+' / '+n+'</td><td>'+b+' / '+n+'</td></tr>').join('');
+$('warning').innerHTML='<b>仍需独立裁判</b> 另外构造的 '+losses[2][2]+' / '+losses[2][0]+' 条 Relay 失败路线均骗过了 Fusion。按键确实改变了状态，仍不能证明胜利。';
+choose('win');costs();
+</script>
+</html>
