@@ -3,6 +3,7 @@
 use crate::chords::schedule;
 use crate::stride::{Model, Policy};
 use arena_protocol::{legal, RAM_BYTES};
+use std::collections::VecDeque;
 
 pub const MAX_STATES: usize = 32;
 pub const MAX_TRIALS: usize = MAX_STATES * 35 + 2;
@@ -60,6 +61,47 @@ pub struct Graph {
     pub trials: usize,
     pub frames: usize,
     pub stop: &'static str,
+    pub challenge: Option<Challenge>,
+}
+
+/// The first hit is provisional until the local search is exhausted. Costs
+/// at the split point exclude video and control replays, like Graph::frames.
+#[derive(Debug)]
+pub struct Challenge {
+    pub anchor: usize,
+    pub first: usize,
+    pub trials: usize,
+    pub frames: usize,
+    pub rival: Option<usize>,
+}
+
+impl Challenge {
+    // At most 32 states. Recompute distances on the growing graph so a new
+    // shortcut can never leave a relevant node outside the search. Inside
+    // the radius we need every edge. At its boundary, one escape already
+    // disproves a sink. Reuse all probes, including the root calibration.
+    fn next(&self, nodes: &[Node], depth: usize) -> Option<usize> {
+        let mut seen = [false; MAX_STATES];
+        seen[self.anchor] = true;
+        let mut queue = VecDeque::from([(self.anchor, 0usize)]);
+        while let Some((i, distance)) = queue.pop_front() {
+            let node = &nodes[i];
+            if node.edges.len() < node.keys.len()
+                && (distance < depth || node.edges.iter().all(|&v| v == i))
+            {
+                return Some(i);
+            }
+            if distance < depth {
+                for &v in &node.edges {
+                    if !seen[v] {
+                        seen[v] = true;
+                        queue.push_back((v, distance + 1));
+                    }
+                }
+            }
+        }
+        None
+    }
 }
 
 impl Graph {
@@ -133,7 +175,7 @@ pub fn explore(
     limit: usize,
     observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
 ) -> Result<Graph, String> {
-    search(prior, singles, limit, None, observe, |_, _| Ok(false))
+    search(prior, singles, limit, None, 0, observe, |_, _| Ok(false))
 }
 
 /// Start every run from the same immutable model, including journal replay.
@@ -148,6 +190,7 @@ pub fn adaptive(
         false,
         limit,
         Some(Policy::new(model, online)),
+        0,
         observe,
         |_, _| Ok(false),
     )
@@ -167,7 +210,7 @@ pub fn until_candidate(
         return Err("incompatible search policies".into());
     }
     let policy = adaptive.map(|(model, online)| Policy::new(model, online));
-    search(prior, false, limit, policy, observe, check)
+    search(prior, false, limit, policy, 0, observe, check)
 }
 
 /// Keep the nine-action calibration and expansion menu together. Some hosts
@@ -177,7 +220,26 @@ pub fn until_single_candidate(
     observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
     check: impl FnMut(&[u8], usize) -> Result<bool, String>,
 ) -> Result<Graph, String> {
-    search(&[], true, limit, None, observe, check)
+    search(&[], true, limit, None, 0, observe, check)
+}
+
+/// After a first match, rewind up to `depth` edges on its discovery route.
+/// Seek a second distinct supported sink within that many transitions of
+/// the resulting anchor. A candidate is unique only within that scope.
+pub fn challenge_candidate(
+    prior: &[Vec<u8>],
+    adaptive: Option<(&Model, bool)>,
+    singles: bool,
+    limit: usize,
+    depth: usize,
+    observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
+    check: impl FnMut(&[u8], usize) -> Result<bool, String>,
+) -> Result<Graph, String> {
+    if !(1..MAX_STATES).contains(&depth) || adaptive.is_some() && (singles || !prior.is_empty()) {
+        return Err("invalid challenge depth or policy".into());
+    }
+    let policy = adaptive.map(|(model, online)| Policy::new(model, online));
+    search(prior, singles, limit, policy, depth, observe, check)
 }
 
 fn search(
@@ -185,6 +247,7 @@ fn search(
     singles: bool,
     limit: usize,
     mut policy: Option<Policy>,
+    depth: usize,
     mut observe: impl FnMut(&[u8]) -> Result<Vec<u8>, String>,
     mut check: impl FnMut(&[u8], usize) -> Result<bool, String>,
 ) -> Result<Graph, String> {
@@ -230,8 +293,14 @@ fn search(
     }];
     let mut trials = initial;
     let mut frames = actions.len() + 5;
+    let mut challenge: Option<Challenge> = None;
     let stop = loop {
-        let source = if nodes[0].edges.len() < actions.len() {
+        let source = if let Some(active) = &challenge {
+            let Some(next) = active.next(&nodes, depth) else {
+                break "candidate";
+            };
+            next
+        } else if nodes[0].edges.len() < actions.len() {
             0
         } else if let Some(i) = nodes.iter().rposition(|n| n.edges.len() < actions.len()) {
             i
@@ -291,7 +360,25 @@ fn search(
             && node.edges.iter().all(|&end| end == source)
             && check(&node.route, trials)?
         {
-            break "candidate";
+            if depth == 0 {
+                break "candidate";
+            }
+            if let Some(active) = &mut challenge {
+                active.rival = Some(source);
+                break "ambiguous";
+            }
+            let length = node.route.len().saturating_sub(depth);
+            let anchor = nodes
+                .iter()
+                .position(|n| n.route == nodes[source].route[..length])
+                .ok_or("missing challenge prefix")?;
+            challenge = Some(Challenge {
+                anchor,
+                first: source,
+                trials,
+                frames,
+                rival: None,
+            });
         }
     };
     Ok(Graph {
@@ -300,12 +387,173 @@ fn search(
         trials,
         frames,
         stop,
+        challenge,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Two branches share the first step. The last action can reach one
+    // stable state through two different keys. Only states 4 and 5 match.
+    fn fork(route: &[u8]) -> Result<Vec<u8>, String> {
+        let mut ram = vec![0; RAM_BYTES];
+        ram[9] = route.iter().fold(0, |s, &k| match (s, k) {
+            (0, 1) => 1,
+            (1, 1) => 2,
+            (1, 2) => 3,
+            (2, 1 | 2) => 4,
+            (3, 1) => 5,
+            (3, 2) => 6,
+            (6, 1) => 1,
+            _ => s,
+        });
+        Ok(ram)
+    }
+
+    #[test]
+    fn only_a_second_distinct_sink_blocks_a_local_submission() {
+        use std::collections::BTreeSet;
+        let run = |depth| {
+            let mut routes = BTreeSet::new();
+            let mut hits = vec![];
+            let g = challenge_candidate(
+                &[],
+                None,
+                true,
+                MAX_TRIALS,
+                depth,
+                |r| {
+                    assert!(routes.insert(r.to_vec()));
+                    fork(r)
+                },
+                |r, at| {
+                    hits.push((r.to_vec(), at));
+                    Ok(true)
+                },
+            )
+            .unwrap();
+            assert_eq!(routes.len(), g.trials);
+            assert_eq!(routes.iter().map(Vec::len).sum::<usize>(), g.frames);
+            assert!(g.sinks().is_empty() && g.phrases().is_empty());
+            (g, hits)
+        };
+        let (one, hits) = run(1);
+        let a = one.challenge.as_ref().unwrap();
+        assert_eq!(one.stop, "candidate");
+        assert_eq!(hits, [(vec![1, 1, 1], a.trials)]);
+        assert_eq!(one.nodes[a.anchor].route, [1, 1]);
+        assert_eq!(one.trials - a.trials, 7);
+        let (two, hits) = run(2);
+        let b = two.challenge.as_ref().unwrap();
+        assert_eq!(two.stop, "ambiguous");
+        assert_eq!(two.nodes[b.anchor].route, [1]);
+        assert_eq!(two.nodes[b.rival.unwrap()].route, [1, 2, 1]);
+        assert_eq!(
+            hits,
+            [(vec![1, 1, 1], a.trials), (vec![1, 2, 1], two.trials)]
+        );
+        assert!(two.trials < explore(&[], true, MAX_TRIALS, fork).unwrap().trials);
+    }
+
+    #[test]
+    fn provisional_until_scope_is_closed_even_at_exact_budget() {
+        let run = |n| challenge_candidate(&[], None, true, n, 1, fork, |_, _| Ok(true)).unwrap();
+        let full = run(MAX_TRIALS);
+        let at = full.challenge.unwrap().trials;
+        assert!(run(at - 1).challenge.is_none());
+        for n in at..full.trials {
+            let g = run(n);
+            assert_eq!(g.stop, "budget");
+            assert_eq!(g.challenge.unwrap().trials, at);
+        }
+        assert_eq!(run(full.trials).stop, "candidate");
+        let g = challenge_candidate(&[], None, true, MAX_TRIALS, 2, fork, |r, _| Ok(r[1] == 1))
+            .unwrap();
+        assert_eq!(g.stop, "candidate");
+        assert!(g.challenge.unwrap().rival.is_none());
+        let g =
+            challenge_candidate(&[], None, true, MAX_TRIALS, 2, fork, |_, _| Ok(false)).unwrap();
+        assert_eq!(g.stop, "complete");
+        assert!(g.challenge.is_none());
+        assert_eq!(g.sinks().len(), 2);
+    }
+
+    #[test]
+    fn challenge_does_not_hide_exhaustion_or_camera_errors() {
+        for depth in [0, MAX_STATES] {
+            assert!(challenge_candidate(
+                &[],
+                None,
+                true,
+                MAX_TRIALS,
+                depth,
+                |_| panic!(),
+                |_, _| panic!()
+            )
+            .is_err());
+        }
+        let g = challenge_candidate(
+            &[],
+            None,
+            true,
+            MAX_TRIALS,
+            MAX_STATES - 1,
+            |r| {
+                let mut ram = vec![0; RAM_BYTES];
+                ram[4] = r.iter().fold(0, |s, &k| match (s, k) {
+                    (0, 2) => 1,
+                    (0, 1) => 2,
+                    (2.., 1) => s + 1,
+                    _ => s,
+                });
+                Ok(ram)
+            },
+            |_, _| Ok(true),
+        )
+        .unwrap();
+        assert_eq!(g.stop, "states");
+        assert!(g.challenge.unwrap().rival.is_none());
+        let err = challenge_candidate(&[], None, true, MAX_TRIALS, 2, fork, |r, _| {
+            if r[1] == 1 {
+                Ok(true)
+            } else {
+                Err("lost video".into())
+            }
+        });
+        assert_eq!(err.unwrap_err(), "lost video");
+    }
+
+    #[test]
+    fn a_boundary_escape_does_not_require_expanding_its_children() {
+        let g = challenge_candidate(
+            &[],
+            None,
+            false,
+            MAX_TRIALS,
+            1,
+            |r| {
+                let mut ram = vec![0; RAM_BYTES];
+                ram[4] = r.iter().fold(0, |s, &k| match (s, k) {
+                    (0, 1) => 1,
+                    (1, 1) => 2,
+                    (1, 2) => 3,
+                    (3, 1) => 4,
+                    _ => s,
+                });
+                Ok(ram)
+            },
+            |r, _| {
+                assert_eq!(r, [1, 1]);
+                Ok(true)
+            },
+        )
+        .unwrap();
+        assert_eq!(g.stop, "candidate");
+        assert_eq!(g.nodes[3].edges, [3, 4]);
+        assert!(g.nodes[4].edges.is_empty());
+    }
 
     #[test]
     fn only_confirmed_self_loops_can_pause_and_never_export() {
