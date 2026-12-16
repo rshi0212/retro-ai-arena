@@ -172,7 +172,9 @@ mod tests {
     fn slow_player_does_not_block_the_next_frame_or_reuse_expired_buttons() {
         let (release, wait) = sync_channel::<()>(1);
         let mut c = Clock::new(Pace::realtime(40).unwrap(), move |v, _, previous| {
-            assert_eq!(previous, 0);
+            // The worker can finish the expired request before boundary 2.
+            // Its fresh answer for slot 2 may then reach slot 3 as history.
+            assert!(previous == 0 || (v.boundary == 3 && previous == 1));
             if v.boundary == 0 {
                 wait.recv_timeout(Duration::from_secs(2)).unwrap();
                 return Ok(128);
