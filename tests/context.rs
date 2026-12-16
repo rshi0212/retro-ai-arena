@@ -1,41 +1,21 @@
 //! Paired single-button searches. Only the test harness knows the generator
 //! layout. No verdict, fixture identity or memory offset enters the model.
+mod relay;
 mod visual;
 use arena_training::beacon::{
-    context::{scene, Learner, Model, Scene},
-    fusion::assess,
+    context::{Learner, Model},
     regions::Regions,
     Points, Template, HOLD,
 };
 use arena_training::weave::{explore, until_single_candidate, Graph, MAX_TRIALS};
 use rae_nes::{field::Game, load, Nes};
+use relay::{artwork, check, TRAIN};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, fs, path::Path};
 use visual::{judge, relay_spoof, replay};
 
-// The low-half entries of the earlier 32-seed Stride split, and their
-// high-bit partners. Hold out both branch distributions of every other code.
-const TRAIN: [u8; 16] = [
-    6, 8, 11, 29, 39, 56, 67, 71, 78, 87, 91, 99, 106, 112, 116, 122,
-];
 const STYLES: [&str; 4] = ["clean", "badge", "copy", "twin"];
 type Samples = BTreeMap<Vec<u8>, Vec<u8>>;
-
-fn artwork(id: u8, style: &str) -> Vec<u8> {
-    let mut image = Game::Relay.image(id);
-    let loss = match style {
-        "clean" => return image,
-        "badge" => return relay_spoof(id),
-        "copy" => 9,  // second latch, replace every sprite
-        "twin" => 13, // sixth latch, identical visual history
-        _ => unreachable!(),
-    };
-    for slot in 0..24 {
-        let table = 16 + 0x2000 + slot * 32;
-        image[table + loss] = image[table + 6];
-    }
-    image
-}
 
 fn bank(image: &[u8]) -> (Graph, Samples) {
     let cart = load(image).unwrap();
@@ -53,38 +33,6 @@ fn bank(image: &[u8]) -> (Graph, Samples) {
     assert_eq!(graph.stop, "complete");
     assert_eq!(graph.sinks().len(), 7);
     (graph, samples)
-}
-
-struct Check {
-    matched: bool,
-    scene: Option<Scene>,
-    controls: usize,
-}
-
-fn check(image: &[u8], keys: &[u8], regions: &Regions, expected: &[u8]) -> Check {
-    let mut route = keys.to_vec();
-    route.extend([0; HOLD]);
-    let mut frames = vec![];
-    let ram = replay(image, &route, Some(&mut frames));
-    assert_eq!(ram[keys.len() - 1], expected);
-    let frames: Vec<_> = frames.iter().map(Vec::as_slice).collect();
-    let mut controls = 0;
-    let evidence = assess(
-        regions,
-        keys,
-        &frames,
-        &ram.iter().map(Vec::as_slice).collect::<Vec<_>>(),
-        |route| {
-            controls += 1;
-            Ok(replay(image, route, None))
-        },
-    )
-    .unwrap();
-    Check {
-        matched: evidence.matched(),
-        controls,
-        scene: (keys.len() >= 2).then(|| scene(regions, &frames).unwrap()),
-    }
 }
 
 fn train(regions: &Regions, dir: &Path) -> Model {
