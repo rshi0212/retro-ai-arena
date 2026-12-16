@@ -366,6 +366,13 @@ jobs:
         run: sh tests/paired.sh target/rae beacon | tee target/beacon.log
       - run: cargo test --frozen -p arena-training
       - run: cargo build --frozen -p arena-studio
+      - name: Train again in Studio and test adverse goals, live exits and full recovery
+        run: |
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          python3 examples/beacon.py target/beacon.log target/beacon-stride.json target/beacon
+          echo '02da3d1e0f056cf59f986a58222cd1ed1200f2f5c348098083e784d644099687  target/beacon/Beacon.json' | sha256sum -c -
+          python3 tests/beacon_smoke.py target/debug/arena-studio target/rae/target/release/rae-host target/beacon
+          sha256sum target/beacon/*
       - name: Verify formatting
         if: always()
         run: cargo fmt --all -- --check
