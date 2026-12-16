@@ -24,6 +24,26 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('tracker')) {
+        const game=get('game'),axis=get('axis');
+        const select=(s,i)=>{s.value=i;s.dispatchEvent(new Event('change'))};
+        const same=()=>get('fixed').toDataURL()===get('scaled').toDataURL();
+        check(game.length===21 && get('list').children.length===21,'tracker games');
+        check(!same() && get('estimate').className==='hit','measured rackets');
+        get('idle').click();check(same(),'aligned idle frames');
+        get('idle').click();get('overlay').click();check(!same(),'raw comparison');
+        check(get('overlay').getAttribute('aria-pressed')==='false','overlay toggled');
+        select(game,6);check(axis.length===2,'both grid axes');
+        select(axis,1);get('targets').lastElementChild.click();
+        check(get('hold').textContent.includes('3 次') && get('estimate').textContent.includes('72 px'),'grid taps');
+        for(const [i,b] of [...get('list').children].entries()){
+          b.click();check(+game.value===i,'tracker menu');
+          check(doc.documentElement.scrollWidth<=width,'tracker width '+width);
+        }
+        select(game,5);check(get('viewer').hidden && get('evidence').textContent.includes('Length'),'load failure');
+        select(game,3);check(get('viewer').hidden,'abstention');
+        frame.remove();continue;
+      }
       if (get('study') && get('pressed')) {
         const game=get('game'), data=JSON.parse(get('study').textContent);
         check(game.length===17 && get('list').children.length===17,'homebrew catalog');
@@ -815,7 +835,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["homebrew"]:
+    if sys.argv[2:] == ["tracker"]:
+        assert 'id="tracker"' in Path(sys.argv[1]).read_text()
+        print("Tracker UI passed seven widths, 21 records, both axes, overlays and aligned idle controls")
+    elif sys.argv[2:] == ["homebrew"]:
         assert 'id="pressed"' in Path(sys.argv[1]).read_text()
         print("Homebrew UI passed seven widths, seventeen selections and delayed pixel comparison")
     elif sys.argv[2:] == ["prism"]:

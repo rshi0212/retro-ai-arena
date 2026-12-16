@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tracker · NES 移动定位 | Retro AI Arena</title>
+<style>
+*{box-sizing:border-box}body{background:#0a1626;color:#edf5ff;font:15px/1.6 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{width:min(1110px,94%);margin:auto;padding:26px 0}
+small,h1 span,a,.hit{color:#70eec7}small{font:bold 13px monospace;letter-spacing:2px}
+h1,h2,p{margin:6px 0 12px}h1{font-size:clamp(24px,4vw,36px)}p,footer{color:#b4c7dd}h2{font-size:19px}
+.layout{display:grid;grid-template-columns:2fr 1fr;gap:16px}section,aside{min-width:0;background:#15263c;border-radius:14px;padding:20px;border:1px solid #30435c}
+button,select{font:inherit;border:1px solid #48617e;border-radius:6px;padding:7px 11px;color:inherit;background:#0f2035;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:#74f3c9}button[aria-pressed=true]{background:#78ecca;color:#102038;font-weight:650}
+.row,.screens{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#targets button{flex:1;min-width:58px}
+.screens{flex-wrap:nowrap;gap:12px;margin:16px 0}
+figure{margin:0;min-width:0;flex:1}canvas{width:100%;display:block;image-rendering:pixelated;border-radius:5px}
+figcaption{font-size:14px;margin-bottom:6px}strong,#stats{color:#ffbf83}
+#outcome{font-weight:bold;font-size:17px;margin-top:12px}
+#evidence{padding:12px;background:#0a192d;border-radius:8px;margin-top:12px;overflow-wrap:anywhere}
+#list{display:grid;max-height:685px;gap:6px;overflow:auto}#list button{text-align:left}#list span{display:block;opacity:.85;font-size:13px}
+footer{margin:15px 0;font-size:14px}.miss{color:#ffbe8b}
+@media(max-width:800px){.layout{grid-template-columns:1fr}aside,section{padding:14px}#list{max-height:330px}.screens{gap:6px}body{font-size:14px}}
+@media(max-width:530px){#targets button{flex:1 0 27%}}
+</style>
+<main>
+<small>RETRO AI ARENA　 /　26</small>
+<h1><span>Tracker</span>　按多久，能走多远？</h1>
+<p id="summary"></p>
+<div class="layout"><section>
+<div class="row"><select id="game" aria-label="游戏"></select><select id="axis" aria-label="方向"></select></div>
+<p id="meta"></p>
+<div id="viewer">
+<div id="targets" class="row"></div>
+<div class="screens">
+<figure><figcaption>固定按住 6 帧</figcaption><canvas id="fixed" width="256" height="240"></canvas><div id="baseline"></div></figure>
+<figure><figcaption id="hold"></figcaption><canvas id="scaled" width="256" height="240"></canvas><div id="estimate"></div></figure>
+</div>
+<div class="row"><button id="overlay" aria-pressed="true">显示定位框</button><button id="idle" aria-pressed="false">查看空输入</button></div>
+<div aria-live="polite" id="outcome"></div>
+<p>虚线框是目标位置，实线框是画面匹配位置。点「查看空输入」可核对同一时刻的参考位置。</p>
+</div>
+<div id="evidence"></div>
+<p><a id="source" target="_blank" rel="noreferrer">查看游戏源码 ↗</a></p>
+</section><aside><h2>测试清单</h2><div id="list"></div></aside></div>
+<footer>位移以同一时刻的空输入画面为基准。命中允许相差 2 像素，无法定位计作未命中。统计仅覆盖通过往返测试的方向，可能包含光标等可控图形。没有验证通关、得分或角色身份。</footer>
+</main>
+<script id="tracker" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('tracker').textContent);
+const colors=d.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16))),codes='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const verified=g=>g.attempts.filter(a=>a.reason==='verified'),axisName=a=>a.axis==='horizontal'?'水平':'垂直';
+const errors={region:'缺少紧凑的共同变化区域',translation:'两个方向未能可靠匹配',duration:'按键时长与位移不一致',reverse:'反向输入未回到原位'};
+const label={16:'上',32:'下',64:'左',128:'右'};
+let axis,goal,boxes=true,reference=false;
+function draw(id,t){
+ const c=$(id).getContext('2d'),img=c.createImageData(256,240),pixels=d.images[reference?t.reference:t.image];
+ for(let i=0;i<pixels.length;i++){img.data.set(colors[codes.indexOf(pixels[i])],i*4);img.data[i*4+3]=255}
+ c.putImageData(img,0,0);
+ if(!boxes)return;
+ function rect(offset,color,dash,pad){
+  if(offset===null)return;
+  const [x,y,r,b]=axis.box,v=axis.axis==='vertical';
+  c.setLineDash(dash);c.strokeStyle=color;c.lineWidth=1;
+  c.strokeRect(x-pad+.5+(v?0:offset),y-pad+.5+(v?offset:0),r-x+2*pad,b-y+2*pad);
+ }
+ if(!reference)rect(goal,'#ffb85a',[3,2],4);
+ rect(reference?0:t.displacement,'#56ffce',[],2);
+}
+function render(){
+ const [a,b]=axis.shots.filter(t=>t.target===goal);
+ $('hold').textContent=axis.kind==='grid'?'短按 '+b.taps+' 次 · 每次 2 帧':'按位移估计 · '+b.hold+' 帧';
+ function result(id,t){
+  $(id).textContent=reference?'空输入参考':t.displacement===null?'无法定位':'位移 '+t.displacement+' px · '+(t.hit?'命中':'偏离');
+  $(id).className=reference?'':t.hit?'hit':'miss';
+ }
+ result('baseline',a);result('estimate',b);
+ draw('fixed',a);draw('scaled',b);
+ $('outcome').textContent='目标向'+label[b.key]+' '+Math.abs(goal)+' 像素'+(reference?' · 正在对照原位':'');
+ [...$('targets').children].forEach(el=>el.setAttribute('aria-pressed',+el.value===goal));
+}
+for(const id of ['overlay','idle'])$(id).onclick=()=>{
+ const flag=id==='overlay'?(boxes=!boxes):(reference=!reference);
+ $(id).setAttribute('aria-pressed',flag);render();
+};
+function choose(a){
+ axis=a;goal=a.shots[6].target;reference=false;$('idle').setAttribute('aria-pressed',false);
+ $('targets').replaceChildren();
+ for(const t of axis.shots.filter(x=>x.policy==='scaled')){
+  const b=document.createElement('button');b.value=t.target;b.textContent=label[t.key]+' '+Math.abs(t.target);
+  b.onclick=()=>{goal=t.target;render()};$('targets').append(b);
+ }
+ $('evidence').textContent=(axis.kind==='grid'?'按格移动。':'连续移动。')+'按住 18 帧的位移为 '+a.shifts.join(' / ')+' 像素。两次反向回程的最终偏移为 '+a.returns.join(' / ')+' 像素。定位依据来自 '+a.pixels+' 个像素。';
+ render();
+}
+function select(index){
+ const g=d.games[index],axes=verified(g);
+ $('game').value=index;$('source').href=g.source;
+ $('meta').textContent=g.genre+' · '+g.mode+' · '+g.license;
+ $('axis').replaceChildren();$('viewer').hidden=!axes.length;$('axis').hidden=!axes.length;
+ [...$('list').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+ axes.forEach((a,i)=>$('axis').add(new Option(axisName(a),i)));
+ $('axis').onchange=()=>choose(axes[+$('axis').value]);
+ if(axes.length)choose(axes[0]);
+ else $('evidence').textContent=g.error||'暂缓定位。'+g.attempts.map(a=>'起点 '+(a.start+1)+' · '+axisName(a)+' · '+errors[a.reason]).join('。');
+}
+d.games.forEach((g,i)=>{
+ $('game').add(new Option(g.name,i));
+ const b=document.createElement('button'),s=document.createElement('span');
+ b.textContent=g.name;s.textContent=g.genre+' · '+(g.error?'未加载':verified(g).map(axisName).join(' / ')||'暂缓定位');
+ b.append(s);b.onclick=()=>select(i);$('list').append(b);
+});
+const axes=d.games.flatMap(verified),shots=axes.flatMap(a=>a.shots),hits=p=>shots.filter(t=>t.hit&&t.policy===p).length;
+$('summary').textContent=d.games.length+' 个样本中，'+d.games.filter(g=>verified(g).length).length+' 个通过往返验证。'+shots.length/2+' 项位移任务中，固定时长命中 '+hits('fixed')+' 项，按位移估计命中 '+hits('scaled')+' 项。';
+$('game').onchange=()=>select(+$('game').value);
+select(d.games.findIndex(g=>verified(g).length&&g.name==='8-Bit Table Tennis'));
+</script>
+</html>

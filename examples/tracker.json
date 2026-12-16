@@ -1,0 +1,34 @@
+[
+  {
+    "name": "Chase",
+    "genre": "追逐",
+    "license": "Unlicense",
+    "source": "https://github.com/Heathcode/chase/tree/77e3e5efdc2cdc29575d4225c1ea6b735060f861",
+    "url": "https://raw.githubusercontent.com/Heathcode/chase/77e3e5efdc2cdc29575d4225c1ea6b735060f861/Chase.nes",
+    "sha256": "3b1e4abae716b4f819592e98034d3e33b6e765d5e9500b18ea8c8d9b886ccc08"
+  },
+  {
+    "name": "CodeMaster",
+    "genre": "逻辑推理",
+    "license": "GPL-3.0",
+    "source": "https://github.com/DanielVukelich/Codemaster-NES-homebrew/tree/db5405b2860af7f6238dca13f398c505f4a4529d",
+    "url": "https://raw.githubusercontent.com/DanielVukelich/Codemaster-NES-homebrew/db5405b2860af7f6238dca13f398c505f4a4529d/Game/ROM/CodeMaster_Main.nes",
+    "sha256": "ca5c79562c8b87eea91c4c79d668fceb812ab8c7f1c1f1e79ac890341977a03d"
+  },
+  {
+    "name": "Flappy NES",
+    "genre": "躲避",
+    "license": "GPL-3.0",
+    "source": "https://github.com/filipemd/flappy-nes/tree/v0.1.0",
+    "url": "https://github.com/filipemd/flappy-nes/releases/download/v0.1.0/flappy.nes",
+    "sha256": "9c7fe7c52ae5d95343636e8ae5fdd5735c6c5749e79ee50829de32850324dff9"
+  },
+  {
+    "name": "6502 NES Game",
+    "genre": "移动示例",
+    "license": "MIT",
+    "source": "https://github.com/sampaio23/nesgame/tree/b27a482e76ec59fd4844d79bd215662c34a68255",
+    "url": "https://raw.githubusercontent.com/sampaio23/nesgame/b27a482e76ec59fd4844d79bd215662c34a68255/game.nes",
+    "sha256": "bf7d47acdb34899527229ed144c7d186408ab4d8c483f309c3ddee016c952547"
+  }
+]

@@ -569,3 +569,17 @@ jobs:
           path: target/homebrew/
           if-no-files-found: error
           retention-days: 30
+      - name: Test reversible motion, stepping and timed placement on 21 ROMs
+        run: |
+          python3 examples/tracker.py target/rae/target/release/rae-host target/homebrew-cache target/tracker
+          echo '8cc8b4d4cb3c798069689875ad66b8e2fa59231d06dc6d6f5253e1307d894536  target/tracker/Tracker.json' | sha256sum -c -
+          python3 tests/tracker_smoke.py target/tracker
+          python3 tests/browser_smoke.py target/tracker/Tracker.html tracker
+          sha256sum target/tracker/*
+      - name: Publish Tracker motion evidence and offline comparison
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Tracker
+          path: target/tracker/
+          if-no-files-found: error
+          retention-days: 30
