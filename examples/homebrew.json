@@ -1,0 +1,138 @@
+[
+  {
+    "name": "Falling",
+    "genre": "躲避",
+    "license": "MIT",
+    "source": "https://github.com/xram64/falling-nes/tree/52dcb8a951200562e696dfc2aba5d4d14edd0078",
+    "url": "https://raw.githubusercontent.com/xram64/falling-nes/52dcb8a951200562e696dfc2aba5d4d14edd0078/falling.nes",
+    "sha256": "e22b947542c2d7e595bf84725b333be7af8189c5965b9c53e356a249c7d79943"
+  },
+  {
+    "name": "8-Bit Table Tennis",
+    "genre": "体育",
+    "license": "MIT",
+    "source": "https://github.com/mike42/8bit-table-tennis/tree/v1.0",
+    "url": "https://github.com/mike42/8bit-table-tennis/releases/download/v1.0/table_tennis_v1.0.nes",
+    "sha256": "05122457672f95fcf2ee518c3f37e506617725c2d031100b1b1c8b7785068ea3"
+  },
+  {
+    "name": "Galaxy Patrol",
+    "genre": "街机射击",
+    "license": "MIT",
+    "source": "https://github.com/rlannon/NES_GalaxyPatrol/tree/f969ada9ee7fd4e6a403a6f2fad58f9ff1f40f1c",
+    "url": "https://raw.githubusercontent.com/rlannon/NES_GalaxyPatrol/f969ada9ee7fd4e6a403a6f2fad58f9ff1f40f1c/galaxypatrol.nes",
+    "sha256": "97c1757ffd6a5bc1a591809b2b0f8988741f61f6abd82889c148ecae8a2f471f"
+  },
+  {
+    "name": "2048",
+    "genre": "数字益智",
+    "license": "Unlicense",
+    "source": "https://github.com/mmuszkow/2048-nes/tree/d0b2841384b7881619e53863d5bb7a27263ccccd",
+    "url": "https://raw.githubusercontent.com/mmuszkow/2048-nes/d0b2841384b7881619e53863d5bb7a27263ccccd/2048.nes",
+    "sha256": "2769543d0b5bb44ff38c2f3d259b01c3a93868a0607fb57f43fd8986f5f8fd0f"
+  },
+  {
+    "name": "MashyMashy",
+    "genre": "连按挑战",
+    "license": "MIT",
+    "source": "https://github.com/mitch3b/MashyMashy/tree/47717930a036a4207e9a6816b4c1a1475dbd230b",
+    "url": "https://raw.githubusercontent.com/mitch3b/MashyMashy/47717930a036a4207e9a6816b4c1a1475dbd230b/RomRelease/MashyMashy.nes",
+    "sha256": "1575f3b1bce2d80af1cb6b6285085b64df2c157b050cddb3f0f5d5bc50ae6ca4"
+  },
+  {
+    "name": "Petris",
+    "genre": "宠物互动",
+    "license": "MIT",
+    "source": "https://github.com/fixermark/petris/tree/cb90ba45f8c0f28ff04ec4923b0a4ba42e817c4b",
+    "url": "https://raw.githubusercontent.com/fixermark/petris/cb90ba45f8c0f28ff04ec4923b0a4ba42e817c4b/petris.nes",
+    "sha256": "d72be8bc500ea6ed0dcb08d47794576b79c42bf8c47b00423e18ccf3d5ea0ced"
+  },
+  {
+    "name": "Concentration Room",
+    "genre": "记忆翻牌",
+    "license": "GPL-3.0",
+    "source": "https://github.com/pinobatch/croom-nes/tree/v0.02a",
+    "url": "https://github.com/pinobatch/croom-nes/releases/download/v0.02a/croom.nes",
+    "sha256": "2ce17df1ad66a8a0533c0a8739f5b5ebe275c264924bbe350c42c5ac0394f20e"
+  },
+  {
+    "name": "Thwaite",
+    "genre": "防御",
+    "license": "GPL-3.0",
+    "source": "https://github.com/pinobatch/thwaite-nes/tree/v0.04",
+    "url": "https://github.com/pinobatch/thwaite-nes/releases/download/v0.04/thwaite.nes",
+    "sha256": "a2df24d9c9f72e56c2fdc4c703becc47a5700ad0158da8208247635ebeb3779c"
+  },
+  {
+    "name": "RoboRun",
+    "genre": "平台跳跃",
+    "license": "GPL-3.0",
+    "source": "https://github.com/heaven-hm/roborun-nes/tree/1.1",
+    "url": "https://github.com/heaven-hm/roborun-nes/releases/download/1.1/RoboRun-NES_1.1.nes",
+    "sha256": "16a3c5d52d8f4d71322e2e24530c66292c015f5969d38ace826a9231eb5ea516"
+  },
+  {
+    "name": "Furniture Fight",
+    "genre": "策略对战",
+    "license": "GNU All-Permissive",
+    "source": "https://github.com/pinobatch/rhde-nes/tree/v0.07",
+    "url": "https://github.com/pinobatch/rhde-nes/releases/download/v0.07/rhde.nes",
+    "sha256": "b2c4748a5b3651e393572046daf126213653b58b55472cdfdf4b863834dd0241"
+  },
+  {
+    "name": "Snek",
+    "genre": "贪吃蛇",
+    "license": "MIT",
+    "source": "https://github.com/zorchenhimer/nes-snek/tree/release",
+    "url": "https://github.com/zorchenhimer/nes-snek/releases/download/release/snek.nes",
+    "sha256": "de61875c286de1351bbb6642de7857ec1ad3363cbfc29b097841bc439511cb70"
+  },
+  {
+    "name": "Pong",
+    "genre": "双人对战",
+    "license": "BSD-3-Clause",
+    "source": "https://github.com/zorchenhimer/nes-pong/tree/v1.2",
+    "url": "https://github.com/zorchenhimer/nes-pong/releases/download/v1.2/pong_ntsc.nes",
+    "sha256": "0dbabcc71da34722fe1ecacf46f2187a040bf1a547416da4407a04b3e5f7a87e"
+  },
+  {
+    "name": "File Fixers",
+    "genre": "角色扮演",
+    "license": "MIT",
+    "source": "https://github.com/wendelscardua/file-fixers/tree/0.1.0",
+    "url": "https://github.com/wendelscardua/file-fixers/releases/download/0.1.0/file-fixers.nes",
+    "sha256": "ba6c88a13bb63f180e5e542258c53e5676e3f1514898bfd16aba4da43c34cc34"
+  },
+  {
+    "name": "Stallar",
+    "genre": "街机挑战",
+    "license": "MIT",
+    "source": "https://github.com/wendelscardua/stallar/tree/0.1.0",
+    "url": "https://github.com/wendelscardua/stallar/releases/download/0.1.0/stallar.nes",
+    "sha256": "b5584e142db178fc356b70d635cb290f250a85569461b5915969617740c551f0"
+  },
+  {
+    "name": "Nova the Squirrel",
+    "genre": "动作平台",
+    "license": "GPL-3.0",
+    "source": "https://github.com/NovaSquirrel/NovaTheSquirrel/tree/v1.0.6a",
+    "url": "https://github.com/NovaSquirrel/NovaTheSquirrel/releases/download/v1.0.6a/nova.nes",
+    "sha256": "e4780e90b9d1587489bfb797d2ca395be21371ea9262fa9f87f99324ec6960ab"
+  },
+  {
+    "name": "Runner",
+    "genre": "跑酷",
+    "license": "MIT",
+    "source": "https://github.com/zorchenhimer/nes-runner/tree/v1",
+    "url": "https://github.com/zorchenhimer/nes-runner/releases/download/v1/runner.nes",
+    "sha256": "1a67bfabdde2d96eacb04eb7f9d17e8da6c082d4976c318315fe31e2d19b4384"
+  },
+  {
+    "name": "Witch n' Wiz (Compo)",
+    "genre": "解谜平台",
+    "license": "MIT",
+    "source": "https://github.com/mhughson/mbh-A53-witchnwiz/tree/v1.0.0-nesdevcompo",
+    "url": "https://github.com/mhughson/mbh-A53-witchnwiz/releases/download/v1.0.0-nesdevcompo/witchnwiz_2021_02_22_nes_dev_v_1_0_0.nes",
+    "sha256": "5ff6c6c633683e43966c24205747a7526bbaa11f5bb0174ef7f33abc20411e16"
+  }
+]

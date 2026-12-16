@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NES 开源游戏试验台 · Retro AI Arena</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1829;color:#eff6ff;font:15px/1.65 system-ui,sans-serif}
+main{width:min(1120px,94%);margin:auto;padding:30px 0}small,a,#delta{color:#7df2ca}small{font:bold 13px monospace;letter-spacing:2px}
+h1,h2,p{margin:5px 0 12px}h1{font-size:clamp(24px,4vw,36px)}p{color:#b7c8dc}
+.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px}
+section,aside{padding:20px;background:#17283f;border:1px solid #30445d;border-radius:16px}
+.row,.screens{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.screens{flex-wrap:nowrap;gap:12px;margin:18px 0}
+figure{margin:0;flex:1;min-width:0}figcaption{font-size:14px;margin-bottom:6px}
+canvas{display:block;width:100%;image-rendering:pixelated;border-radius:6px}
+button,select{border:1px solid #48617e;padding:8px 12px;background:#102036;color:inherit;border-radius:7px;cursor:pointer;font:inherit;max-width:100%}
+button:hover,select:hover{border-color:#7df2ca}button[aria-pressed=true]{color:#112537;background:#7df2ca;font-weight:bold}
+#keys button{flex:1;min-width:60px;padding:6px}#keys span{display:block;font:12px monospace}
+#delta{font-size:19px;font-weight:bold;margin-top:15px}#list{max-height:625px;overflow:auto;display:grid;gap:6px;margin-top:12px}
+#list button{text-align:left}#list span{display:block;font-size:12px;opacity:.85}#info{overflow-wrap:anywhere}
+#failure{padding:35px 0;color:#ffbc87}footer{margin-top:16px;font-size:14px}
+@media(max-width:780px){.layout{grid-template-columns:1fr}section,aside{padding:14px}#list{max-height:340px}.screens{gap:6px}}
+</style>
+<main><small>RETRO AI ARENA　/　25</small><h1>开源 NES 游戏按键试验台</h1><p id="summary"></p>
+<div class="layout"><section><select id="game" aria-label="选择游戏"></select>
+<h2 id="title"></h2><div id="info"></div><div id="failure" hidden></div>
+<div id="panel"><div class="screens">
+<figure><figcaption>对照 · 保持松开</figcaption><canvas width="256" height="240" id="idle"></canvas></figure>
+<figure><figcaption id="action"></figcaption><canvas width="256" height="240" id="pressed"></canvas></figure>
+</div><div id="times" class="row"><button>按住 18 帧</button><button>再松开 12 帧</button></div>
+<p id="delta" aria-live="polite"></p><div id="keys" class="row"></div>
+<p>每个键下方是该时点与空输入相比，调色板索引不同的像素数。选择按键或切换时点查看原始画面。</p></div>
+<a id="source" rel="noreferrer" target="_blank">上游源码与许可 ↗</a></section>
+<aside><strong>全部测试记录</strong><div id="list"></div></aside></div>
+<footer><p>每路冷启动后等待 180 帧，按 Start 4 帧，再等待 120 帧。每个输入独立重复两次。差异可能来自菜单、暂停、角色移动或计时变化，不能据此认定通关。零差异仅代表两个采样时点未见变化。</p></footer>
+</main>
+<script id="study" type="application/json">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id),d=JSON.parse($('study').textContent),games=d.games;
+const colors=d.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16))), codes='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+let current,key,phase;
+function paint(id,index){
+ const ctx=$(id).getContext('2d'),img=ctx.createImageData(256,240),pixels=d.images[index];
+ for(let i=0;i<pixels.length;i++){
+  const rgb=colors[codes.indexOf(pixels[i])];
+  img.data.set(rgb,i*4);img.data[i*4+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+}
+function render(){
+ const trials=games[current].trials,t=trials[key];
+ paint('idle',trials[0].pictures[phase]);paint('pressed',t.pictures[phase]);
+ $('action').textContent='试按 · '+t.key;
+ $('delta').textContent='第 '+(phase?334:322)+' 帧　'+t.delta[phase].toLocaleString('en-US')+' 像素不同';
+ [...$('times').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===phase));
+ $('keys').replaceChildren();
+ trials.slice(1).forEach((item,i)=>{
+  const b=document.createElement('button'),n=document.createElement('span');
+  b.textContent=item.key;n.textContent=item.delta[phase];b.append(n);b.setAttribute('aria-pressed',key===i+1);
+  b.onclick=()=>{key=i+1;render()};$('keys').append(b);
+ });
+}
+const active=g=>g.trials.filter(t=>t.delta.some(Boolean)).length;
+function select(i){
+ current=i;const g=games[i];$('game').value=i;
+ $('title').textContent=g.name;
+ $('info').textContent=[g.genre,g.license,g.mode].join('　·　');
+ $('source').href=g.source;
+ $('panel').hidden=!!g.error;$('failure').hidden=!g.error;
+ $('failure').textContent='模拟器未完成本次测试。'+g.error;
+ [...$('list').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+ if(g.error)return;
+ phase=1;key=g.trials.findIndex(t=>t.mask!==8&&t.delta[1]>0);
+ if(key<1)key=1;
+ render();
+}
+games.forEach((g,i)=>{
+ $('game').add(new Option(g.name,i));
+ const b=document.createElement('button'),s=document.createElement('span');
+ b.textContent=g.name;s.textContent=g.genre+'　·　'+(g.error?'未运行':(g.mode==='原版'?'原版':'兼容副本')+'　'+active(g)+'/8 键有差异');
+ b.append(s);b.onclick=()=>select(i);$('list').append(b);
+});
+$('game').onchange=()=>select(+$('game').value);
+[...$('times').children].forEach((b,i)=>b.onclick=()=>{phase=i;render()});
+const ok=games.filter(g=>!g.error),direct=ok.filter(g=>g.mode==='原版').length;
+$('summary').textContent=games.length+' 款游戏　/　'+direct+' 款原版直载　/　'+(ok.length-direct)+' 款使用兼容副本　/　'+ok.filter(active).length+' 款检测到输入差异';
+select(1);
+</script>
+</html>

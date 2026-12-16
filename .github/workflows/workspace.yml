@@ -528,3 +528,44 @@ jobs:
           path: target/prism/
           if-no-files-found: error
           retention-days: 30
+      - name: Replay two hidden entrances and verify budget recovery
+        run: |
+          python3 tests/cascade_smoke.py target/debug/arena-studio target/rae/target/release/rae-host target/challenge.log target/prism target/cascade
+          echo '6991cffad3f024921ea1a650a084b2cf2fc00eea2522b2e7b3c39b769ce170d5  target/cascade/Cascade.json' | sha256sum -c -
+      - name: Publish Cascade traces
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Cascade
+          path: target/cascade/
+          if-no-files-found: error
+          retention-days: 30
+
+  homebrew:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: rshi0212/rust-ai-emulator
+          ref: ${{ env.RAE_REVISION }}
+          path: target/rae
+          persist-credentials: false
+      - name: Verify pinned homebrew inputs and repeated cold starts
+        run: |
+          cargo build --manifest-path target/rae/Cargo.toml -p rae-host --release --frozen
+          python3 examples/homebrew.py target/rae/target/release/rae-host target/homebrew-cache target/homebrew
+          echo '08a1ea37e0969feff45c72aeb0b16c48f05eae1b32306a91cb9c9ca45ded3c69  target/homebrew/Homebrew.json' | sha256sum -c -
+          python3 tests/browser_smoke.py target/homebrew/Homebrew.html homebrew
+          sha256sum target/homebrew/*
+      - name: Publish measurements and offline comparison without ROMs
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Homebrew
+          path: target/homebrew/
+          if-no-files-found: error
+          retention-days: 30

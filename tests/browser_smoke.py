@@ -24,6 +24,23 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('study') && get('pressed')) {
+        const game=get('game'), data=JSON.parse(get('study').textContent);
+        check(game.length===17 && get('list').children.length===17,'homebrew catalog');
+        for(const [i,g] of data.games.entries()){
+          get('list').children[i].click();
+          check(get('title').textContent===g.name && get('panel').hidden===!!g.error,'homebrew selection');
+          check(doc.documentElement.scrollWidth<=width,'homebrew overflow '+width);
+        }
+        game.value=3;game.dispatchEvent(new Event('change'));
+        get('keys').children[4].click();
+        const same=()=>get('idle').toDataURL()===get('pressed').toDataURL();
+        get('times').children[0].click();
+        check(same() && get('delta').textContent.includes('322'),'2048 before release');
+        get('times').children[1].click();
+        check(!same() && get('delta').textContent.includes('2,659'),'2048 after release');
+        frame.remove();continue;
+      }
       if (get('prism')) {
         const d=JSON.parse(get('prism').textContent);
         const scene=get('scene'),group=get('group'),style=get('style'),seed=get('seed');
@@ -798,7 +815,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["prism"]:
+    if sys.argv[2:] == ["homebrew"]:
+        assert 'id="pressed"' in Path(sys.argv[1]).read_text()
+        print("Homebrew UI passed seven widths, seventeen selections and delayed pixel comparison")
+    elif sys.argv[2:] == ["prism"]:
         assert 'id="prism"' in Path(sys.argv[1]).read_text()
         print("Prism UI passed: seven widths, five replay pairs, diagnostic stages and seventeen conditions")
     elif sys.argv[2:] == ["pivot"]:
