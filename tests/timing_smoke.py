@@ -45,6 +45,8 @@ with TemporaryDirectory() as folder:
     unknown = json.loads(subprocess.check_output(command))
     assert unknown["profile"] is None and unknown["result"]["finish"] is None
     assert len(unknown["route"]) == 18 and unknown["result"]["replays"] == 2
+    cart = Path(folder) / "registered.nes"
+    command = [studio, host, "--timing-rom", cart]
     subprocess.run([host, "--make-rom", "tempo", "37", cart], check=True)
     short = json.loads(subprocess.check_output(command + ["--rounds", "1", "--save-prior", prior]))
     assert short["result"]["finish"] is None and short["stop"] == "limit"
