@@ -286,3 +286,17 @@ jobs:
           python3 examples/recall.py "$studio" "$host" target/recall
           sha256sum target/recall/*
           python3 tests/recall_smoke.py "$studio" "$host"
+      - name: Compare the frozen evidence and test the offline viewer
+        run: |
+          echo 'e8dd32a518fde8fe718da6cce5f590d95142c33945c902817b21c8810d909967  target/recall/Recall.json' | sha256sum -c -
+          python3 examples/recall_report.py target/recall
+          python3 tests/browser_smoke.py target/recall/Recall.html recall
+          sha256sum target/recall/*
+      - name: Publish the Recall study without private memory batches
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Recall
+          path: target/recall/
+          if-no-files-found: error
+          retention-days: 30

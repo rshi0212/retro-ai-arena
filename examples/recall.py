@@ -60,7 +60,9 @@ def study(cmd, memory, save, label):
         phases.append(stage)
     assert sum(s["fresh"] for s in phases) == old
     validate(reference)
-    return dict(profile=row["profile"], label=label, sha256=row["sha256"], phases=phases,
+    reference.pop("execution")
+    reference["label"] = label
+    return reference, dict(profile=row["profile"], label=label, sha256=row["sha256"], phases=phases,
                 first=reference["first"], finish=reference["finish"], phrases=row["phrases"],
                 sinks=row["sinks"], routes=[dict(route=r["route"], finish=r["finish"],
                 node=r["node"]) for r in row["reviews"]])
@@ -86,6 +88,7 @@ def main():
         parser.add_argument(field, type=Path)
     args = parser.parse_args()
     cases = []
+    evidence = []
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
         prior = folder / "parts.json"
@@ -97,7 +100,9 @@ def main():
                 cmd.extend(["--prior", prior])
             if label == "singles":
                 cmd.append("--singles")
-            result = study(cmd, folder / str(i), ["--save-prior", prior] if i == 0 else [], label)
+            save = ["--save-prior", prior] if i == 0 else []
+            reference, result = study(cmd, folder / str(i), save, label)
+            evidence.append(reference)
             assert result["profile"] == f"Weave {number}"
             assert result["sha256"] == sha256(cart.read_bytes()).hexdigest()
             if i == 0:
@@ -108,6 +113,8 @@ def main():
             print("Recall case", json.dumps(result, separators=(",", ":")), flush=True)
     assert cases[3]["first"] < cases[2]["first"] and cases[4]["first"] == cases[5]["first"]
     write_report({"format": "recall-study/1", "cases": cases}, args.output)
+    (args.output / "Weave.json").write_text(
+        json.dumps({"format": "weave-study/1", "sets": evidence}, separators=(",", ":")) + "\n")
 
 
 if __name__ == "__main__":

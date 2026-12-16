@@ -24,6 +24,42 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('recall')) {
+        const {cases}=JSON.parse(get('recall').textContent);
+        const change=(id,i)=>{get(id).selectedIndex=i;get(id).dispatchEvent(new Event('change'))};
+        check(cases.length===7 && get('summary').textContent.includes('2,299'),'Recall totals');
+        for(const [i,c] of cases.entries()){
+          change('case',i);
+          check(get('stages').children.length===c.phases.length,'phase count');
+          for(const [j,s] of c.phases.entries()){
+            get('stages').children[j].click();
+            check(get('proof').textContent===s.probe_sha256,'phase trace');
+            check(get('pixels').querySelectorAll('.fresh').length===s.fresh,'fresh');
+            check(get('pixels').querySelectorAll('.audit').length===s.verified,'verified');
+            check(get('pixels').querySelectorAll('.skipped').length===s.restored-s.verified,'skipped');
+            check(get('review').hidden===!s.reviews && get('empty').hidden===!!s.reviews,'review gate');
+            check(doc.documentElement.scrollWidth<=width,'Recall overflow '+width);
+          }
+          for(const [k,r] of c.routes.entries()){
+            change('sink',k);
+            check(get('png').src.endsWith(r.images.at(-1)) && get('next').disabled,'last frame');
+            if(!r.finish)check(get('caption').textContent.includes('暂停导出'),'trap');
+            if(r.images.length>1){
+              get('prev').click();check(get('png').src.endsWith(r.images.at(-2)),'previous');
+              get('next').click();check(get('next').disabled,'next');
+              get('scrub').value='1';get('scrub').dispatchEvent(new Event('input'));
+              check(get('prev').disabled && get('png').src.endsWith(r.images[0]),'first');
+            }
+          }
+        }
+        for(const [i,b] of [...get('metrics').children].entries()){
+          b.click();check(get('bars').children.length===7,'cost bars');
+          get('bars').firstElementChild.querySelector('button').click();
+          check(get('case').selectedIndex===0,'cost navigation');
+          check(get('stages').children[i===2?3:2].getAttribute('aria-pressed')==='true','stage');
+        }
+        frame.remove();continue;
+      }
       if (get('rewind')) {
         const {cases}=JSON.parse(get('rewind').textContent);
         const change=(id,i)=>{get(id).selectedIndex=i;get(id).dispatchEvent(new Event('change'))};
@@ -391,7 +427,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=25)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["rewind"]:
+    if sys.argv[2:] == ["recall"]:
+        assert 'id="recall"' in Path(sys.argv[1]).read_text()
+        print("Recall UI passed: seven widths, 33 phases, recovery costs and PNG controls")
+    elif sys.argv[2:] == ["rewind"]:
         assert 'id="rewind"' in Path(sys.argv[1]).read_text()
         print("Rewind UI passed: seven widths, seven cases, costs, branches, terminal and controls")
     elif sys.argv[2:] == ["weave"]:

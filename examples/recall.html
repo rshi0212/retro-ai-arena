@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Recall · 断点续跑实验 | Retro AI Arena</title>
+<style>
+:root{--ink:#17213e;--muted:#596780;--paper:#f2f5fa;--line:#dee4ee;--mint:#49d4ac;--violet:#7456e9;--ochre:#ffbe5d;--dark:#192447;--mono:ui-monospace,'SFMono-Regular',Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 system-ui,'PingFang SC','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums}
+button,select{font:inherit;font-weight:600;color:inherit;border-radius:9px;padding:9px 13px;border:1px solid #cfd6e5;background:white;cursor:pointer;max-width:100%;min-height:42px}
+button:disabled{opacity:.44;cursor:auto}
+button:hover:not(:disabled),select:hover{border-color:#8575db}
+button[aria-pressed=true]{background:#eae6ff;color:#4c36b5;border-color:#b6aaff}
+:focus-visible{outline:3px solid #139a88;outline-offset:3px}
+h1,h2,h3,p{margin:0}h2{font-size:20px;letter-spacing:-.4px}h3{font-size:15px}
+main,header>div,footer{width:min(1140px,92%);margin:auto}
+header{color:#f7faff;background:#141e3b;border-bottom:4px solid var(--mint)}
+header>div{padding:21px 0 27px}
+.line,.flex,.pair,.tabrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.line,.kicker{font:700 12px/1.5 var(--mono);letter-spacing:1.6px}
+.line{color:#c1cde8}
+.brand{display:flex;gap:11px;align-items:center;color:white;letter-spacing:1px}
+.brand svg{width:31px;height:26px}
+h1{font-size:clamp(25px,4.4vw,42px);line-height:1.25;margin:26px 0 9px;letter-spacing:-1px}
+h1 span{font-family:var(--mono);color:#78eac9}
+header p{color:#d0d9f0;font-size:14px}
+main{padding-top:22px}
+.kicker{color:#6952c8;display:block;margin-bottom:3px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.cards>div,article{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 12px #25376005;min-width:0}
+.cards>div{padding:17px 21px}.cards b{display:block;font:700 clamp(22px,3vw,31px)/1.4 var(--mono);margin:4px 0}
+.cards b em{color:#096e60;font-size:14px;font-style:normal;white-space:nowrap}
+.small,small,footer{color:var(--muted);font-size:13px}
+.selector{margin:26px 0 13px}.selector label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:10px;max-width:100%}
+select{color:var(--ink);font-size:15px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(306px,1fr);gap:16px;align-items:stretch}
+article{padding:22px}.monitor{background:var(--dark);border-color:transparent;color:white}
+.monitor small,.monitor .small{color:#c1cce4}
+#stages{display:flex;gap:7px;margin:16px 0 20px;flex-wrap:wrap}
+#stages button{flex:1 1 72px;font-size:13px;padding:7px 5px;background:#263355;color:#d9e2fa;border-color:#495577}
+#stages button[aria-pressed=true]{background:#fafaff;color:#182343;border-color:white}
+#stages strong{font:700 18px/1.35 var(--mono);display:block}
+#stages span{display:block}
+.pill{font-size:12px;color:#90f4d3;background:#254453;padding:3px 10px;border-radius:14px}
+#pixels{display:grid;grid-template-columns:repeat(32,1fr);gap:3px;margin:17px 0}
+#pixels i{height:10px;background:#384765;border-radius:2px}
+#pixels .skipped,.key .skipped{background:var(--mint)}
+#pixels .audit,.key .audit{background:var(--ochre)}
+#pixels .fresh,.key .fresh{background:#a998ff}
+.key{display:flex;gap:9px 18px;font-size:13px;color:#e6eafa;flex-wrap:wrap}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.key b{font-family:var(--mono)}
+#why{margin:16px 0 14px;font-size:14px;line-height:1.75;color:#e8ecfc}
+.stats{padding-top:14px;border-top:1px solid #3a476a;display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.stats strong{display:block;font:600 19px/1.5 var(--mono)}
+.screen{padding:13px;background:#131d36;border-radius:12px;margin:13px 0;display:grid;place-items:center;min-height:175px}
+.screen img{width:min(100%,256px);image-rendering:pixelated;display:block;background:#10192f}
+#review select{padding:6px;font-size:13px;min-height:38px}
+#scrub{width:100%;accent-color:var(--violet);margin:12px 0 3px}
+#controls button{min-height:36px;padding:4px 14px}
+#action{font:700 15px var(--mono);color:#5e42bb}
+#empty{margin-top:18px;border:1px dashed #c5cedf;background:#f6f8fd;border-radius:12px;padding:32px 16px;line-height:1.9;color:var(--muted)}
+#caption{margin-top:12px}
+.comparison{margin-top:16px}
+.tabrow{gap:5px}.tabrow button{font-size:13px;min-height:36px;padding:6px 10px}
+#bars{margin-top:12px}
+.bar{display:grid;grid-template-columns:170px 1fr 105px;gap:17px;align-items:center;padding:12px 0;border-top:1px solid #e6eaf2}
+.bar button{font-size:14px;text-align:left;font-weight:500;padding:7px 10px}
+.track{height:9px;background:#eff2f8;border-radius:4px;margin:6px 0;overflow:hidden}
+.track i{display:block;height:100%;background:#b2bed5;border-radius:4px}
+.track+.track i{background:var(--violet)}
+.amount{font:600 14px var(--mono);text-align:right;white-space:nowrap}
+.amount b{color:#513cba}.dots{margin:9px 0 15px;font-size:13px;color:var(--muted)}
+.dots i{display:inline-block;width:14px;height:8px;background:#b2bed5;margin:0 6px 0 0;border-radius:3px}
+.dots i+i{background:var(--violet);margin-left:15px}
+details{margin-top:13px;padding-top:12px;border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600;font-size:14px}
+details p{margin-top:10px}code{font:13px/1.6 var(--mono);overflow-wrap:anywhere;user-select:all}
+footer{padding:22px 0 32px}footer p+p{margin-top:6px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.cards{gap:9px}.cards>div{padding:13px}.cards b em{display:block}.screen img{max-width:240px}}
+@media(max-width:640px){article{padding:16px}.cards{grid-template-columns:1fr}.cards>div{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 5px}.cards b{font-size:19px;margin:0}.cards b em{display:inline;font-size:12px}.cards small{grid-column:1/-1}.selector label{width:100%}.selector select{flex:1}.bar{grid-template-columns:1fr auto;gap:5px}.rail{grid-column:1/-1;grid-row:2}.amount{font-size:13px}.bar button{font-size:13px;padding:5px 7px}#pixels{gap:2px}#pixels i{height:7px}.stats strong{font-size:16px}.stats small,.key{font-size:12px}#stages button{flex:1 1 68px}#controls{gap:6px}.line{font-size:11px}.tabrow{justify-content:flex-start}}
+@media(max-width:380px){.cards>div{display:block}.cards b{font-size:22px}.bar{grid-template-columns:1fr}.amount{text-align:left}.stats{grid-template-columns:1fr 1fr}}
+</style></head>
+<body>
+<header><div>
+<div class="line"><div class="brand"><svg viewBox="0 0 32 26" aria-hidden="true"><path fill="#aa97ff" d="M1 1h30v6H1zM1 10h22v6H1zM1 19h14v6H1z"/><path fill="#70e8c7" d="M20 19h4v-4h4v-4h4v8h-4v4h-4v3h-4z"/></svg>RETRO AI ARENA</div><span>STUDIO / 15</span></div>
+<h1><span>Recall</span> 断点续跑实验</h1>
+<p>同一批试按分几次完成，重启后需要重做多少？用四款原创 Weave 样本、七组对照验证。</p>
+</div></header>
+<main>
+<section class="cards" id="summary" aria-label="七组实测合计"></section>
+<section class="flex selector"><div><span class="kicker">01 / SESSION</span><h2>逐次查看恢复进度</h2></div>
+<label>实验组<select id="case"></select></label></section>
+<div class="grid">
+<article class="monitor">
+<div class="flex"><h3 id="title"></h3><span class="pill" id="state"></span></div>
+<div id="stages" role="group" aria-label="选择进程"></div>
+<div class="flex"><strong id="counts"></strong><small>每格一次试按 · 每行 32 次</small></div>
+<div id="pixels" aria-hidden="true"></div>
+<div class="key" id="key"></div>
+<p id="why" aria-live="polite"></p>
+<div class="stats" id="stats"></div>
+</article>
+<article>
+<div class="flex"><h3>独立复核画面</h3><small id="reviewCount"></small></div>
+<div id="empty"></div><div id="review">
+<div class="screen"><img id="png" alt="独立重放的候选路线画面"></div>
+<div class="flex"><select id="sink" aria-label="选择候选终点"></select><strong id="action"></strong></div>
+<input type="range" min="1" id="scrub" aria-label="查看第几帧">
+<div class="flex" id="controls"><button id="prev">← 前帧</button><small id="clock"></small><button id="next">后帧 →</button></div>
+<p class="small" id="caption"></p></div>
+<details><summary>核对当前阶段的证据</summary>
+<p class="small">按键和完整 RAM 的 SHA-256，与同预算从头探索一致。</p><code id="proof"></code>
+<p class="small">样本 SHA-256</p><code id="rom"></code>
+<p id="disk" class="small"></p></details>
+</article>
+</div>
+<article class="comparison"><div class="flex"><div><span class="kicker">02 / COST</span><h2>同预算下的执行成本</h2></div>
+<div class="tabrow" id="metrics"><button aria-pressed="true">分段试按</button><button aria-pressed="false">分段帧数</button><button aria-pressed="false">完成后重开</button></div></div>
+<div class="dots"><i></i>每次从头跑<i></i>读取本地记录</div>
+<p id="metricNote" class="small"></p><div id="bars"></div>
+<details><summary>统计范围与校验方法</summary>
+<p>六组分别执行到 64 次、160 次和探索结束。单键组第 11 次就已完成，只计一次。两种方式都启用 snapshot。每批新增 32 条时封存并关闭研究进程，下一批重建前缀缓存。</p>
+<p>试按数包含对历史记录的抽查。帧数只计研究宿主实际向前推进的帧，另一个副本同步校验的帧、独立终点复核与磁盘耗时另计。分段合计不含完成后重开及全量复核。</p>
+<p>重开默认抽查首条、中间一条和末条。全量复核使用 session 重新执行全部历史输入，逐字节核对 RAM。摘要可检出意外损坏，无法证明文件来源。只使用自己可信的本地记录。</p>
+</details></article>
+</main>
+<footer><p>Retro AI Arena · Recall / 1　原创 NES 测试程序 · 离线报告</p>
+<p>记录保存按键和末帧 RAM。模拟器快照留在进程内。所有候选终点独立从开头复放两次，复核结果仅供展示。</p></footer>
+<script type="application/json" id="recall">__STUDY__</script>
+<script>
+const $=id=>document.getElementById(id),{cases}=JSON.parse($('recall').textContent);
+const fmt=n=>n.toLocaleString('zh-CN'),sum=(rows,k)=>rows.reduce((n,x)=>n+x[k],0);
+const title=c=>c.profile+' · '+({cold:'独立探索',singles:'仅单键',transfer:'迁移动作'})[c.label];
+const stages=c=>c.phases.slice(0,-2),all=cases.flatMap(stages),again=cases.map(c=>c.phases.at(-2));
+const saved=(a,b)=>((1-b/a)*100).toFixed(1)+'%';
+const card=(label,a,b,hint)=>'<div><h3>'+label+'</h3><b>'+fmt(b)+' <em>省 '+saved(a,b)+'</em></b><small>'+hint+' '+fmt(a)+'</small></div>';
+$('summary').innerHTML=card('分段执行 · 试按次数',sum(all,'trials'),sum(all,'probes'),'每次从头跑共')+
+card('分段执行 · 推进帧数',sum(all,'restart_frames'),sum(all,'advanced'),'每次从头跑共')+
+card('完成后重开 · 试按次数',sum(again,'trials'),sum(again,'probes'),'仅抽查历史，完整重做需');
+let index=0,route,frame=1;
+cases.forEach((c,i)=>$('case').add(new Option(title(c),i)));
+const labels=['首次退出','继续探索','完成探索','再打开','全量复核'];
+function openCase(i,which){
+ index=i;$('case').selectedIndex=i;
+ const c=cases[i],n=c.phases.length;
+ $('title').textContent=title(c);
+ $('stages').replaceChildren(...c.phases.map((s,j)=>{
+   const b=document.createElement('button');
+   b.innerHTML='<strong>'+s.trials+'</strong><span>'+labels[5-n+j]+'</span>';
+   b.onclick=()=>show(j);return b
+ }));
+ show(which??n-3);
+ [...$('bars').querySelectorAll('button')].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+}
+function show(j){
+ const c=cases[index],s=c.phases[j],max=c.phases.at(-1).trials;
+ [...$('stages').children].forEach((b,k)=>b.setAttribute('aria-pressed',String(j===k)));
+ $('state').textContent=s.strict?'全部记录已核对':s.stop==='budget'?'预算用完 · 已保存':'探索图已完整';
+ $('counts').textContent=s.trials+' / '+max+' 次';
+ const counts={skipped:s.restored-s.verified,audit:s.verified,fresh:s.fresh,rest:max-s.trials};
+ const names={skipped:'直接读取',audit:'复查',fresh:'新增',rest:'待探索'};
+ const checks=new Set([0,Math.floor(s.restored/2),s.restored-1]);
+ $('pixels').innerHTML=Array.from({length:max},(_,k)=>{
+   const type=k>=s.trials?'rest':k>=s.restored?'fresh':s.strict||checks.has(k)?'audit':'skipped';
+   return '<i class="'+type+'" title="第 '+(k+1)+' 次 · '+names[type]+'"></i>'
+ }).join('');
+ $('key').innerHTML=Object.entries(counts).map(([k,v])=>'<span><i class="'+k+'"></i>'+names[k]+' <b>'+v+'</b></span>').join('');
+ $('why').textContent=s.strict?'全量重放 '+s.verified+' 条记录，每条的所有 2,048 字节 RAM 都与原记录一致。此轮关闭前缀快照。':
+   s.restored?'读回 '+s.restored+' 条记录，其中复查 '+s.verified+' 条，新增 '+s.fresh+' 条。本轮实际执行 '+s.probes+' 次试按。':
+   '从空记录开始，实际执行 '+s.fresh+' 次试按。这次共保存 '+s.batches_written+' 批，可在新进程继续。';
+ $('stats').innerHTML=[['已知状态',s.states+' 个'],['实际推进',fmt(s.advanced)+' 帧'],['本地记录',(s.bytes/1024).toFixed(1)+' KiB']].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('');
+ $('proof').textContent=s.probe_sha256;$('rom').textContent=c.sha256;
+ $('disk').textContent='本次写入 '+s.batches_written+' 批，累计 '+fmt(s.bytes)+' 字节。探索宿主启动 '+s.processes+' 次。';
+ $('reviewCount').textContent=s.reviews+' 次冷启动';
+ $('review').hidden=!s.reviews;$('empty').hidden=!!s.reviews;
+ $('empty').textContent=s.stop==='budget'?'按键扫描尚未结束。当前已知 '+s.states+' 个状态，暂不判定终点或导出动作。选择“完成探索”查看复核。':'只用单键和松键，扫描后仍停留在起点。没有候选终点可重放。';
+ if(s.reviews){
+   $('sink').replaceChildren(...c.routes.map((v,k)=>new Option('状态 '+v.node+' · '+(v.finish?'通关':'失败'),k)));
+   chooseSink(c.routes.findIndex(r=>r.finish))
+ }
+}
+function chooseSink(k){
+ $('sink').selectedIndex=k;
+ const c=cases[index];route=c.routes[k];$('scrub').max=route.route.length;
+ $('caption').textContent=route.finish?'第 '+c.first+' 次试按首次到达。两次独立重放都在第 '+route.finish+' 帧通关。':'这条路线进入无法离开的状态，复核画面没有通关标志。两个候选终点均保留，暂停导出动作。';
+ seek(route.route.length)
+}
+function seek(n){
+ frame=n;$('scrub').value=n;
+ $('prev').disabled=n===1;$('next').disabled=n===route.route.length;
+ $('clock').textContent=n+' / '+route.route.length+' 帧';
+ $('png').src='data:image/png;base64,'+route.images[n-1];
+ const mask=route.route[n-1];
+ $('action').textContent=['A','B','Select','Start','↑','↓','←','→'].filter((_,k)=>mask&(1<<k)).join(' + ')||'松键'
+}
+function compare(k){
+ [...$('metrics').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(k===i)));
+ $('metricNote').textContent=['只计探索到完成的各次运行，包含历史抽查。选择实验组查看最后一段。','实际推进的帧数包含封存后重建前缀的开销，不含副本校验。','每组完成后打开一次，保留三次抽查。独立终点复核另计。'][k];
+ const rows=cases.map(c=>{const seq=k===2?[c.phases.at(-2)]:stages(c);return [sum(seq,k===1?'restart_frames':'trials'),sum(seq,k===1?'advanced':'probes')]});
+ const max=Math.max(...rows.flat());
+ $('bars').replaceChildren(...rows.map(([a,b],i)=>{
+   const el=document.createElement('div');el.className='bar';
+   const button=document.createElement('button');button.textContent=title(cases[i]);
+   button.setAttribute('aria-pressed',String(i===index));
+   button.onclick=()=>{openCase(i,cases[i].phases.length-(k===2?2:3));$('case').scrollIntoView({block:'center'})};
+   el.innerHTML='<div class="rail">'+[a,b].map(x=>'<div class="track"><i style="width:'+100*x/max+'%"></i></div>').join('')+'</div><div class="amount">'+fmt(a)+' → <b>'+fmt(b)+'</b></div>';
+   el.prepend(button);return el;
+ }))
+}
+$('case').onchange=()=>openCase($('case').selectedIndex);
+$('sink').onchange=()=>chooseSink($('sink').selectedIndex);
+$('scrub').oninput=()=>seek(+$('scrub').value);
+$('prev').onclick=()=>seek(frame-1);$('next').onclick=()=>seek(frame+1);
+[...$('metrics').children].forEach((b,k)=>b.onclick=()=>compare(k));
+compare(0);openCase(0)
+</script></body></html>
