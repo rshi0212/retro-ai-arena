@@ -9,7 +9,7 @@ use arena_rust_emulator::{display, Host};
 use arena_training::beacon::fusion::{assess, Evidence};
 use arena_training::beacon::regions::{Region, Regions};
 use arena_training::beacon::{Learner, Points, Template, HOLD, MAX_EXAMPLES};
-use arena_training::weave::{explore, ChallengeMode, Graph, MAX_STATES, MAX_TRIALS};
+use arena_training::weave::{explore, pivot, ChallengeMode, Graph, MAX_STATES, MAX_TRIALS};
 use base64::{engine::general_purpose::STANDARD, Engine};
 pub use context::train as train_context;
 use ring::digest::{digest, SHA256};
@@ -289,6 +289,7 @@ impl Gate {
         self,
         graph: &Graph,
         challenge: Option<ChallengeMode>,
+        pivot: Option<&pivot::Evidence>,
     ) -> Result<(Value, Option<usize>), String> {
         let mut checks = vec![];
         let mut frames = 0;
@@ -316,11 +317,28 @@ impl Gate {
                 supported.push(i);
             }
         }
-        // A hit remains provisional on budget/state exhaustion or conflict.
-        let selected = match (graph.stop, supported.as_slice()) {
-            ("candidate", [i]) if !self.finish_map => Some(*i),
-            ("candidate", _) => return Err("inconsistent Beacon stop".into()),
-            _ => None,
+        // Pivot may choose one of two hits only after closing the graph
+        // and replaying the complete intervention plan.
+        let selected = if let Some(p) = pivot {
+            if supported != p.hits
+                || self.finish_map
+                || challenge.is_some()
+                || p.selected.is_some() != (graph.stop == "candidate")
+                || p.selected.is_some_and(|id| {
+                    !supported.contains(&id)
+                        || graph.frontier().open != 0
+                        || p.tests.len() != p.planned
+                })
+            {
+                return Err("inconsistent Pivot results".into());
+            }
+            p.selected
+        } else {
+            match (graph.stop, supported.as_slice()) {
+                ("candidate", [i]) if !self.finish_map => Some(*i),
+                ("candidate", _) => return Err("inconsistent Beacon stop".into()),
+                _ => None,
+            }
         };
         let mut info = json!({"format":FORMAT,"sha256":checksum(&self.goal),
             "examples":self.goal.examples(),"points":self.goal.points().len(),
@@ -328,6 +346,23 @@ impl Gate {
             "visual_frames":frames,"visual_processes":checks.len()});
         if let Some(mode) = self.matcher.version() {
             info["mode"] = mode.into();
+        }
+        if let Some(p) = pivot {
+            let tests: Vec<_> = p
+                .tests
+                .iter()
+                .map(|t| {
+                    json!({
+                        "keys":t.keys, "expected":t.expected,"observed":t.observed
+                    })
+                })
+                .collect();
+            info["challenge"] = json!({"format":"pivot/1","mode":"pivot",
+                "status":p.status(),"reason":p.reason,"nodes":supported,
+                "fork":p.fork,"profiles":p.profiles,"counts":p.counts,"proposal":p.proposal,
+                "map_trials":p.map_trials,"map_frames":p.map_frames,
+                "extra_probes":tests.len(),"extra_frames":graph.frames-p.map_frames,
+                "planned":p.planned,"tests":tests});
         }
         if let Some(mode) = challenge {
             let depth = match mode {

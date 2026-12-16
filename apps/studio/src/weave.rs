@@ -8,8 +8,8 @@ use arena_protocol::RAM_BYTES;
 use arena_referee::{field_marker, field_profile};
 use arena_rust_emulator::display;
 use arena_training::weave::{
-    adaptive, challenge_candidate, explore, until_candidate, until_single_candidate, valid_phrases,
-    ChallengeMode, MAX_STATES, MAX_TRIALS,
+    adaptive, challenge_candidate, explore, pivot, until_candidate, until_single_candidate,
+    valid_phrases, ChallengeMode, MAX_STATES, MAX_TRIALS,
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
@@ -20,7 +20,7 @@ use std::{
     path::Path,
 };
 
-const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json] [--policy collect|online|frozen [--load-policy FILE] [--save-policy NEW.json]] [--goal FILE [--goal-mode exact|regions|fusion] [--context MODEL.json] [--finish-map | --challenge auto|DEPTH]] [--memory DIR [--verify-memory]]";
+const HELP: &str = "HOST --weave-rom FILE [--engine cold|session|snapshot] [--probes N] [--singles | --prior FILE] [--save-prior NEW.json] [--policy collect|online|frozen [--load-policy FILE] [--save-policy NEW.json]] [--goal FILE [--goal-mode exact|regions|fusion] [--context MODEL.json] [--finish-map | --challenge auto|pivot|DEPTH]] [--memory DIR [--verify-memory]]";
 
 fn review(host: &Path, cart: &Path, sha: &str, route: &[u8]) -> Result<Value, String> {
     let a = trial(host, cart, route, 1)?;
@@ -53,6 +53,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut goal_mode = "exact";
     let mut context = None;
     let mut challenge = None;
+    let mut use_pivot = false;
     let mut directory = None;
     let mut save = None;
     let mut policy = None;
@@ -74,12 +75,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "--goal" => goal = Some(Path::new(next()?)),
             "--goal-mode" => goal_mode = next()?.as_str(),
             "--context" => context = Some(Path::new(next()?)),
-            "--challenge" => {
-                challenge = Some(match next()?.as_str() {
-                    "auto" => ChallengeMode::Auto,
-                    n => ChallengeMode::Fixed(n.parse().map_err(|_| HELP)?),
-                })
-            }
+            "--challenge" => match next()?.as_str() {
+                "auto" => challenge = Some(ChallengeMode::Auto),
+                "pivot" => use_pivot = true,
+                n => challenge = Some(ChallengeMode::Fixed(n.parse().map_err(|_| HELP)?)),
+            },
             "--policy" => policy = Some(next()?.as_str()),
             "--load-policy" => input = Some(Path::new(next()?)),
             "--save-policy" => output = Some(Path::new(next()?)),
@@ -105,7 +105,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         || !matches!(goal_mode, "exact" | "regions" | "fusion")
         || goal.is_none() && (seen.contains("--finish-map") || seen.contains("--goal-mode"))
         || context.is_some() && goal_mode != "fusion"
-        || challenge.is_some() && (goal.is_none() || seen.contains("--finish-map"))
+        || (challenge.is_some() || use_pivot) && (goal.is_none() || seen.contains("--finish-map"))
+        || use_pivot && !singles
         || matches!(challenge, Some(ChallengeMode::Fixed(d)) if !(1..MAX_STATES).contains(&d))
         || goal.is_some()
             && ((singles && goal_mode != "fusion") || output.is_some() || save.is_some())
@@ -140,6 +141,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     match challenge {
         Some(ChallengeMode::Fixed(d)) => version.push_str(&format!("/challenge/1/{d}")),
         Some(ChallengeMode::Auto) => version.push_str("/horizon/1"),
+        None if use_pivot => version.push_str("/pivot/1"),
         None => (),
     }
     let memory = directory
@@ -158,7 +160,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .transpose()?;
     let mut probes = Probes::new(host, cart, engine, memory);
     let observe = |route: &[u8]| probes.observe(route);
+    let mut evidence = None;
     let graph = match (&mut gate, policy, challenge) {
+        (Some(g), None, None) if use_pivot => {
+            let (map, report) =
+                pivot::search(limit, observe, |route, at| g.check(host, cart, route, at))?;
+            evidence = Some(report);
+            map
+        }
         (Some(g), mode, Some(d)) => challenge_candidate(
             &prior,
             mode.map(|m| (&model, m == "online")),
@@ -199,9 +208,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .collect();
     let mut reviews = vec![];
     let mut goal_report = None;
-    let mut review_ids = sinks.clone();
+    let mut review_ids = if use_pivot { vec![] } else { sinks.clone() };
     if let Some(g) = gate {
-        let (info, selected) = g.report(&graph, challenge)?;
+        let (info, selected) = g.report(&graph, challenge, evidence.as_ref())?;
         if let Some(id) = selected {
             review_ids.push(id);
         }
