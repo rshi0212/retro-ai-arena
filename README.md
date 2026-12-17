@@ -4,6 +4,10 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
+> **第三十三轮 · Glide 试飞学习与提前爬升**
+>
+> Flappy NES 的 64 个测试开局中，Drift 跑满 53 场，Glide 跑满 64 场。使用平均参数并提前爬升也能跑满 64 场，按画面选择曲线进一步降低了高度预测误差。[对照两次旧失败、追加验证与双画面复盘](docs/thirty-third-round.md)
+
 > **第三十二轮 · Drift 动态避障**
 >
 > Falling 的预判策略在三种模式的 27 场测试中全部跑满 2,400 帧，收集 192 枚金币。Flappy NES 的 9 场中有 7 场跑满，另两场在第 694 和 1,205 帧失败。[查看 108 场对照、逐帧输入和离线复盘](docs/thirty-second-round.md)

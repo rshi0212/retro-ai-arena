@@ -24,6 +24,29 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('glide-data-v1')) {
+        const pick=(id,value)=>{get(id).value=value;get(id).dispatchEvent(new Event('change'))};
+        const image=()=>get('right').toDataURL();
+        check(get('delay').length===73 && get('results').rows.length===4,'Glide cases');
+        check(get('leftEnd').textContent.includes('694') && get('position').textContent.includes('684 /'),'failure timing');
+        const before=image();
+        get('mark').click();check(before!==image(),'Glide overlay');
+        get('mark').click();const frozen=get('left').toDataURL();
+        get('finish').click();
+        check(frozen===get('left').toDataURL() && image()!==before && get('next').disabled,'paired finish');
+        get('focus').click();check(before===image(),'seek to failure');
+        pick('delay','19');check(get('leftEnd').textContent.includes('1205'),'second loss');
+        pick('base','Mean');check(get('leftTitle').textContent.includes('平均'),'mean control');
+        pick('base','Fitted');pick('delay','24');
+        check(get('leftEnd').textContent.includes('917'),'fit alone');
+        pick('delay','127');pick('subset','all');
+        check(get('results').textContent.includes('/64'),'test population');
+        get('play').click();check(get('play').textContent==='暂停','play');get('play').click();
+        get('study').open=true;
+        check(get('selection').textContent.includes('2.5') && get('fit').textContent.includes('曲线 2'),'calibration');
+        check(doc.documentElement.scrollWidth<=width,'Glide overflow '+width);
+        frame.remove();continue;
+      }
       if (get('drift-data-v1')) {
         const pick=(id,n)=>{get(id).selectedIndex=n;get(id).dispatchEvent(new Event('change'))};
         const image=()=>get('screen').toDataURL();
@@ -971,7 +994,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=60)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["drift"]:
+    if sys.argv[2:] == ["glide"]:
+        assert 'id="glide-data-v1"' in Path(sys.argv[1]).read_text()
+        print("Glide UI passed seven widths, aligned controls, failures, calibration and comparisons")
+    elif sys.argv[2:] == ["drift"]:
         assert 'id="drift-data-v1"' in Path(sys.argv[1]).read_text()
         print("Drift UI passed seven widths, event jumps, controls, scores and failures")
     elif sys.argv[2:] == ["insight"]:

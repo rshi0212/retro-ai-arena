@@ -9,6 +9,7 @@ pub mod chords;
 pub mod dataset {}
 pub mod drift;
 pub mod explorer;
+pub mod glide;
 pub mod impulse;
 pub mod insight;
 pub mod maze;

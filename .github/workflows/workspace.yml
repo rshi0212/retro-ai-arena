@@ -678,3 +678,35 @@ jobs:
           path: target/drift/
           if-no-files-found: error
           retention-days: 30
+
+  glide:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: rshi0212/rust-ai-emulator
+          ref: ${{ env.RAE_REVISION }}
+          path: target/rae
+          persist-credentials: false
+      - name: Fit motion from video, select recovery on past starts and verify unseen flights
+        run: |
+          cargo fetch --locked
+          rustfmt --edition 2021 --check tests/glide.rs
+          python3 examples/glide.py prepare target/homebrew-cache target/glide.nes
+          GLIDE_ROM=target/glide.nes sh tests/paired.sh target/rae glide >target/glide.log
+          python3 examples/glide.py export target/glide.nes target/glide.log target/glide
+          echo '922246e6f09c87d4047e50b55e0129188a6311f8736266773aff56ee97906592  target/glide/Glide.json' | sha256sum -c -
+          python3 tests/browser_smoke.py target/glide/Glide.html glide
+          sha256sum target/glide/*
+      - name: Publish Glide probes, calibration trials and paired flight replays
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Glide
+          path: target/glide/
+          if-no-files-found: error
+          retention-days: 30

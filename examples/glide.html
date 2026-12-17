@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glide · 双轨飞行复盘</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#ebf4ff;--muted:#b4c6db;--line:#314662;--a:#ffc582;--b:#74ecd5}
+body{margin:0;background:#081220;color:var(--ink);font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1060px;width:94%;margin:24px auto}
+h1,h2,p{margin:0}
+h1{font-size:clamp(23px,3vw,32px);letter-spacing:.3px}
+h2{font-size:17px}
+p,footer,label,th,summary{color:var(--muted);font-size:14px}
+small{font:bold 12px monospace;color:var(--b);letter-spacing:2px}
+header,.row,.filters,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+select,button{font:inherit;border:1px solid #435874;background:#172b44;color:var(--ink);padding:7px 12px;border-radius:8px;max-width:100%;cursor:pointer}
+select:hover,button:hover{border-color:var(--b)}
+label{display:grid;gap:3px}
+input{accent-color:var(--b)}
+button:disabled{opacity:.5;cursor:default}
+#play{background:var(--b);font-weight:bold;color:#0b2732;min-width:88px}
+section{padding:18px;background:#102039;border-radius:14px;border:1px solid var(--line);margin:15px 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+article{min-width:0}
+article:first-child h2,.a{color:var(--a)}
+article:last-child h2,.b,a{color:var(--b)}
+canvas{display:block;width:100%}
+.screen{image-rendering:pixelated;margin:10px auto;max-width:420px}
+.track{position:relative;margin:8px 0}
+#chart{height:86px;border-radius:7px;background:#071322;cursor:crosshair}
+#step{display:block;width:100%;margin:3px 0 12px;cursor:pointer}
+#markLabel{display:flex;align-items:center}
+#focus{color:var(--a)}
+#position{font:bold 16px monospace}
+#explain{border-left:3px solid var(--b);padding-left:12px;color:#dbebff;margin:16px 0 0}
+table{width:100%;border-collapse:collapse;margin:10px 0;text-align:right}
+th,td{font-weight:400;border-bottom:1px solid var(--line);padding:7px}
+th:first-child,td:first-child{text-align:left}
+tr.active{background:#16383f;color:var(--b)}
+summary{cursor:pointer;margin:9px 0}
+details p{padding:4px 0}
+footer{padding-bottom:12px}
+@media(max-width:760px){
+ main{margin:12px auto}section{padding:11px}
+ header,.filters,nav,.row{gap:6px}.filters{width:100%;justify-content:start}
+ select,button{font-size:14px;padding:6px 8px}
+ .pair{gap:9px}
+ h2{font-size:15px}
+ th,td{font-size:13px;padding:6px 2px}
+ article p,article span{font-size:12px}
+ #play{min-width:55px}
+ #position{font-size:14px}
+}
+@media(max-width:480px){
+ .pair article .row{display:grid;gap:1px}
+ .screen{margin:5px auto} .filters label{flex:1;min-width:125px}
+ #chart{height:65px}
+}
+</style>
+<main>
+<header>
+<div><small>RETRO AI ARENA　/　33</small><h1>Glide · 双轨飞行复盘</h1></div>
+<div class="filters">
+<label>开局延后<select id="delay"></select></label>
+<label>左侧对照<select id="base"><option value="Drift">Drift 原策略</option><option value="Fitted">只拟合运动</option><option value="Mean">平均参数</option></select></label>
+</div>
+</header>
+<section>
+<div class="pair">
+<article>
+<div class="row"><h2 id="leftTitle"></h2><span id="leftEnd"></span></div>
+<canvas id="left" class="screen" width="256" height="240" aria-label="对照策略采样"></canvas>
+<p id="leftNote"></p>
+</article>
+<article>
+<div class="row"><h2>Glide 预判</h2><span id="rightEnd"></span></div>
+<canvas id="right" class="screen" width="256" height="240" aria-label="Glide 采样"></canvas>
+<p id="rightNote"></p>
+</article>
+</div>
+<div class="row" style="margin-top:16px">
+<p><span class="a">● 对照</span>　<span class="b">● Glide</span>　曲线为纵坐标，短线为 A 键 · 点击定位</p>
+<label id="markLabel"><input id="mark" type="checkbox" checked> 标记管口</label>
+</div>
+<div class="track"><canvas id="chart" width="1200" height="110" aria-label="角色飞行轨迹"></canvas></div>
+<input type="range" id="step" min="0" aria-label="采样位置">
+<div class="row">
+<span id="position"></span>
+<nav>
+<button id="prev">上一张</button><button id="play">播放</button><button id="next">下一张</button>
+<button id="focus">失败前</button><button id="finish">末张</button>
+</nav>
+</div>
+<p id="explain"></p>
+</section>
+<section>
+<div class="row">
+<h2>同一批开局的四种策略</h2>
+<select id="subset" aria-label="统计范围">
+<option value="64">首批测试 · 32 场</option><option value="96" selected>追加验证 · 32 场</option>
+<option value="all">全部测试 · 64 场</option><option value="dev">开发开局 · 9 场</option>
+</select>
+</div>
+<table><thead><tr><th>策略</th><th>跑满</th><th>得分</th><th>按 A</th><th>误差 / 像素</th></tr></thead><tbody id="results"></tbody></table>
+<p>误差为两帧后预测高度与画面实测高度之差的绝对值均值。Drift 没有记录这项预测。每场最多 2,400 帧，按游戏内首次停止时的分数结算。</p>
+<details id="study"><summary>查看试飞参数与失败后的调整</summary>
+<p id="fit"></p>
+<p id="selection"></p>
+<p>「只拟合运动」根据开局画面选择曲线，每次最多规划两次轻按。「平均参数」使用同一条平均曲线并开启提前爬升。Glide 同时使用开局识别与提前爬升。</p>
+</details>
+</section>
+<footer>基于 <a id="source">Flappy NES</a> 原版 ROM 的冷启动实测。画面按固定间隔抽样，曲线每两帧记录一次。已结束的一侧停在最后一张采样画面。切换开局不会改变下方统计范围。</footer>
+</main>
+<script id="glide-data-v1" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('glide-data-v1').textContent),slider=$('step');
+const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const colors=d.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16)).concat(255)),cache=new Map();
+function paint(ctx,packed){
+ const img=ctx.createImageData(256,240),ids=[];
+ for(const n of packed){
+  if(n<0)ids.push(...Array(-n).fill(ids.at(-1)));
+  else ids.push(n);
+ }
+ ids.forEach((id,k)=>{
+  if(!cache.has(id)){
+   const tile=new Uint8ClampedArray(1024);
+   const pixels=d.tiles[id].replace(/!(..)(.)/g,(_,n,c)=>c.repeat(1+parseInt(n,16)));
+   [...pixels].forEach((p,i)=>tile.set(colors[abc.indexOf(p)],i*4));
+   cache.set(id,tile);
+  }
+  const tile=cache.get(id);
+  for(let y=0;y<16;y++)img.data.set(tile.subarray(y*64,y*64+64),((k>>4)*4096+(k%16)*16+y*256)*4);
+ });
+ ctx.putImageData(img,0,0);
+}
+const names={Drift:'Drift 原策略',Fitted:'只拟合运动',Mean:'平均参数',Glide:'Glide'};
+let left,right,period,timer;
+const stop=()=>{clearInterval(timer);timer=null;$('play').textContent='播放'};
+function screen(id,r,t,color){
+ const k=Math.min(+slider.value,r.samples.length-1),s=r.samples[k],ctx=$(id).getContext('2d');
+ paint(ctx,r.pictures[k]);
+ const y=r.observed[s.t/2],[x,goal]=s.target;
+ if($('mark').checked){
+  ctx.strokeStyle='#122a41';ctx.strokeRect(61.5,y-9.5,21,19);
+  if(x<256){
+   ctx.strokeStyle='#243044';ctx.strokeRect(x+0.5,goal-15.5,23,31);
+   ctx.fillStyle=color;ctx.fillRect(x-5,goal-1,5,2);ctx.fillRect(x+24,goal-1,5,2);
+  }
+ }
+ const past=t>=r.duration;
+ const action=past?'已结束':r.taps.includes(t)?'轻按 A':'松开';
+ $(id+'Note').textContent='第 '+s.t+' 帧 · Y '+y+' · '+action;
+ $(id+'End').textContent=r.score+' 分 · '+(r.end?'第 '+r.end+' 帧失败':'跑满 2,400 帧');
+}
+function plot(t){
+ const ctx=$('chart').getContext('2d');
+ ctx.clearRect(0,0,1200,110);
+ ctx.strokeStyle='#233853';
+ for(let i=100;i<1200;i+=100){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,110);ctx.stroke()}
+ for(const [r,color] of [[left,'#ffc582'],[right,'#74ecd5']]){
+  ctx.fillStyle=color;
+  for(const tap of r.taps)if(tap<r.duration)ctx.fillRect(tap/2,r===left?0:104,2,6);
+  ctx.lineWidth=2;ctx.strokeStyle=color;ctx.beginPath();
+  r.observed.forEach((y,i)=>ctx.lineTo(i,y/2));ctx.stroke();
+  if(r.end){ctx.fillStyle=color;ctx.beginPath();ctx.arc(r.end/2,r.observed.at(-1)/2,4,0,Math.PI*2);ctx.fill()}
+ }
+ ctx.fillStyle='#ffffff';ctx.fillRect(t/2,0,2,110);
+}
+function render(){
+ const t=+slider.value*period;
+ screen('left',left,t,'#ffc582');screen('right',right,t,'#74ecd5');plot(t);
+ $('position').textContent=t+' / 2,400 帧';
+ $('prev').disabled=t===0;$('next').disabled=slider.value===slider.max;
+ const idx=d.probes.findIndex(p=>p.model.every((v,i)=>v===right.model[i]));
+ $('explain').textContent='Glide 通过前 12 次画面观测匹配曲线 '+(idx+1)+'。'+
+  (left.end && !right.end?'对照在第 '+left.end+' 帧停止，Glide 继续飞行至时间上限。':
+   right.end?'Glide 在第 '+right.end+' 帧停止。':'双方均跑满，Glide 按 A '+right.presses+' 次，对照按 A '+left.presses+' 次。')+
+  ' 每 '+period+' 帧采样。';
+}
+function seek(i){stop();slider.value=i;render()}
+function focus(){
+ const end=left.end||right.end;
+ seek(end?Math.floor((end-1)/period):Math.round(160/period));
+}
+function select(){
+ const runs=d.runs.filter(r=>r.delay===+$('delay').value);
+ left=runs.find(r=>r.policy===$('base').value);right=runs.find(r=>r.policy==='Glide');
+ $('leftTitle').textContent=names[left.policy];period=right.samples[1].t;
+ slider.max=Math.max(left.samples.length,right.samples.length)-1;
+ $('focus').textContent=left.end||right.end?'失败前':'首道管口';focus();
+}
+function stats(){
+ const group=$('subset').value;
+ const inGroup=r=>group==='dev'?r.delay<64:group==='all'?r.delay>=64:r.delay>=+group&&r.delay<+group+32;
+ $('results').replaceChildren();
+ for(const [id,name] of Object.entries(names)){
+  const rows=d.runs.filter(r=>r.policy===id&&inGroup(r));
+  const sum=k=>rows.reduce((v,r)=>v+r[k],0);
+  const values=[name,rows.filter(r=>!r.end).length+'/'+rows.length,sum('score'),sum('presses'),
+   sum('predictions')?(sum('error_pixels')/sum('predictions')).toFixed(4):'—'];
+  const row=$('results').insertRow();if(id==='Glide')row.className='active';
+  for(const v of values)row.insertCell().textContent=v;
+ }
+}
+for(const delay of new Set(d.runs.map(r=>r.delay))){
+ const label=delay<64?'开发':delay<96?'测试':'追加';
+ $('delay').add(new Option(delay+' 帧 · '+label,delay));
+}
+$('delay').value='24';
+$('delay').onchange=$('base').onchange=select;$('subset').onchange=stats;
+$('mark').onchange=render;
+slider.oninput=()=>seek(slider.value);
+$('chart').onclick=e=>seek(Math.round(e.offsetX/$('chart').clientWidth*2400/period));
+$('prev').onclick=()=>seek(+slider.value-1);$('next').onclick=()=>seek(+slider.value+1);
+$('finish').onclick=()=>seek(slider.max);$('focus').onclick=focus;
+$('play').onclick=()=>{
+ if(timer){stop();return}
+ if(slider.value===slider.max)seek(0);
+ $('play').textContent='暂停';
+ timer=setInterval(()=>{slider.value=+slider.value+1;render();if(slider.value===slider.max)stop()},180);
+};
+$('fit').textContent='两次试飞都在第 60 帧轻按 A。位移以 1/256 像素为单位，每两帧一步。'+
+ d.probes.map((p,i)=>'曲线 '+(i+1)+' 的二次项、起始斜率和起跳斜率分别为 '+p.model.slice(0,3).join('、')+'。').join('');
+$('selection').textContent=d.selection.rules.map((v,i)=>(v?v/2+' 倍升幅':'不提前爬升')+'跑满 '+d.trials.filter(a=>a[i]===2400).length+' 场').join('，')+
+ '。按开发组累计持续时间选出 '+d.selection.climb/2+' 倍，平局保持先试的规则。';
+$('source').href=d.source.source;stats();select();
+</script>
+</html>
