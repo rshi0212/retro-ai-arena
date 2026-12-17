@@ -24,6 +24,35 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('axis-data-v1')) {
+        const pick=(id,i)=>{get(id).selectedIndex=i;get(id).dispatchEvent(new Event('change'))};
+        const image=()=>get('screen').toDataURL();
+        const score=()=>get('results').rows[4].cells[1].textContent;
+        check(get('game').length===12 && get('goal').length===5 && get('deadline').length===5,'Axis cases');
+        check(get('status').textContent.includes('15 帧') && get('miss').textContent.includes('误差 2 px'),'Axis jump');
+        const sample=image();
+        get('mark').click();check(image()!==sample,'Axis overlay');get('mark').click();
+        const plans=get('plans').children;
+        plans[1].click();check(get('hold').value==='6' && image()!==sample,'Axis stop comparison');
+        plans[4].click();check(image()===sample && score()==='1305/1500','Axis full score');
+        const rows=get('results').rows;
+        check(rows[2].cells[1].textContent==='1331/1500' && rows[4].cells[3].textContent==='0.28'
+              && rows[5].cells[3].textContent==='0.00','Axis oracle baseline');
+        pick('scope',1);check(score().endsWith('/125'),'Axis single button');
+        pick('game',2);pick('deadline',4);pick('goal',4);
+        check(get('scene').textContent.includes('EDGERACE') && get('caption').textContent.includes('X ='),'Axis race');
+        const first=image();
+        get('hold').value=36;get('hold').dispatchEvent(new Event('input'));
+        check(get('status').textContent.includes('手动') && image()!==first,'Axis manual hold');
+        for(let i=0;i<12;i++){
+          pick('game',i);pick('deadline',i%5);plans[i%6].click();
+          check(get('source').href.startsWith('https://github.com/') && image().length>1000,'Axis source and frame');
+        }
+        get('study').open=true;
+        check(doc.documentElement.scrollWidth<=width,'Axis overflow '+width);
+        get('reset').click();check(image()===sample,'Axis reset');
+        frame.remove();continue;
+      }
       if (get('glide-data-v1')) {
         const pick=(id,value)=>{get(id).value=value;get(id).dispatchEvent(new Event('change'))};
         const image=()=>get('right').toDataURL();
@@ -994,7 +1023,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=60)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["glide"]:
+    if sys.argv[2:] == ["axis"]:
+        assert 'id="axis-data-v1"' in Path(sys.argv[1]).read_text()
+        print("Axis UI passed seven widths, twelve controls, hold selection, target overlays and scores")
+    elif sys.argv[2:] == ["glide"]:
         assert 'id="glide-data-v1"' in Path(sys.argv[1]).read_text()
         print("Glide UI passed seven widths, aligned controls, failures, calibration and comparisons")
     elif sys.argv[2:] == ["drift"]:

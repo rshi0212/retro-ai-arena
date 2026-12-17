@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Axis · 松键时机实验室</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f3f5fd;--sub:#b6bfd6;--edge:#32415e;--mint:#6ff3cb;--gold:#ffd077;--violet:#b8a1ff}
+body{margin:0;background:#0a1020;color:var(--ink);font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(94%,1080px);margin:28px auto}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3vw,34px);letter-spacing:.02em}h2{font-size:17px}
+small{font:bold 12px monospace;letter-spacing:2px;color:var(--mint)}
+p,label,summary,footer,th{color:var(--sub);font-size:14px}
+header,.row,nav,.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+.tools{margin:20px 0;align-items:end}
+label{display:grid;gap:5px;min-width:0}
+button,select{font:inherit;color:var(--ink);background:#1b2943;border:1px solid #465777;border-radius:8px;cursor:pointer;max-width:100%;padding:7px 12px}
+button:hover,select:hover{border-color:var(--mint)}
+button[aria-pressed=true]{color:#092a2e;background:var(--mint);font-weight:700}
+.panel,section{background:#111c32;border:1px solid var(--edge);border-radius:15px;padding:18px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px}
+section{margin:16px 0}
+canvas{display:block;max-width:100%;width:100%;margin:12px auto}
+#screen{image-rendering:pixelated;max-width:384px}
+#chart{height:196px;cursor:crosshair;background:#0a1327;border-radius:8px}
+#markBox{display:flex;align-items:center}
+#hold{display:block;width:100%;accent-color:var(--mint);cursor:pointer;margin:10px 0 18px}
+#status{font-weight:700;font-size:18px}
+#note{border-left:2px solid var(--mint);padding-left:10px;margin-top:14px}
+nav,.legend{gap:6px}nav button{padding:6px 10px;font-size:14px}
+.legend{display:flex;flex-wrap:wrap;font-size:13px}
+b,a,.mint{color:var(--mint)}.gold{color:var(--gold)}.violet{color:var(--violet)}
+table{border-collapse:collapse;width:100%;text-align:right;margin:12px 0}
+td,th{font-weight:400;padding:7px;border-bottom:1px solid var(--edge)}
+td:first-child,th:first-child{text-align:left}
+tr.best{background:#143437;color:var(--mint)}
+summary{cursor:pointer}details p{margin-top:8px}
+@media(max-width:820px){
+main{margin:14px auto}.grid{grid-template-columns:1fr}.panel,section{padding:12px}
+.tools{gap:8px;margin:12px 0}button,select{padding:6px 8px}
+td,th{font-size:13px;padding:6px 2px}
+#chart{height:164px}
+}
+</style>
+<main>
+<header>
+ <div><small>RETRO AI ARENA　/　34</small><h1>Axis · 松键时机实验室</h1></div>
+ <p>7 款 NES 游戏　·　12 组按键　·　1,500 个定位任务</p>
+</header>
+<div class="tools">
+ <label>游戏与按键<select id="game"></select></label>
+ <label>截止时间<select id="deadline"></select></label>
+ <label>目标坐标<select id="goal"></select></label>
+ <button id="reset">回到起跳示例</button>
+</div>
+<div class="grid">
+ <article class="panel">
+  <div class="row"><h2 id="scene"></h2><label id="markBox"><input type="checkbox" id="mark" checked>目标线</label></div>
+  <canvas id="screen" width="256" height="240" aria-label="截止帧的模拟器画面"></canvas>
+  <p id="caption"></p>
+ </article>
+ <article class="panel">
+  <div class="row"><h2 id="status"></h2><span class="gold" id="miss"></span></div>
+  <canvas id="chart" aria-label="不同按住时长对应的截止坐标"></canvas>
+  <div class="legend"><span class="mint">━ 实测坐标</span><span class="violet">┄ Axis 预测</span><span class="gold">┄ 目标线</span></div>
+  <label for="hold" id="prompt">拖动试按时长，查看同一截止时刻的不同结果</label>
+  <input type="range" min="0" id="hold" step="1">
+  <nav id="plans" aria-label="选择时长策略"></nav>
+  <p id="note"></p>
+ </article>
+</div>
+<section>
+ <div class="row"><h2>定位成绩</h2><select id="scope" aria-label="统计范围"><option value="all">全部游戏</option><option value="one">当前游戏与按键</option></select></div>
+ <table><thead><tr><th>方法</th><th>命中数</th><th>平均误差</th><th>距最优</th></tr></thead><tbody id="results"></tbody></table>
+ <p>误差不超过 2 像素即命中。距最优为相对逐帧穷举多出的平均像素误差。成绩包含五个起步时间，画面和曲线展示进入游戏后多等 4 帧的试验。</p>
+ <details id="study"><summary>查看训练方法与局限</summary>
+  <p id="validation"></p>
+  <p>每组按键用 10 条轨迹学习。查表只选已测时长。即时停下会补偿输入延迟和自然漂移。松键曲线用相邻样本估算松键后的运动。留一法逐条留出训练样本来选方法。Axis 在两个其他起步时刻各补测 8 条轨迹，选平方误差和更小的预测方式。穷举最优使用测试结果，只用于事后比较。</p>
+  <p>每个目标按训练时持续按键位移的六分之一至六分之五设置。测试时从当前位置起算，按一次后松开。坐标从画面左上角向右或向下增加。识别区域和颜色为每款游戏单独设置。实验只测短时定位，不代表得分、过关或长期存活。</p>
+ </details>
+</section>
+<footer>画面来自开源游戏的模拟器测试，附加目标线可关闭。<a id="source" rel="noopener" target="_blank"></a></footer>
+</main>
+<script id="axis-data-v1" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('axis-data-v1').textContent);
+const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const colors=d.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16)).concat(255)),cache=new Map();
+function paint(ctx,packed){
+ const img=ctx.createImageData(256,240),ids=[];
+ for(const n of packed){
+  if(n<0)ids.push(...Array(-n).fill(ids.at(-1)));
+  else ids.push(n);
+ }
+ ids.forEach((id,k)=>{
+  if(!cache.has(id)){
+   const tile=new Uint8ClampedArray(1024);
+   const pixels=d.tiles[id].replace(/!(..)(.)/g,(_,n,c)=>c.repeat(1+parseInt(n,16)));
+   [...pixels].forEach((p,i)=>tile.set(colors[abc.indexOf(p)],i*4));
+   cache.set(id,tile);
+  }
+  const tile=cache.get(id);
+  for(let y=0;y<16;y++)img.data.set(tile.subarray(y*64,y*64+64),((k>>4)*4096+(k%16)*16+y*256)*4);
+ });
+ ctx.putImageData(img,0,0);
+}
+const labels=['查表','即时停下','松键曲线','留一法','Axis','穷举最优'];
+const buttons={1:'A',16:'上',32:'下',64:'左',128:'右'};
+const game=$('game'),deadline=$('deadline'),goal=$('goal'),hold=$('hold'),chart=$('chart');
+let model,forecast,paths,origin,coordinate,target,holds,selected;
+const displacement=(p,t,h)=>p[h][t]-p[0][0];
+function oracle(p,t,delta){
+ let best=0;
+ for(let h=1;h<=t;h++){
+  if(Math.abs(displacement(p,t,h)-delta)<Math.abs(displacement(p,t,best)-delta))best=h;
+ }
+ return best;
+}
+function results(){
+ const errors=labels.map(()=>[]);
+ for(const m of $('scope').value==='all'?d.models:[model]){
+  for(const {paths:p} of m.tests)for(const f of m.forecasts)for(const [delta,plans] of f.plans){
+   plans.concat(oracle(p,f.t,delta)).forEach((h,i)=>errors[i].push(Math.abs(displacement(p,f.t,h)-delta)));
+  }
+ }
+ const mean=a=>a.reduce((s,n)=>s+n,0)/a.length;
+ const optimum=mean(errors.at(-1));
+ $('results').replaceChildren();
+ errors.forEach((e,i)=>{
+  const row=$('results').insertRow();
+  if(i===4)row.className='best';
+  for(const value of [labels[i],e.filter(n=>n<=d.tolerance).length+'/'+e.length,mean(e).toFixed(2),(mean(e)-optimum).toFixed(2)])row.insertCell().textContent=value;
+ });
+}
+function plot(){
+ const w=chart.clientWidth,h=chart.clientHeight,ratio=window.devicePixelRatio||1;
+ chart.width=Math.round(w*ratio);chart.height=Math.round(h*ratio);
+ const ctx=chart.getContext('2d');
+ ctx.scale(ratio,ratio);
+ const t=forecast.t,actual=paths.slice(0,t+1).map(p=>p[t]);
+ const estimate=forecast[selected===1?'sustained':'release'].map(n=>n+origin);
+ const low=Math.min(target,...actual,...estimate)-2,high=Math.max(target,...actual,...estimate)+2;
+ const x=k=>34+(w-51)*k/t,y=v=>12+(h-40)*(v-low)/(high-low);
+ ctx.font='12px monospace';ctx.textAlign='right';ctx.fillStyle='#b6bfd6';
+ for(let i=0;i<=3;i++){
+  const v=Math.round(low+(high-low)*i/3);
+  ctx.fillText(v,27,y(v)+4);
+  ctx.fillStyle='#293853';ctx.fillRect(x(0),y(v),w-51,1);ctx.fillStyle='#b6bfd6';
+ }
+ ctx.textAlign='center';
+ for(let i=0;i<=t;i+=6)ctx.fillText(i,x(i),h-9);
+ function line(values,color,dash){
+  ctx.setLineDash(dash);ctx.lineWidth=2;ctx.strokeStyle=color;ctx.beginPath();
+  values.forEach((v,i)=>ctx.lineTo(x(i),y(v)));ctx.stroke();
+ }
+ line(actual,'#6ff3cb',[]);line(estimate,'#b8a1ff',[5,4]);line(actual.map(()=>target),'#ffd077',[3,4]);
+ ctx.fillStyle='#ffffff5e';ctx.fillRect(x(+hold.value),10,1,h-34);
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x(+hold.value),y(actual[+hold.value]),4.5,0,2*Math.PI);ctx.fill();
+}
+function show(method=-1){
+ const h=+hold.value,t=forecast.t,p=paths[h][t],miss=Math.abs(p-target);
+ const count=model.forecasts.filter(f=>f.t>=h && f.t<t).length;
+ const ctx=$('screen').getContext('2d');
+ paint(ctx,d.pictures[game.selectedIndex][h][count]);
+ if($('mark').checked){
+  ctx.save();ctx.strokeStyle='#ffd077';ctx.setLineDash([5,3]);ctx.beginPath();
+  const v=target+0.5;
+  if(model.horizontal){ctx.moveTo(v,0);ctx.lineTo(v,240)}else{ctx.moveTo(0,v);ctx.lineTo(256,v)}
+  ctx.stroke();ctx.restore();
+ }
+ Array.from($('plans').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===method));
+ $('status').textContent=(method<0?'手动':labels[method])+' · 按住 '+h+' 帧';
+ $('miss').textContent=(miss<=d.tolerance?'命中':'未命中')+' · 误差 '+miss+' px';
+ $('caption').textContent='第 '+t+' 帧　实测 '+coordinate+' = '+p+'　目标 '+target;
+ $('note').textContent='Axis 选择「'+labels[selected]+'」，按住 '+holds[4]+' 帧。即时停下建议 '+holds[1]+' 帧。该目标最小误差为 '+Math.abs(paths[holds[4]][t]-target)+' 像素。';
+ plot();
+}
+function choose(i){
+ hold.value=holds[i];show(i);
+}
+function updateGoal(){
+ const [delta,plans]=forecast.plans[goal.selectedIndex];
+ target=origin+delta;holds=plans.concat(oracle(paths,forecast.t,delta));choose(4);
+}
+function updateTime(){
+ forecast=model.forecasts[deadline.selectedIndex];hold.max=forecast.t;
+ const i=goal.selectedIndex;
+ goal.replaceChildren(...forecast.plans.map(([v])=>new Option(coordinate+' = '+(origin+v))));
+ goal.selectedIndex=i<0?2:i;
+ const [a,b]=forecast.errors;selected=b<a?2:1;
+ $('validation').textContent='首次可见响应在第 '+(model.latency+1)+' 帧。当前截止时刻，两种方法的校准平方误差和分别为 '+a+' 和 '+b+' 平方像素。';
+ updateGoal();
+}
+function updateGame(){
+ model=d.models[game.selectedIndex];paths=model.tests[0].paths;origin=paths[0][0];coordinate=model.horizontal?'X':'Y';
+ const s=d.sources[model.game];
+ $('scene').textContent=s.name+' · '+buttons[model.key];
+ $('source').href=s.source;$('source').textContent=s.name+' / '+s.license;
+ updateTime();results();
+}
+function reset(){
+ game.selectedIndex=0;deadline.selectedIndex=2;goal.selectedIndex=2;
+ $('mark').checked=true;$('scope').value='all';updateGame();
+}
+d.models.forEach(m=>game.add(new Option(d.sources[m.game].name+' · '+buttons[m.key])));
+d.models[0].forecasts.forEach(f=>deadline.add(new Option(f.t+' 帧')));
+labels.forEach((label,i)=>{
+ const b=document.createElement('button');b.textContent=label;b.onclick=()=>choose(i);$('plans').appendChild(b);
+});
+game.onchange=updateGame;deadline.onchange=updateTime;goal.onchange=updateGoal;
+hold.oninput=()=>show();$('mark').onchange=()=>show(Array.from($('plans').children).findIndex(b=>b.getAttribute('aria-pressed')==='true'));
+$('scope').onchange=results;$('reset').onclick=reset;
+chart.onclick=e=>{hold.value=Math.round((e.offsetX-34)*forecast.t/(chart.clientWidth-51));show()};
+window.addEventListener('resize',plot);reset();
+</script>
+</html>

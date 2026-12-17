@@ -4,6 +4,10 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
+> **第三十四轮 · Axis 跨游戏松键时机学习**
+>
+> 在含 Runner 和 EDGERACE 的 7 款开源 NES 游戏上，松键曲线在 1,500 项短时定位测试中命中 1,331 项，比即时停下多 144 项。额外校准命中 1,305 项。事后穷举最多能命中 1,372 项。[查看方法、局限与交互复盘](docs/thirty-fourth-round.md)
+
 > **第三十三轮 · Glide 试飞学习与提前爬升**
 >
 > Flappy NES 的 64 个测试开局中，Drift 跑满 53 场，Glide 跑满 64 场。使用平均参数并提前爬升也能跑满 64 场，按画面选择曲线进一步降低了高度预测误差。[对照两次旧失败、追加验证与双画面复盘](docs/thirty-third-round.md)
