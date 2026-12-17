@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detour · NES 策略复盘</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1017;--panel:#151c27;--line:#303c4e;--soft:#202b3b;--mint:#96f5c6;--blue:#98c8ff;--mute:#a8b8cf;--gold:#ffca83;--ink:#f2f6fc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.62 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header,main,footer{max-width:1120px;width:94%;margin:auto}
+header,nav,.row,.controls,.filters,label{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:18px 0;font:700 13px monospace;letter-spacing:.12em}
+header span:first-child:before{content:"";display:inline-block;background:var(--mint);height:11px;width:11px;box-shadow:5px -4px var(--blue);margin-right:14px}
+h1,h2,h3,p{margin:0}h1{font:italic 900 clamp(38px,6vw,62px)/1 Arial,sans-serif;letter-spacing:-.05em}
+h1 span{color:var(--mint)}h2{font-size:20px}h3{font-size:17px}
+.hero{padding:23px 0 19px}.hero p{margin-top:6px}
+p,small,footer,header span:last-child,label{color:var(--mute)}
+a{color:var(--blue)}
+nav{gap:4px;background:var(--panel);padding:5px;border-radius:11px}
+button,select{cursor:pointer;border-radius:7px;background:var(--soft);border:1px solid var(--line);font:inherit;color:var(--ink);max-width:100%;padding:7px 12px}
+button:enabled:hover,select:hover{border-color:var(--mint)}button:disabled{opacity:.38;cursor:default}
+nav button{background:none;border-color:transparent;font-weight:650}
+button[aria-pressed=true],#play{background:var(--mint);color:#092417;border-color:transparent;font-weight:bold}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.filters{border:1px solid var(--line);padding:12px 14px;border-radius:10px;margin-bottom:15px}
+label{justify-content:start;font-size:14px;max-width:100%}
+.grid{display:grid;grid-template-columns:1fr 1.1fr .98fr;gap:15px;align-items:start}
+article,section,aside{min-width:0;padding:15px;border-radius:11px;background:var(--panel)}
+article .row{margin-bottom:10px}canvas{width:100%;background:black;display:block;image-rendering:pixelated}
+input{display:block;width:100%;accent-color:var(--mint);cursor:pointer;margin:16px 0}
+.controls{gap:5px}.controls button{flex:auto;font-size:14px;padding:6px}
+#time{font:600 14px monospace;color:var(--blue)}
+#status{font-size:14px;margin-top:9px}
+#record{margin-top:16px;border-top:1px solid var(--line);padding-top:13px}
+#inspect{width:100%;font-size:14px;margin:9px 0 4px}
+#evidence{overflow:auto;max-height:240px}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;white-space:nowrap}
+th,td{border-bottom:1px solid var(--line);padding:6px 3px}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--mute);font-size:13px;font-weight:500}
+thead{position:sticky;top:0;background:var(--panel)}
+.focus{color:var(--mint);background:#1b3636}
+#move{color:var(--mint);font-size:21px;margin:10px 0 4px;font-weight:650}
+#note,#readout,#about,#state{font-size:14px}
+#state,#note{margin-top:10px}
+#stat{color:var(--mint);font:700 39px/1.25 monospace;margin:15px 0 0;letter-spacing:-.06em}
+#scores{margin:12px 0}
+#cases{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-top:10px}
+#cases button{font:600 13px monospace;padding:7px 0;color:var(--mint);background:#183330;border:1px solid transparent}
+#cases .loss{background:#422b25;color:var(--gold)}
+#cases [aria-pressed=true]{border-color:white;color:white;box-shadow:inset 0 0 0 1px white}
+#legend{font-size:13px;margin-top:11px}
+#about{margin:14px 0 8px}#note{color:var(--gold)}
+#jump{color:var(--blue);font-size:14px}
+.towers{display:flex;gap:6px;margin-top:12px}
+.peg{flex:1;text-align:center;min-width:0}
+.stack{display:flex;align-items:center;justify-content:end;flex-direction:column;min-height:166px;border-bottom:3px solid var(--mute);background:linear-gradient(90deg,transparent 49%,var(--line) 49% 51%,transparent 51%)}
+.stack b{display:block;line-height:18px;margin-bottom:2px;font-size:13px;color:#101620;border-radius:4px}
+footer{font-size:14px;border-top:1px solid var(--line);margin-top:20px;padding:14px 0 25px}
+summary{cursor:pointer;color:var(--ink)}details p{margin:9px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+@media(max-width:990px){.grid{grid-template-columns:1fr 1fr}aside{grid-column:span 2}#cases{grid-template-columns:repeat(16,minmax(0,1fr))}}
+@media(max-width:680px){.grid{display:block}.grid>*{margin-bottom:12px}#cases{grid-template-columns:repeat(8,minmax(0,1fr))}nav{width:100%}nav button{font-size:14px;padding:7px;flex:1}label{gap:6px}.hero{padding:15px 0}header{font-size:11px}}
+@media(max-width:375px){.grid>*{padding:11px}.filters{padding:10px}th,td{padding:5px 1px}table{font-size:13px}nav button{padding:6px 3px}}
+</style>
+<header><span>RETRO AI ARENA</span><span>NES &nbsp; / &nbsp; 38</span></header>
+<main>
+<div class="hero row">
+ <div><h1>DET<span>OUR</span></h1><p id="subtitle"></p></div>
+ <nav aria-label="切换游戏"><button id="galaxy">飞行避障</button><button id="hanoi">汉诺塔</button><button id="shooter">定点发射</button></nav>
+</div>
+<div class="filters">
+ <label><span id="kind"></span><select id="case"></select></label>
+ <label>策略<select id="policy"></select></label>
+ <button id="jump"></button>
+</div>
+<div class="grid">
+ <article>
+  <div class="row"><h3 id="title"></h3><span id="time"></span></div>
+  <canvas id="screen" width="256" height="240" aria-label="模拟器原始画面"></canvas>
+  <input type="range" id="step" min="0" aria-label="回放进度">
+  <div class="controls"><button id="reset">起点</button><button id="prev">上一步</button><button id="play">播放</button><button id="next">下一步</button></div>
+  <p id="status"></p>
+ </article>
+ <section>
+  <h2 id="headline"></h2>
+  <div id="move"></div><p id="readout"></p>
+  <div id="record"><h3 id="caption"></h3><select id="inspect" aria-label="选择试跑记录"></select>
+   <div id="evidence"></div><p id="state"></p></div>
+  <p id="note"></p>
+ </section>
+ <aside>
+  <h2 id="scope"></h2><div id="stat"></div><p id="metric"></p>
+  <div id="scores"></div><p id="legend"></p><div id="cases"></div><p id="about"></p>
+  <a id="source" target="_blank" rel="noopener">查看上游源码 ↗</a>
+ </aside>
+</div>
+</main>
+<footer>
+ <details id="study"><summary>实验方法与开源许可</summary>
+ <p>画面来自固定版本的 rust-ai-emulator。每份路线均在重启后重新执行并由内存裁判复核。三款游戏使用各自的画面特征与按键规则。未调用语言模型。</p>
+ <p>Galaxy Patrol 每段执行 48 帧，试跑延至第 72 帧，再试按 4 帧验证控制响应。试跑消耗和回退时丢弃的帧计入额外模拟帧。每组 32 个开局。开发组用于选动作，新高度用于检验。跑满不代表通关。</p>
+ <p>汉诺塔每关从初始画面识别圆盘，广度优先搜索最少移动次数。盘序图按已执行动作重建。Space Shooter 为操作演示，32 个发射坐标由实验指定，首次出现火箭像素即停止。</p>
+ <pre>MIT License
+Galaxy Patrol · Copyright (c) 2018 Riley Lannon
+Tower of Hanoi · Copyright (c) 2025 jdonald
+Space Shooter · Copyright (c) 2024 Ximer - Marco
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+ </details>
+</footer>
+<script id="detour-data-v1" type="application/json">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id),d=JSON.parse($('detour-data-v1').textContent),slider=$('step');
+const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const colors=d.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16)).concat(255)),cache=new Map();
+function paint(ctx,packed){
+ const img=ctx.createImageData(256,240),ids=[];
+ for(const n of packed){
+  if(n<0)ids.push(...Array(-n).fill(ids.at(-1)));
+  else ids.push(n);
+ }
+ ids.forEach((id,k)=>{
+  if(!cache.has(id)){
+   const tile=new Uint8ClampedArray(1024);
+   const pixels=d.tiles[id].replace(/!(..)(.)/g,(_,n,c)=>c.repeat(1+parseInt(n,16)));
+   [...pixels].forEach((p,i)=>tile.set(colors[abc.indexOf(p)],i*4));
+   cache.set(id,tile);
+  }
+  const tile=cache.get(id);
+  for(let y=0;y<16;y++)img.data.set(tile.subarray(y*64,y*64+64),((k>>4)*4096+(k%16)*16+y*256)*4);
+ });
+ ctx.putImageData(img,0,0);
+}
+const sel=$('case'),policy=$('policy'),inspect=$('inspect'),ctx=$('screen').getContext('2d');
+const text=(id,value)=>$(id).textContent=value;
+const num=n=>n.toLocaleString('en-US');
+const sum=(a,k)=>a.reduce((v,x)=>v+x[k],0);
+const labels={Nudge:'Nudge · 7 种动作',Retry:'Retry · 7 种＋回退',Detour:'Detour · 23 种＋回退',BFS:'BFS · 最少移动',Serial:'Serial · 分轴',Diagonal:'Diagonal · 斜向',Combo:'Combo · 边移动边开火'};
+const pad=k=>[[16,'↑'],[32,'↓'],[64,'←'],[128,'→'],[1,'A']].filter(([mask])=>mask&k).map(v=>v[1]).join(' + ')||'松开';
+function route(i){
+ const [key,wait,hold,reverse]=d.routes[i];
+ if(!key)return '松开 48 帧';
+ return [wait?'等 '+wait:'',pad(key)+' '+hold,reverse?pad(key^48)+' '+reverse:''].filter(Boolean).join('  ·  ')+' 帧';
+}
+function table(head,rows,focus=-1){
+ return '<table><thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map((row,i)=>'<tr class="'+(i===focus?'focus':'')+'">'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+let game,all,r,timer,at;
+function stop(){clearInterval(timer);timer=null;text('play','播放')}
+function mode(id){
+ game=id;
+ for(const k of Object.keys(d.sources))$(k).setAttribute('aria-pressed',k===id);
+ const info=d.sources[id];
+ $('source').href=info.source;
+ text('title',info.name);text('subtitle',info.genre+'  /  策略复盘');
+ all=d.runs.filter(a=>a.game===id);
+ const flight=id==='galaxy',tower=id==='hanoi';
+ text('kind',flight?'初始高度':tower?'关卡':'发射点');
+ text('jump',flight?'查看双重回退':tower?'查看最终通关':'查看开火时机');
+ sel.replaceChildren();policy.replaceChildren();
+ for(const name of new Set(all.map(x=>x.policy)))policy.add(new Option(labels[name],name));
+ for(const a of all.filter(x=>x.policy===policy.value)){
+  const title=flight?(a.group==='fresh'?'新高度':'开发组')+' · y = '+(129+2*a.case):
+    tower?'第 '+a.case+' 关':'#'+a.case+'  ('+a.goal.join(', ')+')';
+  sel.add(new Option(title,a.case));
+ }
+ policy.value=flight?'Detour':tower?'BFS':'Combo';
+ sel.value=flight?'-22':tower?'8':'9';
+ inspect.hidden=!flight;
+ load(flight?13:tower?128:36);
+}
+function summary(){
+ const flight=game==='galaxy',tower=game==='hanoi';
+ const group=all.filter(x=>x.group===r.group),list=group.filter(x=>x.policy===r.policy);
+ const names=[...policy.options].map(o=>o.value);
+ const row=names.map(name=>{
+  const v=group.filter(x=>x.policy===name);
+  return flight?[name,sum(v,'success')+'/32',sum(v,'rewinds'),num(sum(v,'cost'))]:
+    [name,v.find(x=>x.case===r.case).duration,num(sum(v,'duration'))];
+ });
+ text('scope',flight?(r.group==='fresh'?'新高度':'开发组')+' · 32 个开局':tower?'连续挑战 · 8 关':'发射任务 · 32 个坐标');
+ text('stat',flight?sum(list,'success')+'/32':tower?sum(list,'transfers')+' 步':num(sum(list,'duration'))+' 帧');
+ text('metric',flight?r.policy+' 飞满 2,400 帧':tower?'全程最少移动次数，剩余 3 条命':r.policy+' 首次看见火箭的总耗时');
+ $('scores').innerHTML=tower?table(['当前关','移动','最少步数'],[[r.case,r.transfers,2**r.case-1]],0):
+  table(flight?['策略','跑满','回退','额外帧']:['策略','本次帧数','总帧数'],row,names.indexOf(r.policy));
+ text('legend',flight?'按初始高度切换 · 绿色跑满，橙色失败':tower?'选择关卡':'选择目标编号');
+ const cases=$('cases');cases.replaceChildren();
+ for(const a of list){
+  const b=document.createElement('button');
+  b.textContent=flight?129+2*a.case:a.case;
+  b.title=flight?(a.success?'跑满':'失败')+' · '+a.duration+' 帧':tower?a.transfers+' 步':a.goal.join(', ')+' · '+a.duration+' 帧';
+  b.setAttribute('aria-pressed',a===r);
+  if(!a.success)b.className='loss';
+  b.onclick=()=>{sel.value=a.case;load(0)};
+  cases.append(b);
+ }
+ text('about',flight?'额外帧包含试跑和回退丢弃的操作。回放只展示最终执行路线，每步 48 帧。':
+  tower?'从开局画面读盘，按规则搜索最短解。回放每移动一盘前进一步，最后显示关卡结果。':
+  '没有内置胜负。向指定位置移动，在目标点发射。每步 1 帧，等到火箭出现在画面上再停。');
+}
+function load(i){
+ r=all.find(x=>x.case===Number(sel.value)&&x.policy===policy.value);
+ slider.max=r.pictures.length-1;summary();seek(i);
+}
+function probe(){
+ const [depth,first,pick,trials]=r.events[+inspect.value];
+ const fields=trials.map((t,i)=>[route(first+i),...[0,1,2,3].map(j=>t[j]===null?'失':t[j]??'–')]);
+ $('evidence').innerHTML=table(['候选动作','48','60','72','76'],fields,pick===null?-1:pick-first);
+ const verdict=pick===null?'无可用路线，回退':r.path.includes(+inspect.value)?'执行 '+route(pick):'已撤回 '+route(pick);
+ text('state','第 '+depth*48+' 帧 · '+verdict+'。数字为飞船纵坐标，失表示未识别，– 表示未试。');
+}
+function flightView(end){
+ text('headline',end?'裁判结果':'接下来 48 帧');
+ text('status','本局 '+r.probes+' 次试跑 · '+r.rewinds+' 次回退 · 额外 '+num(r.cost)+' 帧');
+ const finish=r.success?'飞满 2,400 帧':r.state===2?'撞毁':'状态异常';
+ const i=end?at-1:at,j=r.path[i];
+ text('move',end?finish:route(r.events[j][2]));
+ text('readout',end?'裁判记录到第 '+num(r.duration)+' 帧。':'动作结束后松开按键。第 76 帧观察结果只用于试跑。');
+ text('caption',end?'最后一段的试跑':'本段的试跑');
+ inspect.replaceChildren();
+ let repeat=0;
+ r.events.forEach(([depth,first,pick,trials],k)=>{
+  // Include the dead ends immediately following a withdrawn choice.
+  if(depth!==i && !(depth===i+1&&pick===null))return;
+  const kind=k===j?'执行':pick===null?'回退':'撤回';
+  if(pick===null)repeat++;
+  inspect.add(new Option('#'+(k+1)+' · '+kind+' · '+trials.length+' 次试跑',k));
+ });
+ inspect.value=j;probe();
+ text('note',repeat?'这段路线曾在下一步走入死路，回退了 '+repeat+' 次。可在上方切换查看被撤回的试跑。':
+ '本局最终路线用了 '+r.extra+' 次扩展动作。回退最多 5 次。');
+}
+function towerView(end){
+ const count=Math.min(at,r.transfers),a=r.moves[count-1];
+ text('headline','第 '+r.case+' 关 · '+count+' / '+r.transfers+' 步');
+ text('move',end?(r.state===4?'八关全通':'本关完成'):a?'圆盘 '+a[0]+'　'+'ABC'[a[1]]+' → '+'ABC'[a[2]]:'初始布局');
+ text('readout',end?'裁判确认所有圆盘都在 C 柱。':'每次只能移动最上层的一个圆盘，大盘不能放在小盘上。');
+ text('caption','按已执行动作重建的盘序');
+ const pegs=[Array.from({length:r.case},(_,i)=>r.case-i),[],[]];
+ for(const [disk,from,to] of r.moves.slice(0,count)){pegs[from].pop();pegs[to].push(disk)}
+ const c=['#f694d9','#ff8472','#ffab74','#ffdc75','#a0db6a','#60d794','#7fcfe9','#95a3ff'];
+ $('evidence').innerHTML='<div class="towers">'+pegs.map((p,i)=>'<div class="peg"><div class="stack">'+
+  p.reverse().map(n=>'<b style="width:'+(20+n*10)+'%;background:'+c[n-1]+'">'+n+'</b>').join('')+'</div>'+'ABC'[i]+'</div>').join('')+'</div>';
+ text('state','剩余 '+r.lives+' 条命 · '+count+' 次移动已复核');
+ text('note',r.clipped.includes(at)?'本帧有圆盘显示不全。NES 的每条扫描线最多显示 8 个精灵。':'画面来自模拟器，盘序图按移动记录绘制。');
+ text('status','关内累计 '+num(r.times[at])+' 帧 · 本关最少 '+r.transfers+' 步');
+}
+function shotView(end){
+ const [pos,shot]=r.marks[at],fire=r.inputs.findIndex(k=>k&1)+1;
+ text('headline','发射点 ('+r.goal.join(', ')+')');
+ text('move',end?'已看到火箭':'下一帧　'+pad(r.inputs[at]));
+ text('readout','飞船坐标 ('+pos.join(', ')+')，'+(shot?'火箭首个像素 ('+shot.join(', ')+')。':'尚未看到火箭。'));
+ text('caption','发射前后逐帧按键');
+ const start=Math.max(0,Math.min(at-3,r.duration-6));
+ const rows=r.marks.slice(start,start+7).map(([p,rocket],j)=>{
+  const t=start+j;return [t,t?pad(r.inputs[t-1]):'起点',p.join(', '),rocket?'可见':'–'];
+ });
+ $('evidence').innerHTML=table(['帧','按键','位置','火箭'],rows,at-start);
+ text('state','第 '+fire+' 帧首次按 A，第 '+r.duration+' 帧首次看到火箭。');
+ text('note','移动与开火可以同时输入。受发射时机影响，按下 A 后可能需要继续等待。');
+ text('status','距离目标 · 横向 '+Math.abs(pos[0]-r.goal[0])+' 像素，纵向 '+Math.abs(pos[1]-r.goal[1])+' 像素');
+}
+function show(i){
+ at=Math.max(0,Math.min(i,+slider.max));slider.value=at;
+ const end=at===+slider.max;
+ if(end)stop();
+ $('prev').disabled=at===0;$('next').disabled=end;
+ paint(ctx,r.pictures[at]);
+ const t=game==='galaxy'?at*48:game==='hanoi'?r.times[at]:at;
+ text('time','F '+num(t));
+ if(game==='galaxy')flightView(end);
+ else if(game==='hanoi')towerView(end);
+ else shotView(end);
+}
+function seek(i){stop();show(i)}
+for(const id of Object.keys(d.sources))$(id).onclick=()=>mode(id);
+sel.onchange=()=>load(0);
+policy.onchange=()=>load(at);
+inspect.onchange=()=>{stop();probe()};
+slider.oninput=()=>seek(+slider.value);
+$('reset').onclick=()=>seek(0);
+$('next').onclick=()=>seek(at+1);
+$('prev').onclick=()=>seek(at-1);
+$('jump').onclick=()=>{
+ if(game==='galaxy')mode(game);
+ else seek(game==='hanoi'?+slider.max:r.inputs.findIndex(k=>k&1));
+};
+$('play').onclick=()=>{
+ if(timer)return stop();
+ if(at===+slider.max)show(0);
+ text('play','暂停');
+ timer=setInterval(()=>show(at+1),game==='shooter'?85:game==='hanoi'?230:450);
+};
+mode('galaxy');
+</script>
+</html>

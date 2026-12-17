@@ -24,6 +24,39 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('detour-data-v1')) {
+        const select=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new Event('change'))};
+        const view=()=>get('screen').toDataURL();
+        const finish=()=>{get('step').value=get('step').max;get('step').dispatchEvent(new Event('input'))};
+        const first=view();
+        check(get('case').length===64 && get('step').value==='13' && first.length>1000,'Detour starts');
+        check(get('stat').textContent==='32/32' && get('inspect').length===5,'Detour totals');
+        select('inspect','14');
+        check(get('evidence').querySelectorAll('tbody tr').length===23 && get('state').textContent.includes('回退'),'Detour dead end');
+        check(doc.documentElement.scrollWidth<=width && get('evidence').scrollWidth<=get('evidence').clientWidth,'Detour overflow');
+        get('next').click();check(view()!==first,'Detour advance');
+        get('prev').click();check(view()===first,'Detour back');
+        get('play').click();check(get('play').textContent==='暂停','Detour play');
+        select('policy','Nudge');finish();
+        check(get('move').textContent==='撞毁' && get('stat').textContent==='8/32','Nudge crash');
+        select('case','-16');check(get('stat').textContent==='13/32','Nudge regression');
+        select('policy','Retry');check(get('stat').textContent==='23/32','Retry');
+        get('jump').click();check(view()===first && get('play').textContent==='播放','Detour double rewind');
+        finish();check(get('move').textContent.includes('飞满'),'Detour finish');
+        get('hanoi').click();
+        check(get('case').length===8 && get('stat').textContent==='502 步','Hanoi campaign');
+        check(get('note').textContent.includes('显示不全') && get('evidence').querySelectorAll('b').length===8,'Hanoi clipped');
+        get('jump').click();check(get('move').textContent==='八关全通' && get('next').disabled,'Hanoi win');
+        get('cases').children[0].click();check(get('step').max==='2' && get('prev').disabled,'Hanoi first');
+        get('shooter').click();check(get('case').length===32 && get('stat').textContent==='1,403 帧','Combo totals');
+        get('jump').click();check(get('move').textContent.includes('A') && get('step').value==='39','Combo timing');
+        finish();check(get('move').textContent==='已看到火箭','Combo shot');
+        select('policy','Serial');check(get('stat').textContent==='2,249 帧','Serial');
+        get('reset').click();get('study').open=true;
+        check(doc.documentElement.scrollWidth<=width && get('source').href.includes('Space-Shooter'),'Detour source');
+        get('galaxy').click();check(view()===first,'Detour switch back');
+        frame.remove();continue;
+      }
       if (get('vigil-data-v1')) {
         const select=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new Event('change'))};
         const view=()=>get('left').toDataURL();
@@ -1125,7 +1158,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=60)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["vigil"]:
+    if sys.argv[2:] == ["detour"]:
+        assert 'id="detour-data-v1"' in Path(sys.argv[1]).read_text()
+        print("Detour UI passed seven widths, replay, rewinds, disk moves and firing times")
+    elif sys.argv[2:] == ["vigil"]:
         assert 'id="vigil-data-v1"' in Path(sys.argv[1]).read_text()
         print("Vigil UI passed seven widths, two games, early exits, motion checks and abnormal states")
     elif sys.argv[2:] == ["pace"]:

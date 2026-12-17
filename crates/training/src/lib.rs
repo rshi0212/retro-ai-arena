@@ -8,6 +8,7 @@ pub mod beacon;
 pub mod causal;
 pub mod chords;
 pub mod dataset {}
+pub mod detour;
 pub mod drift;
 pub mod explorer;
 pub mod glide;

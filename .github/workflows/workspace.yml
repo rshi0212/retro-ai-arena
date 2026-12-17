@@ -838,3 +838,35 @@ jobs:
           path: target/vigil/
           if-no-files-found: error
           retention-days: 30
+
+  detour:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: rshi0212/rust-ai-emulator
+          ref: ${{ env.RAE_REVISION }}
+          path: target/rae
+          persist-credentials: false
+      - name: Replay Galaxy Patrol searches, all eight Hanoi levels and Space Shooter targets
+        run: |
+          cargo fetch --locked
+          rustfmt --edition 2021 --check tests/detour.rs
+          python3 examples/detour.py prepare target/homebrew-cache target/detour-input
+          DETOUR_DIR=target/detour-input sh tests/paired.sh target/rae detour >target/detour.log
+          python3 examples/detour.py export target/detour-input target/detour.log target/detour
+          echo '33239edbe4c1f9371839b1ff5bbd03206d2ea12520c15d94a1466fbe4337e902  target/detour/Detour.json' | sha256sum -c -
+          python3 tests/browser_smoke.py target/detour/Detour.html detour
+          sha256sum target/detour/*
+      - name: Publish Detour replays, branch evidence and controller inputs
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Detour
+          path: target/detour/
+          if-no-files-found: error
+          retention-days: 30

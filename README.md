@@ -4,6 +4,10 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
+> **第三十八轮 · Detour 避障回退、汉诺塔与定点发射**
+>
+> Galaxy Patrol 的 32 个新高度全部飞满 2,400 帧，额外模拟帧约为上轮策略的 1.95 倍。新增两款开源 NES 程序，Tower of Hanoi 用最少的 502 步连续通过八关，Space Shooter 在 32 个目标点对比分轴移动、斜向移动与开火时机。[查看三款游戏的结果和复现步骤](docs/thirty-eighth-round.md)
+
 > **第三十七轮 · Vigil 多帧避障与控制响应**
 >
 > EDGERACE 的 32 个新开局全部三圈夺冠，较同一组动作只看末帧少试跑 25.5% 的模拟帧。Galaxy Patrol 中，飞船仍在画面上也可能已经失控。追加 4 帧响应检查后，跑满 2,400 帧的开局从 4 个增至 13 个。[查看两款游戏的对照回放和失败分析](docs/thirty-seventh-round.md)
