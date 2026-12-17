@@ -806,3 +806,35 @@ jobs:
           path: target/pace/
           if-no-files-found: error
           retention-days: 30
+
+  vigil:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: rshi0212/rust-ai-emulator
+          ref: ${{ env.RAE_REVISION }}
+          path: target/rae
+          persist-credentials: false
+      - name: Audit multi-frame control trials on EDGERACE and Galaxy Patrol
+        run: |
+          cargo fetch --locked
+          rustfmt --edition 2021 --check tests/vigil.rs
+          python3 examples/vigil.py prepare target/homebrew-cache target/vigil-input
+          VIGIL_DIR=target/vigil-input sh tests/paired.sh target/rae vigil >target/vigil.log
+          python3 examples/vigil.py export target/vigil-input target/vigil.log target/vigil
+          echo '9cd86f801bdc945493d8b7eba0079aa54bcaf9f107a62a282d90b7d475441fa2  target/vigil/Vigil.json' | sha256sum -c -
+          python3 tests/browser_smoke.py target/vigil/Vigil.html vigil
+          sha256sum target/vigil/*
+      - name: Publish Vigil replays, branch evidence and controller inputs
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Vigil
+          path: target/vigil/
+          if-no-files-found: error
+          retention-days: 30

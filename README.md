@@ -4,6 +4,10 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
+> **第三十七轮 · Vigil 多帧避障与控制响应**
+>
+> EDGERACE 的 32 个新开局全部三圈夺冠，较同一组动作只看末帧少试跑 25.5% 的模拟帧。Galaxy Patrol 中，飞船仍在画面上也可能已经失控。追加 4 帧响应检查后，跑满 2,400 帧的开局从 4 个增至 13 个。[查看两款游戏的对照回放和失败分析](docs/thirty-seventh-round.md)
+
 > **第三十六轮 · Pace 竞速调速与避让**
 >
 > 在开源 NES 弹幕竞速游戏 EDGERACE 的 32 个测试开局中，按进度调速拿到 16 次三圈冠军。Pace 增加 275,904 帧模拟试跑后赢了 30 场，另两场都在领先时耗尽血量。[查看双画面回放、试跑截图与失败分析](docs/thirty-sixth-round.md)

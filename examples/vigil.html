@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vigil · 多帧避障复盘</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1020;--panel:#161d31;--soft:#202943;--line:#33405a;--mint:#77edd1;--orange:#ffb584;--mute:#a3b2cc;--ink:#f3f6ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,header{width:min(1140px,94%);margin:auto}
+header,.row,.sub,.controls,.filters,.brand{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+header{padding:21px 0;border-bottom:1px solid var(--line);color:var(--mute);letter-spacing:.1em;font:700 13px monospace}
+.brand{font-weight:bold;color:var(--ink)}.brand:before{content:"";height:18px;width:26px;background:linear-gradient(90deg,var(--mint) 0 24%,transparent 24% 37%,var(--mint) 37% 61%,transparent 61% 74%,var(--orange) 74%);transform:skew(-20deg)}
+h1,h2,h3,p{margin:0}h1{font:italic 900 clamp(42px,5vw,64px)/1 Arial,sans-serif;letter-spacing:-.055em}
+h1 span{color:var(--mint)}h2{font-size:20px}h3{font-size:17px}
+.hero{padding:24px 0}.hero p{margin-top:6px;color:var(--mute)}
+nav{display:flex;gap:6px;background:var(--panel);padding:6px;border-radius:10px;width:fit-content;max-width:100%}
+button,select{font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);padding:7px 12px;cursor:pointer;border-radius:7px;max-width:100%}
+button:enabled:hover,select:hover{border-color:var(--mint)}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true],#play{background:var(--mint);color:#071c22;border-color:transparent;font-weight:bold}nav button{background:none;border-color:transparent;font-weight:650}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:20px;background:var(--panel);border-radius:10px;padding:14px 0}
+.kpis div{display:flex;gap:12px;align-items:center;justify-content:center;padding:0 10px;color:var(--mute);font-size:14px}
+.kpis div+div{border-left:1px solid var(--line)}
+.kpis b{font:700 28px/1.2 monospace;color:var(--mint);letter-spacing:-.05em}
+.kpis div:last-child b{color:var(--orange)}
+label{color:var(--mute);font-size:14px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%}
+.filters{margin-bottom:14px}.filters button{font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:14px;align-items:start}
+article,aside{border-radius:11px;background:var(--panel);padding:14px;min-width:0}
+article .row{margin-bottom:10px}.row h3,.accent{color:var(--mint)}article+article h3,.warn{color:var(--orange)}
+canvas{display:block;image-rendering:pixelated}.screen{width:100%;background:#060812}
+article .row span,.sub,small,aside p,.caption,.subtitle,details p{color:var(--mute);font-size:13px}
+.sub{gap:3px;padding-top:10px}article .keys{font-size:14px;margin:5px 0 0;color:var(--ink);min-height:1.6em}
+aside{border:1px solid var(--line);padding:13px}
+aside p,.caption,details p{margin-top:9px}
+#goal{color:var(--mint);font-size:14px}
+table{width:100%;border-collapse:collapse;text-align:right}
+td,th{font-weight:500;padding:9px 6px;border-bottom:1px solid var(--line)}
+thead{color:var(--mute);font-size:14px}
+td:first-child,th:first-child{text-align:left}
+#matrix{margin-top:8px}
+#matrix th,#matrix td{padding:3px;font-size:12px;text-align:center}
+#matrix th:first-child,#matrix td:first-child{text-align:left}
+#matrix button{width:100%;border:none;font-size:12px;text-align:left;border-radius:4px;background:transparent;padding:1px 3px}
+#matrix button:hover{text-decoration:underline}
+#matrix .selected{background:#184841;color:#a5ffe9}
+#matrix .focus{outline:1px solid var(--mint);outline-offset:-1px}
+#crops{display:flex;gap:8px;margin:10px 0 0}
+#crops div{flex:1;min-width:0;border-radius:5px;text-align:center;padding:6px 0;background:#090f1d;color:var(--mute);font:12px monospace}
+#crops canvas{width:48px;max-width:100%;margin:4px auto 0}
+#crops .ship{width:34px}
+.controls{margin:0 0 15px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.controls div{display:flex;gap:6px}input{accent-color:var(--mint);min-width:100px;flex:1;margin:0}
+output{min-width:125px;font:14px monospace;text-align:right}
+.summary{margin:30px 0 24px}.summary table{margin:12px 0;font-size:15px}
+#cases{display:grid;grid-template-columns:repeat(16,1fr);gap:5px;margin:15px 0}
+#cases button{font:13px monospace;padding:9px 0;color:var(--mint);border-color:#25645f;background:#143335}
+#cases button.loss{background:#432a30;color:#ffc198;border-color:#80503a}
+#cases button.current{outline:2px solid white;outline-offset:-2px}
+#cases button:hover{border-color:white}
+details{margin:20px 0 36px;border-top:1px solid var(--line);padding-top:15px}
+summary{cursor:pointer;font-weight:bold}
+a{color:var(--mint)}[hidden]{display:none!important}
+@media(max-width:1000px){.grid{grid-template-columns:1fr 1fr}aside{grid-column:1/-1}.kpis div{flex-direction:column;gap:3px}.filters{gap:7px}#cases{grid-template-columns:repeat(8,1fr)}}
+@media(max-width:660px){header{font-size:11px;padding:14px 0}.hero{padding:16px 0}nav{width:100%}nav button{flex:1;font-size:14px;padding:8px 1px}.kpis b{font-size:20px}.kpis div{font-size:12px;text-align:center;padding:0 3px}.grid{gap:7px}article{padding:6px}aside{padding:10px}.row{gap:6px}article .row{min-height:48px;display:block;margin-bottom:3px}.sub,.keys,article .row span{font-size:12px!important}.sub{gap:5px;justify-content:start}button,select{font-size:13px;padding:6px 9px}label{font-size:13px}.controls div{width:100%}.summary td,.summary th{font-size:12px;padding:8px 2px}.summary td:nth-child(3),.summary th:nth-child(3){display:none}#cases{gap:4px}#cases button{font-size:11px}#matrix th,#matrix td{padding:3px 1px}.hero p{font-size:14px}}
+</style>
+<header><span class="brand">RETRO AI ARENA</span><span>NES / ROUND 37</span></header>
+<main>
+<div class="hero row">
+ <div><h1>VIGIL<span>.</span></h1><p>多帧避障 · 同一开局的两次独立驾驶</p></div>
+ <nav aria-label="游戏">
+  <button id="race" aria-pressed="true">EDGERACE</button>
+  <button id="galaxy" aria-pressed="false">Galaxy Patrol</button>
+ </nav>
+</div>
+<div class="kpis">
+ <div><b id="wins"></b><span id="metric"></span></div>
+ <div><b id="short"></b><span>提前结束的试跑</span></div>
+ <div><b id="delta"></b><span>相比 Last 的试跑帧</span></div>
+</div>
+<section id="deck">
+ <div class="filters">
+  <label>开局 <select id="case"></select></label>
+  <label id="leader">主策略 <select id="lead"><option>Nudge</option><option>Vigil</option></select></label>
+  <label>对照 <select id="policy"></select></label>
+  <button id="turn">下一次避让 ↗</button>
+ </div>
+ <div class="controls">
+  <div><button id="play">播放</button><button id="prev" aria-label="上一帧样本">◀</button><button id="next" aria-label="下一帧样本">▶</button><button id="reset">回到起点</button></div>
+  <input type="range" min="0" id="step" aria-label="采样时间轴"><output id="clock" for="step"></output>
+ </div>
+ <div class="grid">
+  <article>
+   <div class="row"><h3 id="primary"></h3><span id="left-state"></span></div>
+   <canvas class="screen" width="256" height="240" id="left" aria-label="主策略画面"></canvas>
+   <div id="left-stats" class="sub"></div>
+   <div id="left-action" class="keys"></div>
+  </article>
+  <article>
+   <div class="row"><h3 id="compare"></h3><span id="right-state"></span></div>
+   <canvas class="screen" width="256" height="240" id="right" aria-label="对照策略画面"></canvas>
+   <div id="right-stats" class="sub"></div>
+   <div id="right-action" class="keys"></div>
+  </article>
+  <aside>
+   <div class="row"><h3 id="records">试跑记录</h3><span id="goal"></span></div>
+   <table id="matrix">
+    <thead><tr><th>选择路线</th><th>+48</th><th>+60</th><th>+72</th><th id="response">+76</th><th>估计</th><th>复核</th></tr></thead>
+    <tbody id="probes"></tbody>
+   </table>
+   <p id="legend"></p>
+   <div id="crops"></div>
+   <p id="detail"></p>
+  </aside>
+ </div>
+ <p class="caption">每 48 帧采样一次，先结束的一方停在最后一张。带勾的是实际选用的路线。点击其他路线可查阅原始血量截图或飞船颜色掩码。复核列来自事后补跑至第 72 帧的裁判读数。</p>
+</section>
+<section class="summary">
+ <h2 id="title"></h2><p id="scope" class="caption"></p>
+ <table>
+  <thead><tr><th>策略</th><th>成功</th><th id="measure"></th><th>试跑次数</th><th>观察次数</th><th>试跑帧</th></tr></thead>
+  <tbody id="scores"></tbody>
+ </table>
+ <p class="caption" id="paired"></p>
+ <div id="cases"></div>
+ <p class="subtitle">点击编号切换开局。<span class="accent">青色代表主策略成功</span>，<span class="warn">橙色代表失败</span>。</p>
+</section>
+<details id="study"><summary>计分、计算成本与游戏来源</summary>
+ <p id="method"></p>
+ <p>Vigil 在模拟器分支的第 48、60、72 帧观察，发现指示物消失或血量下降就停止这次试跑。Last 使用相同动作，只在第 72 帧观察。两者都优先选择首个能维持目标值的方案，否则取估计最高者，平分取在先的方案。每次只执行前 48 帧。</p>
+ <p>试跑帧只统计为选动作付出的额外模拟帧。观察次数会影响渲染成本。表内不含比赛本身、准备和事后裁判重放。结果限于固定游戏版本与这些开局。</p>
+ <p><a id="source"></a></p>
+</details>
+</main>
+<script id="vigil-data-v1" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('vigil-data-v1').textContent),slider=$('step');
+const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const colors=d.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16)).concat(255)),cache=new Map();
+function paint(ctx,packed){
+ const img=ctx.createImageData(256,240),ids=[];
+ for(const n of packed){
+  if(n<0)ids.push(...Array(-n).fill(ids.at(-1)));
+  else ids.push(n);
+ }
+ ids.forEach((id,k)=>{
+  if(!cache.has(id)){
+   const tile=new Uint8ClampedArray(1024);
+   const pixels=d.tiles[id].replace(/!(..)(.)/g,(_,n,c)=>c.repeat(1+parseInt(n,16)));
+   [...pixels].forEach((p,i)=>tile.set(colors[abc.indexOf(p)],i*4));
+   cache.set(id,tile);
+  }
+  const tile=cache.get(id);
+  for(let y=0;y<16;y++)img.data.set(tile.subarray(y*64,y*64+64),((k>>4)*4096+(k%16)*16+y*256)*4);
+ });
+ ctx.putImageData(img,0,0);
+}
+
+
+const num=n=>n.toLocaleString('en-US'),sel=$('case'),policy=$('policy');
+const sum=(runs,key)=>runs.reduce((total,r)=>total+r[key],0);
+const keyName={Vigil:'Vigil · 三次观察',Pace:'Pace · 上轮策略',Idle:'Idle · 不移动',Last:'Last · 仅看末帧'};
+let race,group,left,right,turns,timer,lead;
+function setup(game,keep=false){
+ const old=sel.value;
+ race=game==='race';
+ $('leader').hidden=race;
+ if(!keep)$('lead').value='Nudge';
+ lead=race?'Vigil':$('lead').value;
+ $('primary').textContent=lead;
+ $('records').textContent=lead+' 试跑记录';
+ $('response').hidden=lead!=='Nudge';
+ group=d.runs.filter(r=>r.game===game);
+ $('race').setAttribute('aria-pressed',race);
+ $('galaxy').setAttribute('aria-pressed',!race);
+ const test=p=>group.filter(r=>r.policy===p&&r.group==='test');
+ const a=test(lead),b=test('Last'),base=race?'Pace':'Idle';
+ const order=race?[base,'Last','Vigil']:[base,'Last','Vigil','Nudge'];
+ $('metric').textContent=race?'Vigil 三圈夺冠':lead+' 跑满';
+ $('wins').textContent=sum(a,'success')+'/'+a.length;
+ $('short').textContent=num(sum(a,'short'));
+ const diff=(sum(a,'cost')/sum(b,'cost')-1)*100;
+ $('delta').textContent=(diff>0?'+':'')+diff.toFixed(1)+'%';
+ $('title').textContent=race?'EDGERACE · 三圈竞速':'Galaxy Patrol · 小行星避让';
+ $('scope').textContent=race?'32 个新开局。额外复测的两场旧失利不计入下表。':'32 个初始高度。开启小行星后正常飞行 2,400 帧计为成功。撞毁和游戏状态异常均判失败。';
+ $('measure').textContent=race?'平均剩余血量':'平均存活帧';
+ $('method').textContent=race?'Pace 只读末帧血量。Last 和 Vigil 还会检查蓝色进度图标，在九条旧路线之外增加三条向左下方躲避的路线。血量看不清时沿用本次试跑的最近可信读数，只有图标时至少估计为 1。':'A 键用于开启小行星。控制开始后只试垂直移动和松开。Vigil 用飞船颜色判断是否存活。Nudge 看到飞船后再朝屏幕中部试按 4 帧，检验能否移动。异常状态 64 可能保留飞船图像。裁判从首次异常起停止计时，试跑成本包含额外按键和仍在继续的试探。';
+ $('source').href=d.sources[game].source;
+ $('source').textContent=d.sources[game].name+' · '+d.sources[game].license+' ↗';
+ $('scores').replaceChildren();
+ for(const p of order){
+  const rows=test(p),tr=$('scores').insertRow();tr.classList.toggle('accent',p===lead);
+  for(const v of [p,sum(rows,'success')+'/'+rows.length,(sum(rows,race?'hp':'duration')/rows.length).toFixed(2),
+    num(sum(rows,'probes')),num(sum(rows,'views')),num(sum(rows,'cost'))])tr.insertCell().textContent=v;
+ }
+ const gain=a.filter((r,i)=>r.success&&!b[i].success).length,loss=a.filter((r,i)=>!r.success&&b[i].success).length;
+ $('paired').textContent='与 Last 逐局对比，'+lead+' 有 '+gain+' 场转为成功，'+loss+' 场转为失败。下方按'+(race?'开局延迟':'飞船初始纵坐标')+'排列。';
+ $('cases').replaceChildren();sel.replaceChildren();policy.replaceChildren();
+ for(const p of (lead==='Nudge'?['Vigil','Last',base]:['Last',base]))policy.add(new Option(keyName[p],p));
+ for(const r of group.filter(r=>r.policy===lead)){
+  const testCase=r.group==='test';
+  const label=race?(testCase?'测试':'复测')+' +'+r.case+' · x='+d.columns[r.case]:'起始 y='+ (129+2*r.case);
+  sel.add(new Option(label,r.case));
+  if(testCase){
+   const btn=document.createElement('button');
+   btn.textContent=race?r.case:129+2*r.case;btn.dataset.case=r.case;
+   btn.classList.toggle('loss',!r.success);
+   btn.setAttribute('aria-label',label+(r.success?' 成功':' 失败'));
+   btn.onclick=()=>{sel.value=r.case;load(true);$('deck').scrollIntoView()};
+   $('cases').append(btn);
+  }
+ }
+ sel.value=keep?old:race?251:-15;
+ load(true);
+}
+function move(index){
+ if(!race){
+  const [key,n]=d.thrust[index];
+  return key?(key===16?'上':'下')+n:'松开';
+ }
+ if(!index)return '向右';
+ const dive=index>=d.bends.length,[lo,hi]=dive?d.dives[index-d.bends.length]:d.bends[index];
+ return (dive?'左下':'左')+' '+lo+'–'+hi;
+}
+function load(jump){
+ const pair=group.filter(r=>r.case===+sel.value);
+ left=pair.find(r=>r.policy===lead);
+ right=pair.find(r=>r.policy===policy.value);
+ $('compare').textContent=right.policy;
+ slider.max=Math.max(left.pictures.length,right.pictures.length)-1;
+ turns=left.decisions.flatMap((c,i)=>c[2]?[i]:[]);
+ $('turn').disabled=!turns.length;
+ for(const btn of $('cases').children)btn.classList.toggle('current',btn.dataset.case===sel.value);
+ const highlight=race&&left.case===251?60:!race&&left.case===-15?45:(turns[0]??0);
+ seek(jump?highlight:+slider.value);
+}
+function stats(id,r,i){
+ const t=i*48,done=t>=r.duration,rec=r.changes.findLast(c=>c[0]<=t)?.[1];
+ paint($(id).getContext('2d'),r.pictures[Math.min(i,r.pictures.length-1)]);
+ const label=done?({1:'跑满',2:'撞毁',64:'状态异常',6:'三圈夺冠',7:'血量耗尽',8:'未夺冠'}[r.state]):(race?(rec?'已跑 '+rec[3]+'/3 圈':'准备'):'飞行中');
+ $(id+'-state').textContent=label;
+ $(id+'-stats').replaceChildren();
+ const values=race?['第 '+(rec?.[2]??'–')+' 名','HP '+(rec?.[1]??'–'),(rec?.[5]??'–')+' 分']:['已飞 '+num(Math.min(t,r.duration))+' 帧','起始 y='+(129+2*r.case)];
+ for(const v of values){
+  const s=document.createElement('span');s.textContent=v;$(id+'-stats').append(s);
+ }
+ const dec=r.decisions[i];
+ $(id+'-action').textContent=done?'第 '+num(r.duration)+' 帧结束':(race?(dec[0]?'加速':'常速')+' · ':'')+move(dec[2])+'　试跑 '+dec[3].length+' 次';
+}
+function crop(el,image){
+ const [mask,strip]=image;
+ const canvas=document.createElement('canvas');
+ canvas.width=16;canvas.height=race?8:16;
+ const ctx=canvas.getContext('2d'),img=ctx.createImageData(16,canvas.height);
+ if(race){
+  [...strip].forEach((p,j)=>img.data.set(colors[abc.indexOf(p)],j*4));
+ }else{
+  canvas.className='ship';
+  for(const [y,bits] of mask)for(let x=0;x<16;x++){
+   if((bits&(1<<(15-x)))&&y-mask[0][0]<16)img.data.set(colors[40],(16*(y-mask[0][0])+x)*4);
+  }
+ }
+ ctx.putImageData(img,0,0);el.append(canvas);
+}
+function inspect(probe,k){
+ const [estimate,cost,ids,stop,final]=probe;
+ $('crops').replaceChildren();
+ for(let j=0;j<(lead==='Nudge'?4:3);j++){
+  const cell=document.createElement('div');cell.textContent='+'+(j===3?76:48+12*j);
+  if(j<ids.length){
+   const img=d.images[ids[j]];
+   crop(cell,img);
+   if(!race)cell.append(img[0].length?'y='+img[0][0][0]:'消失');
+  }
+  else cell.append(' —');
+  $('crops').append(cell);
+ }
+ [...$('probes').rows].forEach((tr,i)=>tr.classList.toggle('focus',i===k));
+ const extra=ids.length===4?'，追加 4 帧试按'+(estimate?'有响应':'未通过'):'';
+ const verdict=race?'第 72 帧血量 '+final[1]:({1:'第 72 帧仍在飞行',2:'第 72 帧已撞毁',64:'第 72 帧状态异常'}[final[0]]);
+ $('detail').textContent=move(k)+' · '+cost+' 帧'+(cost<72?'提前停止':'完成试跑')+extra+'。裁判复核，'+verdict+'。';
+}
+function probes(i){
+ const c=left.decisions[i],done=i*48>=left.duration;
+ $('probes').replaceChildren();$('crops').replaceChildren();
+ $('goal').textContent=done?'本局结束':(race?'目标 HP ':'存活目标 ')+c[1];
+ $('matrix').hidden=done||!c[3].length;
+ if($('matrix').hidden){
+  $('legend').textContent=done?'可跳到下一次避让或切换开局。':'进度图标不可见或接近终点，沿默认路线行驶。';
+  $('detail').textContent='本局共试跑 '+left.probes+' 次，花费 '+num(left.cost)+' 帧。';return;
+ }
+ $('legend').textContent=race?'左与左下标注起止帧，结束帧不含在内。? 表示看不清数字，× 表示图标消失，— 表示未继续试跑。':'1 表示可见，× 表示消失，上下标注按住帧数。'+(lead==='Nudge'?'第 76 帧检查飞船能否按指令移动。':'');
+ c[3].forEach((p,k)=>{
+  const tr=$('probes').insertRow(),btn=document.createElement('button');
+  btn.textContent=(c[2]===k?'✓ ':'')+move(k);
+  btn.onclick=()=>{pause();inspect(p,k)};
+  tr.classList.toggle('selected',k===c[2]);
+  tr.insertCell().append(btn);
+  for(let j=0;j<(lead==='Nudge'?4:3);j++){
+   const img=d.images[p[2][j]],cell=tr.insertCell();
+   cell.textContent=!img?'—':!img[0].length?'×':(img[2]??'?');
+   if(j===3&&img)cell.textContent=p[0]?'动':'失效';
+   if(img&&(!img[0].length||(img[2]!=null&&img[2]<c[1])||(j===3&&!p[0])))cell.className='warn';
+  }
+  tr.insertCell().textContent=p[0];tr.insertCell().textContent=p[4][1];
+ });
+ inspect(c[3][c[2]],c[2]);
+}
+function draw(){
+ const i=+slider.value;
+ stats('left',left,i);stats('right',right,i);probes(i);
+ $('clock').textContent=num(i*48)+' / '+num(slider.max*48)+' 帧';
+ $('prev').disabled=i===0;$('next').disabled=i===+slider.max;
+ if($('next').disabled)pause();
+}
+function pause(){clearInterval(timer);timer=null;$('play').textContent='播放'}
+function seek(i){pause();slider.value=i;draw()}
+$('turn').onclick=()=>seek(turns.find(i=>i>+slider.value)??turns[0]);
+$('prev').onclick=()=>seek(+slider.value-1);
+$('next').onclick=()=>seek(+slider.value+1);
+$('reset').onclick=()=>seek(0);
+slider.oninput=()=>seek(+slider.value);
+$('lead').onchange=()=>setup('galaxy',true);
+sel.onchange=()=>load(true);policy.onchange=()=>load(false);
+$('play').onclick=()=>{
+ if(timer)return pause();
+ if($('next').disabled)seek(0);
+ $('play').textContent='暂停';
+ timer=setInterval(()=>{slider.value=+slider.value+1;draw()},360);
+};
+$('race').onclick=()=>setup('race');$('galaxy').onclick=()=>setup('galaxy');
+setup('race');
+</script>
+</html>

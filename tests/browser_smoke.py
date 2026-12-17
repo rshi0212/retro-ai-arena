@@ -24,6 +24,41 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('vigil-data-v1')) {
+        const select=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new Event('change'))};
+        const view=()=>get('left').toDataURL();
+        const finish=()=>{get('step').value=get('step').max;get('step').dispatchEvent(new Event('input'))};
+        const first=view();
+        check(get('case').length===34 && get('step').value==='60' && first.length>1000,'Vigil starts');
+        check(get('wins').textContent==='32/32' && get('delta').textContent==='-25.5%','Vigil totals');
+        check(get('probes').rows.length===10 && get('crops').querySelectorAll('canvas').length===3,'Vigil crops');
+        get('probes').querySelector('button').click();
+        check(get('crops').querySelectorAll('canvas').length===1 && get('detail').textContent.includes('提前停止'),'Vigil rejection');
+        get('next').click();check(view()!==first,'Vigil advance');
+        get('prev').click();check(view()===first,'Vigil back');
+        get('play').click();check(get('play').textContent==='暂停','Vigil play');
+        get('turn').click();check(get('play').textContent==='播放' && get('step').value==='62','Vigil seek');
+        check(get('probes').rows.length===12 && doc.documentElement.scrollWidth<=width,'Vigil full menu');
+        finish();
+        check(get('left-state').textContent==='三圈夺冠' && get('right-state').textContent==='血量耗尽','Vigil verdict');
+        select('case','143');select('policy','Pace');finish();
+        check(get('right-state').textContent==='血量耗尽' && get('left-state').textContent==='三圈夺冠','Vigil regression');
+        get('galaxy').click();
+        check(get('case').length===32 && get('wins').textContent==='13/32' && get('step').value==='45','Vigil flight');
+        check(get('scores').rows.length===4 && get('crops').querySelectorAll('canvas').length===4,'Vigil challenge');
+        get('probes').querySelector('button').click();
+        check(get('detail').textContent.includes('状态异常') && get('crops').textContent.includes('y=169'),'Vigil stopped ship');
+        check(doc.documentElement.scrollWidth<=width,'Vigil flight overflow');
+        finish();check(get('left-state').textContent==='跑满' && get('right-state').textContent==='状态异常','Vigil state 64');
+        select('lead','Vigil');check(get('wins').textContent==='4/32' && get('response').hidden,'Vigil no challenge');
+        select('policy','Idle');get('cases').children[0].click();finish();
+        check(get('right-state').textContent==='撞毁' && get('case').value==='-16','Vigil idle');
+        get('reset').click();check(get('prev').disabled,'Vigil reset');
+        get('study').open=true;
+        check(doc.documentElement.scrollWidth<=width && get('source').href.includes('NES_GalaxyPatrol'),'Vigil study');
+        get('race').click();check(view()===first && get('source').href.includes('nes-race-danmaku'),'Vigil switch back');
+        frame.remove();continue;
+      }
       if (get('pace-data-v1')) {
         const pick=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new Event('change'))};
         const view=id=>get(id).toDataURL();
@@ -1090,7 +1125,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=60)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["pace"]:
+    if sys.argv[2:] == ["vigil"]:
+        assert 'id="vigil-data-v1"' in Path(sys.argv[1]).read_text()
+        print("Vigil UI passed seven widths, two games, early exits, motion checks and abnormal states")
+    elif sys.argv[2:] == ["pace"]:
         assert 'id="pace-data-v1"' in Path(sys.argv[1]).read_text()
         print("Pace UI passed seven widths, 40 starts, four drivers, branch evidence and both losses")
     elif sys.argv[2:] == ["leap"]:

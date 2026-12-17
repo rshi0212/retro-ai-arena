@@ -20,6 +20,7 @@ pub mod rally;
 pub mod stride;
 pub mod survey;
 pub mod timing;
+pub mod vigil;
 pub mod weave;
 pub mod policy_version {}
 
