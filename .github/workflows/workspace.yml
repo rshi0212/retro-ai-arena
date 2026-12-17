@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  RAE_REVISION: cec52176bab71c82357919c64e8254a2bae0155e
+  RAE_REVISION: 408a0c125f51b424a4ef23e4e6e85b92bc7bb128
 
 jobs:
   build:
@@ -772,5 +772,37 @@ jobs:
         with:
           name: Retro-AI-Arena-Leap
           path: target/leap/
+          if-no-files-found: error
+          retention-days: 30
+
+  pace:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: rshi0212/rust-ai-emulator
+          ref: ${{ env.RAE_REVISION }}
+          path: target/rae
+          persist-credentials: false
+      - name: Check NROM writes and replay EDGERACE steering trials from cold boot
+        run: |
+          cargo fetch --locked
+          rustfmt --edition 2021 --check tests/pace.rs
+          python3 examples/pace.py prepare target/homebrew-cache target/pace.nes
+          PACE_ROM=target/pace.nes sh tests/paired.sh target/rae pace >target/pace.log
+          python3 examples/pace.py export target/pace.nes target/pace.log target/pace
+          echo '1de491648bee9ad0681862f9d2d0b0a57f917f529cdae13fb3625fccfcf3dc77  target/pace/Pace.json' | sha256sum -c -
+          python3 tests/browser_smoke.py target/pace/Pace.html pace
+          sha256sum target/pace/*
+      - name: Publish Pace driving comparisons, inputs and EDGERACE replays
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Pace
+          path: target/pace/
           if-no-files-found: error
           retention-days: 30

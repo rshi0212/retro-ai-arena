@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pace · EDGERACE 双车复盘</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#12242c;--teal:#006756;--lime:#d5ff63;--muted:#526368;--line:#d2d9d2;--rose:#a42a19}
+body{margin:0;color:var(--ink);background:#f3f4ed;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,header{width:min(1120px,94%);margin:auto}header,.top,.line,.control,.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:21px 0 14px;border-bottom:1px solid #aab9ac;letter-spacing:.12em;font:bold 13px monospace}
+header b:before{content:"";display:inline-block;width:32px;height:16px;background:repeating-conic-gradient(var(--ink) 0 25%,transparent 25% 50%) 0 0/16px 16px;margin-right:10px;vertical-align:middle}
+.top{padding:22px 0}h1,h2,p{margin:0}h1{font:italic 950 clamp(40px,6vw,74px)/1 Arial,sans-serif;letter-spacing:-.06em}h1 em{color:var(--teal)}
+.top p{font-weight:650;margin-top:7px}.result{display:flex;gap:22px}.result strong{font:bold 32px monospace;display:block;color:var(--teal);letter-spacing:-.05em}
+small,.result{font-size:13px;color:var(--muted)}
+.deck{background:var(--ink);color:#fff;border-radius:14px;padding:20px}
+label{font-size:13px;display:flex;align-items:center;gap:8px;max-width:100%;flex-wrap:wrap}
+select,button{font:inherit;cursor:pointer;border:1px solid #5c6f74;border-radius:6px;background:#213740;color:inherit;padding:7px 11px;max-width:100%}
+button:disabled{opacity:.48;cursor:default}button:enabled:hover,select:hover{border-color:var(--lime)}:focus-visible{outline:3px solid #ff9637;outline-offset:2px}
+#play{background:var(--lime);font-weight:bold;color:var(--ink);min-width:72px}
+.pit{display:grid;grid-template-columns:1fr 1fr .94fr;gap:18px;margin:16px 0}
+article,aside{min-width:0}article{background:#203740;border-radius:8px;padding:10px 14px}
+.head{font-size:18px;margin-bottom:8px;font-weight:bold;gap:5px}.head span{font-size:13px;font-weight:500}
+#left-title,aside b{color:var(--lime)}#right-title{color:#9fddff}
+canvas{image-rendering:pixelated;display:block}.screen{width:100%;margin:auto}
+.stats{margin-top:9px;font-size:14px}.action{font:14px/1.9 monospace;color:#d1e0e4;min-height:2em}
+aside{padding:7px 2px}aside p,.note,.control{color:#c2d2d6;font-size:13px}
+aside p{margin:9px 0}h2{font-size:20px}aside h2{font-size:18px}
+#trials{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px;margin:10px 0}
+.trial{display:grid;grid-template-columns:1fr auto;gap:4px;align-items:center;border-radius:5px;background:#283f48;border:1px solid #425961;padding:6px;font:14px monospace}
+.trial.chosen{border-color:var(--lime);color:var(--lime);background:#34452b}
+.trial span{grid-column:1/-1;font-size:12px}
+.trial canvas{width:40px}
+#turn{font-size:13px}#step{accent-color:var(--lime);flex:1;min-width:90px;margin:0}
+.control{border-top:1px solid #415258;padding-top:15px}.control div{display:flex;gap:6px}output{min-width:114px;text-align:right;font:14px monospace}
+.note{margin-top:10px}.data{margin:30px 0}.data p,details p{margin:9px 0;color:var(--muted)}
+table{border-collapse:collapse;width:100%;margin:15px 0;text-align:right;background:#fff}
+td,th{border-bottom:1px solid var(--line);padding:12px;font-size:14px}th{color:var(--muted);font-weight:600}
+td:first-child,th:first-child{text-align:left}tbody tr:last-child{font-weight:bold;background:#dff0da}
+.data button{color:var(--rose);background:#fff9f2;border-color:#d6b6ab;margin:4px 5px 0 0;font-size:14px}.data button:hover{border-color:var(--rose)}
+details{padding:15px 0;border-top:1px solid var(--line);margin-bottom:32px}summary{cursor:pointer;font-weight:bold}a{color:var(--teal)}
+@media(max-width:950px){.pit{grid-template-columns:1fr 1fr}aside{grid-column:1/-1}.result{gap:14px}.result strong{font-size:26px}}
+@media(max-width:660px){.deck{padding:12px}.top{padding:16px 0}.pit{gap:8px;margin:12px 0}article{padding:6px}.head{font-size:15px}.head span,.stats,.action{font-size:12px}.stats{gap:4px}.control{gap:8px}.control div{width:100%}header{font-size:10px;letter-spacing:.03em}.top p{font-size:14px}.result{width:100%;justify-content:space-between}.result strong{font-size:22px}td,th{padding:8px 3px;font-size:12px}td:first-child{font-size:0}td:first-child b{font-size:12px}#trials{grid-template-columns:repeat(3,1fr)}.trial{padding:4px}.trial canvas{width:32px}.line{gap:7px}.note{font-size:12px}select{padding:6px}}
+</style>
+<header><b>RETRO AI ARENA</b><span>NES &nbsp; / &nbsp; ROUND 36</span></header>
+<main>
+<div class="top">
+ <div><h1>PACE <em>/</em> 36</h1><p>EDGERACE · 三圈竞速，带着血量拿下第一名</p></div>
+ <div class="result">
+  <div><strong id="wins"></strong>Pace 获胜</div>
+  <div><strong id="delta"></strong>较 Meter 多赢</div>
+  <div><strong id="cost"></strong>额外试跑帧</div>
+ </div>
+</div>
+<section class="deck" id="deck">
+ <div class="line">
+  <label>开局 <select id="delay"></select></label>
+  <label>对手策略 <select id="policy">
+   <option value="Meter">Meter · 按进度调速</option>
+   <option value="Cruise">Cruise · 不加速</option>
+   <option value="Rush">Rush · 持续加速</option>
+  </select></label>
+  <button id="turn">下一次转向</button>
+ </div>
+ <div class="pit">
+  <article>
+   <div class="head"><b id="left-title">Pace</b><span id="left-state"></span></div>
+   <canvas class="screen" width="256" height="240" id="left" aria-label="Pace 画面"></canvas>
+   <div class="line stats" id="left-stats"></div><div class="action" id="left-action"></div>
+  </article>
+  <article>
+   <div class="head"><b id="right-title"></b><span id="right-state"></span></div>
+   <canvas class="screen" width="256" height="240" id="right" aria-label="对照画面"></canvas>
+   <div class="line stats" id="right-stats"></div><div class="action" id="right-action"></div>
+  </article>
+  <aside>
+   <div class="line"><h2>转向决策</h2><b id="choice"></b></div>
+   <p id="observe"></p>
+   <div id="trials"></div>
+   <p id="explain"></p>
+   <p id="total"></p>
+  </aside>
+ </div>
+ <div class="control">
+  <div><button id="play">播放</button><button id="prev" aria-label="上一个采样点">◀</button><button id="next" aria-label="下一个采样点">▶</button><button id="reset">回到起点</button></div>
+  <input type="range" id="step" min="0" aria-label="比赛采样点"><output id="clock" for="step"></output>
+ </div>
+ <p class="note">两次独立驾驶同步回放，每 48 帧一张。名次、血量和分数来自赛后裁判，可能比游戏画面先刷新。先结束的一方停在最后一张。</p>
+</section>
+<section class="data">
+ <h2>32 个测试开局</h2>
+ <p>首辆对手车的横坐标各不相同。四种策略使用相同的开局，另有 8 个先导开局仅供复盘。</p>
+ <table>
+ <thead><tr><th>策略</th><th>夺冠</th><th>血量耗尽</th><th>冲线未夺冠</th><th>平均得分</th></tr></thead>
+ <tbody id="board"></tbody>
+ </table>
+ <p id="paired"></p>
+ <div id="losses"></div>
+</section>
+<details id="study"><summary>验证方法、模拟器与游戏来源</summary>
+ <p>先等待 180 帧加开局延迟，再按 Start 4 帧。各策略持续按上和右。Meter 根据蓝色进度图标调节 B 键，Pace 在此基础上尝试短暂左转。试跑用模拟器存档分支，使用该游戏的血量数字模板，未验证实时操作或跨游戏泛化。</p>
+ <p>裁判从冷启动重放冻结的输入，逐帧检查比赛状态，并复核采样画面和最终机器状态。只计第一轮三圈。开局、赛后画面、判定重放均未计入试跑成本。</p>
+ <p id="bus"></p><a id="source">FUBA · EDGERACE 源码与 CC0 授权 ↗</a>
+</details>
+</main>
+<script id="pace-data-v1" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('pace-data-v1').textContent),slider=$('step');
+const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const colors=d.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16)).concat(255)),cache=new Map();
+function paint(ctx,packed){
+ const img=ctx.createImageData(256,240),ids=[];
+ for(const n of packed){
+  if(n<0)ids.push(...Array(-n).fill(ids.at(-1)));
+  else ids.push(n);
+ }
+ ids.forEach((id,k)=>{
+  if(!cache.has(id)){
+   const tile=new Uint8ClampedArray(1024);
+   const pixels=d.tiles[id].replace(/!(..)(.)/g,(_,n,c)=>c.repeat(1+parseInt(n,16)));
+   [...pixels].forEach((p,i)=>tile.set(colors[abc.indexOf(p)],i*4));
+   cache.set(id,tile);
+  }
+  const tile=cache.get(id);
+  for(let y=0;y<16;y++)img.data.set(tile.subarray(y*64,y*64+64),((k>>4)*4096+(k%16)*16+y*256)*4);
+ });
+ ctx.putImageData(img,0,0);
+}
+
+
+const num=n=>n.toLocaleString('en-US'),delay=$('delay'),policy=$('policy');
+const byPolicy=p=>d.runs.filter(r=>r.policy===p&&r.group==='test'),win=r=>r.judge.state===6;
+const names={Cruise:'不加速',Rush:'持续加速',Meter:'按进度调速',Pace:'调速与试跑'};
+const test=byPolicy('Pace'),meter=byPolicy('Meter'),wins=test.filter(win).length;
+$('wins').textContent=wins+'/'+test.length;
+$('delta').textContent='+'+(wins-meter.filter(win).length);
+$('cost').textContent=num(test.reduce((n,r)=>n+r.cost,0));
+$('source').href=d.source.source;
+$('bus').textContent='固定 NROM 的兼容模式记录并忽略对只读程序区的写入。默认严格模式仍会报错。已用先前的 '+d.audit.length+' 条输入复现首次写入 $D95D，并用兼容模式跑完相同输入。';
+for(const [p,label] of Object.entries(names)){
+ const a=byPolicy(p),row=$('board').insertRow();
+ row.insertCell().innerHTML='<b>'+p+'</b>　'+label;
+ for(const state of [6,7,8])row.insertCell().textContent=a.filter(r=>r.judge.state===state).length;
+ row.insertCell().textContent=(a.reduce((n,r)=>n+r.judge.score,0)/a.length).toFixed(1);
+}
+const rescued=test.filter((r,i)=>win(r)&&!win(meter[i])).length,lost=test.filter((r,i)=>!win(r)&&win(meter[i])).length;
+$('paired').textContent='逐场对照 Meter，Pace 把 '+rescued+' 场失利变成胜利，也有 '+lost+' 场从赢变输。点击查看 Pace 失利前的操作。';
+for(const r of [...test,...d.runs.filter(r=>r.group==='pilot'&&r.policy==='Pace')]){
+ delay.add(new Option((r.group==='pilot'?'先导':'测试')+' +'+r.delay+'  ·  首车 x='+d.columns[r.delay],r.delay));
+ if(!win(r)){
+  const b=document.createElement('button');
+  b.textContent='复盘 +'+r.delay+'  /  第 '+num(r.judge.time)+' 帧失利';
+  b.onclick=()=>{delay.value=r.delay;policy.value='Meter';load(false);seek(Math.floor(r.judge.time/d.step)-2);$('deck').scrollIntoView()};
+  $('losses').append(b);
+ }
+}
+let left,right,timer,turns;
+function route(i){
+ const [a,b]=d.bends[i];
+ return i?(a?'右'+a+' ':'')+'左'+(b-a)+(b<d.step?' 右'+(d.step-b):''):'右'+d.step;
+}
+function show(id,r,i){
+ const t=i*d.step,j=r.judge,row=j.changes.findLast(c=>c[0]<=t)?.[1],done=t>=j.time;
+ paint($(id).getContext('2d'),r.pictures[Math.min(i,r.pictures.length-1)]);
+ $(id+'-title').textContent=r.policy;
+ $(id+'-state').textContent=done?({6:'三圈夺冠',7:'血量耗尽',8:'未夺冠'}[j.state]):row?'已跑 '+row[2]+'/3 圈':'准备';
+ $(id+'-stats').replaceChildren();
+ for(const value of ['第 '+(row?.[1]??'–')+' 名','HP '+(row?.[4]??'–'),(row?.[5]??'–')+' 分']){
+  const s=document.createElement('span');s.textContent=value;$(id+'-stats').append(s);
+ }
+ const choice=r.decisions[i];
+ $(id+'-action').textContent=done?'第 '+num(j.time)+' 帧结束':'↑ '+(choice[2]?'+ B · ':'· ')+route(choice[3]);
+}
+function trials(i){
+ const c=left.decisions[i],done=i*d.step>=left.judge.time;
+ $('trials').replaceChildren();
+ $('total').textContent='本场共试跑 '+left.cost/d.lookahead+' 次，额外模拟 '+num(left.cost)+' 帧。';
+ $('choice').textContent=done?'已结束':route(c[3]);
+ $('observe').textContent=done?'最终得分 '+num(left.judge.score):'进度标记 y='+(c[0]??'未知')+'　画面 HP '+(c[1]??'未知');
+ if(done||!c[4].length){
+  $('explain').textContent=done?'可回到起点或跳到下一次转向。':'血量不可用或已接近终点，跳过试跑。';
+  return;
+ }
+ c[4].forEach((v,k)=>{
+  const cell=document.createElement('div'),pic=document.createElement('canvas'),label=document.createElement('span');
+  cell.className='trial'+(k===c[3]?' chosen':'');
+  label.textContent=route(k)+(k===c[3]?' ✓':'');
+  pic.width=16;pic.height=8;
+  const ctx=pic.getContext('2d'),img=ctx.createImageData(16,8);
+  [...c[5][k]].forEach((p,j)=>img.data.set(colors[abc.indexOf(p)],4*j));
+  ctx.putImageData(img,0,0);
+  cell.append(label,pic,v??'?');$('trials').append(cell);
+ });
+ $('explain').textContent='上图是试跑 '+d.lookahead+' 帧后的血量截图和读数。遇到首个不掉血的方案就停止试跑，否则选读数最高的方案。问号按 0 计。同分取最早尝试的一项，只执行前 '+d.step+' 帧。';
+}
+function draw(){
+ const i=+slider.value;
+ show('left',left,i);show('right',right,i);trials(i);
+ $('clock').textContent=num(i*d.step)+' / '+num(slider.max*d.step)+' 帧';
+ $('prev').disabled=i===0;$('next').disabled=i===+slider.max;
+ if($('next').disabled)pause();
+}
+function pause(){clearInterval(timer);timer=null;$('play').textContent='播放'}
+function seek(i){pause();slider.value=i;draw()}
+function load(first){
+ const group=d.runs.filter(r=>r.delay===+delay.value);
+ left=group.find(r=>r.policy==='Pace');right=group.find(r=>r.policy===policy.value);
+ slider.max=Math.max(left.pictures.length,right.pictures.length)-1;
+ turns=left.decisions.flatMap((c,i)=>c[3]?[i]:[]);
+ $('turn').disabled=!turns.length;
+ seek(first?turns[0]??0:+slider.value);
+}
+$('turn').onclick=()=>seek(turns.find(i=>i>+slider.value)??turns[0]);
+$('prev').onclick=()=>seek(+slider.value-1);
+$('next').onclick=()=>seek(+slider.value+1);
+$('reset').onclick=()=>seek(0);
+slider.oninput=()=>seek(+slider.value);
+delay.onchange=()=>load(true);policy.onchange=()=>load(false);
+$('play').onclick=()=>{
+ if(timer)return pause();
+ if($('next').disabled)seek(0);
+ $('play').textContent='暂停';
+ timer=setInterval(()=>{slider.value=+slider.value+1;draw()},320);
+};
+delay.value=55;load(true);
+</script>
+</html>

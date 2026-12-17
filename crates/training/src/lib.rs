@@ -15,6 +15,7 @@ pub mod impulse;
 pub mod insight;
 pub mod leap;
 pub mod maze;
+pub mod pace;
 pub mod rally;
 pub mod stride;
 pub mod survey;

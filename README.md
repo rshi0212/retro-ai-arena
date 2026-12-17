@@ -4,6 +4,10 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
+> **第三十六轮 · Pace 竞速调速与避让**
+>
+> 在开源 NES 弹幕竞速游戏 EDGERACE 的 32 个测试开局中，按进度调速拿到 16 次三圈冠军。Pace 增加 275,904 帧模拟试跑后赢了 30 场，另两场都在领先时耗尽血量。[查看双画面回放、试跑截图与失败分析](docs/thirty-sixth-round.md)
+
 > **第三十五轮 · Leap 连续跳跃规划**
 >
 > 在开源 NES 跑酷游戏 Runner 的 32 条测试赛道上，Leap 和校准后的固定跳法都跑满每场 1,920 帧，得分相同。Leap 按住 A 的总时长减少 25.9%。只用 8 条实测轨迹也能全部跑满，直接插值却全部提前失败。[查看跳跃曲线、七种策略和离线复盘](docs/thirty-fifth-round.md)

@@ -24,6 +24,43 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('pace-data-v1')) {
+        const pick=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new Event('change'))};
+        const view=id=>get(id).toDataURL();
+        const first=view('left');
+        check(get('delay').length===40 && get('policy').length===3,'Pace pairs');
+        check(get('wins').textContent==='30/32' && get('board').rows.length===4,'Pace results');
+        check(get('cost').textContent==='275,904' && get('delta').textContent==='+14','Pace totals');
+        check(first.length>1000 && get('step').value==='9','Pace sample');
+        check(get('trials').children.length===3 && get('choice').textContent==='左12 右36','Pace trial');
+        check(get('trials').querySelector('.chosen').textContent.endsWith('5'),'Pace HP');
+        get('next').click();check(view('left')!==first,'Pace advance');
+        get('prev').click();check(view('left')===first,'Pace back');
+        get('play').click();check(get('play').textContent==='暂停','Pace play');
+        get('turn').click();check(get('play').textContent==='播放' && get('step').value==='29','Pace seek');
+        check(get('trials').children.length===6 && get('trials').textContent.includes('?'),'Pace dropout');
+        check(doc.documentElement.scrollWidth<=width,'Pace plans overflow');
+        const finish=()=>{get('step').value=get('step').max;get('step').dispatchEvent(new Event('input'))};
+        finish();
+        check(get('left-state').textContent==='三圈夺冠' && get('right-state').textContent==='血量耗尽','Pace finish');
+        const before=view('right');
+        pick('policy','Rush');
+        check(get('right-state').textContent==='未夺冠' && view('right')!==before,'Pace rush');
+        pick('policy','Cruise');pick('delay','0');
+        check(get('right-title').textContent==='Cruise' && get('delay').selectedOptions[0].text.includes('先导'),'Pace pilot');
+        check(get('losses').children.length===2,'Pace losses');
+        for (const link of get('losses').children) {
+          link.click();
+          check(get('policy').value==='Meter','Pace failure compare');
+          get('next').click();get('next').click();
+          check(get('trials').children.length===9 && doc.documentElement.scrollWidth<=width,'Pace last turn');
+          finish();check(get('left-state').textContent==='血量耗尽','Pace failure');
+        }
+        get('study').open=true;
+        check(doc.documentElement.scrollWidth<=width && get('source').href.includes('nes-race-danmaku'),'Pace study');
+        get('reset').click();check(get('prev').disabled,'Pace reset');
+        frame.remove();continue;
+      }
       if (get('leap-data-v1')) {
         const pick=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new Event('change'))};
         const view=()=>get('screen').toDataURL();
@@ -1053,7 +1090,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=60)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["leap"]:
+    if sys.argv[2:] == ["pace"]:
+        assert 'id="pace-data-v1"' in Path(sys.argv[1]).read_text()
+        print("Pace UI passed seven widths, 40 starts, four drivers, branch evidence and both losses")
+    elif sys.argv[2:] == ["leap"]:
         assert 'id="leap-data-v1"' in Path(sys.argv[1]).read_text()
         print("Leap UI passed seven widths, 34 tracks, seven policies, jump curves and playback")
     elif sys.argv[2:] == ["axis"]:
