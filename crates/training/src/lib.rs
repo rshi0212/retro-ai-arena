@@ -13,6 +13,7 @@ pub mod explorer;
 pub mod glide;
 pub mod impulse;
 pub mod insight;
+pub mod leap;
 pub mod maze;
 pub mod rally;
 pub mod stride;

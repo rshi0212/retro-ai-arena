@@ -4,6 +4,10 @@
 
 *A modular benchmark for local and hosted AI agents exploring unfamiliar retro games.*
 
+> **第三十五轮 · Leap 连续跳跃规划**
+>
+> 在开源 NES 跑酷游戏 Runner 的 32 条测试赛道上，Leap 和校准后的固定跳法都跑满每场 1,920 帧，得分相同。Leap 按住 A 的总时长减少 25.9%。只用 8 条实测轨迹也能全部跑满，直接插值却全部提前失败。[查看跳跃曲线、七种策略和离线复盘](docs/thirty-fifth-round.md)
+
 > **第三十四轮 · Axis 跨游戏松键时机学习**
 >
 > 在含 Runner 和 EDGERACE 的 7 款开源 NES 游戏上，松键曲线在 1,500 项短时定位测试中命中 1,331 项，比即时停下多 144 项。额外校准命中 1,305 项。事后穷举最多能命中 1,372 项。[查看方法、局限与交互复盘](docs/thirty-fourth-round.md)

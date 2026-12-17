@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leap · Runner 跳跃实验 | Retro AI Arena</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1c2233;background:#f6f5ef;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif}
+main{width:min(1120px,94%);margin:auto;padding:26px 0 48px}
+header,.bar,.row,.controls,.pick,.legend,.pills{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.bar,.row{justify-content:space-between}
+header{border-bottom:2px solid;padding-bottom:14px;font:bold 14px monospace;letter-spacing:1px}
+.logo{display:flex;align-items:center;gap:12px}.logo svg{width:32px;height:24px}
+h1,h2,p{margin:0}h1{font-size:clamp(30px,4vw,52px);line-height:1.2;letter-spacing:-.035em}
+h2{font-size:21px}h1 span,em{color:#5233ab;font-style:normal}
+.hero{margin:24px 0}.hero p{margin-top:12px;color:#4f5362;font-size:16px}
+label,small,.note{color:#555c6e;font-size:13px}select,button{font:inherit;color:inherit;background:#fff;border:1px solid #c9c8ce;border-radius:6px;padding:7px 12px;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:#5736b7;color:#482a9c}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #e67a32;outline-offset:2px}
+select{font-weight:600;color:#24243b;margin-left:5px}b,output,td,.mono{font-variant-numeric:tabular-nums}
+.bar{margin:0 0 14px}.pick{gap:14px}.reset{font-size:13px}
+.grid{display:grid;grid-template-columns: minmax(0, .86fr) minmax(0,1.14fr);gap:18px;align-items:stretch}
+.stage,.card{padding:22px;border-radius:12px;min-width:0}
+.stage{background:#161d32;color:white;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.stage .row{font:600 14px monospace;color:#d4d8fd}.stage .row span:before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;background:#85e0c7}
+canvas{background:#070e1e;display:block;width:min(100%,384px);height:auto;aspect-ratio:16/15;image-rendering:pixelated;margin:auto}
+.controls{gap:6px}.controls button{color:white;background:#2a3454;border:1px solid #444d6d;font-size:14px}.controls button:hover{background:#4a567b}
+#play{background:#c1b0ff;color:#171336;font-weight:bold}input{accent-color:#b19aff;min-width:54px;flex:1;width:100%}
+.card{background:white;border:1px solid #dcdce0}
+.accent{font:600 13px monospace;letter-spacing:1.2px;color:#5842a7}
+#decision{font-size:18px;font-weight:700}
+#jump{margin:0;max-width:58%}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid #e5e5ec;padding:12px 0;margin:16px 0}
+.stats div{padding-left:15px;border-left:1px solid #dcdce0}.stats div:first-child{border:0;padding:0}
+.stats b{display:block;font-size:23px;line-height:1.3}
+#chart{width:100%;height:auto;display:block;margin:8px 0}
+.legend{gap:16px;font-size:13px}.legend i{display:inline-block;width:18px;vertical-align:middle;margin-right:6px;border-top:3px solid #5637b3}
+.legend .orange{border-color:#d36d29}.legend .dash{border-top:3px dashed #19836e}
+#explain{border-radius:7px;background:#f5f3fe;padding:12px 14px;margin-top:14px;font-size:14px}
+.block{margin-top:20px}.score{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;white-space:nowrap}
+th,td{padding:9px 10px;text-align:right;border-top:1px solid #eceaf0}th{color:#626578;font-weight:500}td:first-child,th:first-child{text-align:left}
+td button{padding:0;background:none;border:0;color:#4e32a8;font-weight:600}tr.selected{background:#f3f0fd}
+.meter{background:#efedf6;display:inline-block;vertical-align:middle;width:55%;height:8px;margin-right:10px;text-align:left}
+.meter i{display:block;background:#7051ce;height:100%}td:last-child{width:28%}
+details{padding:14px 0;border-bottom:1px solid #ddd}summary{font-weight:600;cursor:pointer}details p{margin:10px 0}a{color:#4d2ab4}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.4 monospace}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.card,.stage{padding:18px}.stage{max-width:none}.meter{width:36%}}
+@media(max-width:600px){main{padding-top:15px}.card,.stage{padding:14px}.grid{gap:12px}.hero{margin:18px 0}.hero p{font-size:14px}
+header{font-size:12px;letter-spacing:0}.pick{gap:8px;align-items:stretch;flex-direction:column}select{font-size:14px}
+label{display:flex;align-items:center;justify-content:space-between}.pick select{width:170px}.bar{align-items:end}
+.stats div{padding-left:7px}.stats b{font-size:19px}.stats small,.note{font-size:12px}.legend{font-size:12px;gap:9px}
+.score{font-size:12px;white-space:normal}.meter{display:none}td,th{padding:8px 3px}td:last-child{width:auto}
+.controls button,.reset{padding:6px 8px}#jump{padding:6px;max-width:100%}.row{gap:6px}#decision{font-size:16px}}
+</style>
+<main>
+<header><span class="logo"><svg viewBox="0 0 32 24" aria-hidden="true"><path fill="#5c39bb" d="M0 16h8V8h8V0h8v8h-8v8H8v8H0z"/><path fill="#e07838" d="M24 16h8v8h-8z"/></svg>RETRO AI ARENA</span><span>NES / 35</span></header>
+<div class="hero">
+<h1><span>Leap</span> · 跳多久才够？</h1>
+<p>Runner 的 32 条测试赛道上，Leap 与固定跳法全部跑满，得分相同。按住 A 的总时长减少了 <b id="saving"></b>。</p>
+</div>
+<div class="bar">
+<div class="pick"><label>赛道<select id="seed"></select></label><label>策略<select id="policy"></select></label></div>
+<button id="reset" class="reset">重置</button>
+</div>
+<div class="grid">
+<div class="stage">
+<div class="row"><span id="tag"></span><output id="time"></output></div>
+<canvas width="256" height="240" id="screen" aria-label="Runner 实际采样画面"></canvas>
+<div class="controls">
+<button id="prev" aria-label="上一张">◀</button><button id="play">播放</button><button id="next" aria-label="下一张">▶</button>
+<input type="range" id="step" value="0" min="0" aria-label="跳转至采样画面">
+</div>
+</div>
+<section class="card">
+<div class="row"><h2>本场记录</h2><span id="status" class="accent"></span></div>
+<div class="stats">
+<div><small>存活帧数</small><b id="duration"></b></div>
+<div><small>最终得分</small><b id="points"></b></div>
+<div><small>按住 A 的帧数</small><b id="cost"></b></div>
+</div>
+<div class="row"><span id="decision"></span><select id="jump" aria-label="定位障碍"></select></div>
+<svg id="chart" viewBox="0 0 490 194" role="img" aria-label="起跳预测、试按轨迹和所需高度"></svg>
+<div class="legend"><span><i></i>规划高度</span><span><i class="dash"></i>试按高度</span><span><i class="orange"></i>所需高度</span></div>
+<p id="explain"></p>
+</section>
+</div>
+<p class="note" style="margin-top:8px">回放按采样点前进。6517 和两条先导赛道每 8 帧取景，其余每 64 帧及发现障碍时取景。曲线从发现障碍的时刻算起。</p>
+<section class="card block">
+<div class="row"><h2>七种策略的测试结果</h2><span class="note">点策略名切换回放 · 不计先导赛道</span></div>
+<table class="score">
+<thead><tr><th>策略</th><th>跑满场次</th><th>平均帧数</th><th>总得分</th><th>按住 A 总帧数</th></tr></thead>
+<tbody id="results"></tbody></table>
+<p class="note" style="margin-top:12px">每场上限 1,920 帧。提前失败会缩短按键时长，只有跑满相同赛道时才能直接比较操作成本。总帧数不含菜单与试按。</p>
+</section>
+<details id="study"><summary>实验方法与局限</summary>
+<p>初始赛道 5A6F 用于试跳，另用 1111 补充观察。手柄输入种子，逐行采集游戏画面。以角色头顶白色像素估算离地高度，用赛道上的图块预测接触时段。策略看不到内存。整场操作固定后，裁判冷启动重放，用游戏状态判断首次失败并核对得分。</p>
+<p>固定跳法等待 14 帧再按 22 帧。少量试按使用 8 条轨迹，允许在相邻时长间插值。只用实测限制在这 8 条轨迹上选择。Leap 补全至 25 条轨迹。三种方法都逐帧检查接触期间的高度，并在两端各留 2 帧余量。图中显示未扩展的接触区间，试按高度来自训练起点。</p>
+<p>跑满表示坚持到预算上限。赛道速度、颜色、网格位置与最低高度均针对 Runner v1 配置。逐行画面按 CPU 指令近似。每个种子与策略组合只计一次，重放用于核对。</p>
+<p><a id="source" rel="noreferrer" target="_blank">Runner v1 源码</a> · <a href="https://github.com/rshi0212/retro-ai-arena/blob/main/docs/thirty-fifth-round.md" target="_blank" rel="noreferrer">复现实验</a></p>
+<pre>Copyright 2019 Zorchenhimer
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+</details>
+</main>
+<script id="leap-data-v1" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('leap-data-v1').textContent),slider=$('step');
+const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const colors=d.colors.map(x=>x.match(/../g).map(n=>parseInt(n,16)).concat(255)),cache=new Map();
+function paint(ctx,packed){
+ const img=ctx.createImageData(256,240),ids=[];
+ for(const n of packed){
+  if(n<0)ids.push(...Array(-n).fill(ids.at(-1)));
+  else ids.push(n);
+ }
+ ids.forEach((id,k)=>{
+  if(!cache.has(id)){
+   const tile=new Uint8ClampedArray(1024);
+   const pixels=d.tiles[id].replace(/!(..)(.)/g,(_,n,c)=>c.repeat(1+parseInt(n,16)));
+   [...pixels].forEach((p,i)=>tile.set(colors[abc.indexOf(p)],i*4));
+   cache.set(id,tile);
+  }
+  const tile=cache.get(id);
+  for(let y=0;y<16;y++)img.data.set(tile.subarray(y*64,y*64+64),((k>>4)*4096+(k%16)*16+y*256)*4);
+ });
+ ctx.putImageData(img,0,0);
+}
+
+const names={Idle:'不按键',Hold:'长按 A',Stop:'松键即停',Sparse:'少量试按插值',Fixed:'固定跳法',Measured:'只用实测',Leap:'Leap 完整试按'};
+const obstacles={3:'深坑',15:'消防栓',31:'高障碍','31,31':'卡车','3,31':'坑后高障碍','31,3,3':'高障碍接坑','3,31,3':'坑中高障碍'};
+const fmt=x=>x.toLocaleString('en-US');
+const seeds=[...new Set(d.runs.map(r=>r.seed))];
+const tests=d.runs.filter(r=>r.group==='test');
+$('source').href=d.source.source;
+seeds.slice(2).concat(seeds.slice(0,2)).forEach(s=>$('seed').add(new Option(s+(seeds.indexOf(s)<2?' · 先导':''),s)));
+const totals={};
+for(const [p,name] of Object.entries(names)){
+ $('policy').add(new Option(name,p));
+ const group=tests.filter(r=>r.policy===p), sum=k=>group.reduce((a,r)=>a+r[k],0);
+ totals[p]=sum('held');
+ const row=$('results').insertRow(),btn=document.createElement('button');
+ btn.textContent=name;btn.onclick=()=>{$('policy').value=p;loadRun()};row.dataset.policy=p;
+ row.insertCell().append(btn);
+ for(const val of [group.filter(r=>!r.death).length+' / '+group.length,(sum('duration')/group.length).toFixed(1),fmt(sum('score'))])row.insertCell().textContent=val;
+ const meter=document.createElement('span');meter.className='meter';meter.append(document.createElement('i'));
+ row.insertCell().append(meter,fmt(totals[p]));
+}
+for(const row of $('results').rows)row.querySelector('i').style.width=100*totals[row.dataset.policy]/totals.Fixed+'%';
+$('saving').textContent=((1-totals.Leap/totals.Fixed)*100).toFixed(1)+'%';
+let run,samples,timer;
+const pause=()=>{clearInterval(timer);timer=null;$('play').textContent='播放'};
+function chart(j){
+ const [t,heights,wait,hold]=j,p=run.policy;
+ const x=f=>34+f*7.22,y=h=>158-2.24*h;
+ let s='';
+ for(const h of [0,15,30,45,60]){
+  s+='<path stroke="#e1dfeb" d="M34 '+y(h)+'H470"/><text x="27" y="'+(y(h)+5)+'" text-anchor="end">'+h+'</text>';
+ }
+ for(const f of [0,12,24,36,48,60])s+='<text x="'+x(f)+'" y="180" text-anchor="middle">'+f+'</text>';
+ s+='<text x="37" y="16">像素</text><text x="451" y="16">帧</text>';
+ for(let i=0;i<heights.length;i++){
+  const h=heights[i],a=x(24+i*8),b=x(39+i*8);
+  s+='<rect x="'+a+'" y="'+y(h)+'" width="'+(b-a)+'" height="'+(y(0)-y(h))+'" fill="#f4994d" fill-opacity=".22"/><path stroke="#c76220" stroke-width="3" d="M'+a+' '+y(h)+'H'+b+'"/>';
+ }
+ if(hold){
+  const line=(values,style)=>{
+   const pts=values.map((h,i)=>x(wait+i)+','+y(h)).filter((_,i)=>i+wait<=60);
+   return '<polyline fill="none" stroke-width="3" '+style+' points="'+pts.join(' ')+'"/>';
+  };
+  const table=d.tables[p==='Stop'?'Stop':p==='Sparse'||p==='Measured'?'Sparse':'Leap'];
+  s+=line(table[hold],'stroke="#5937b1"');
+  s+=line(d.tables.Leap[hold],'stroke="#14816a" stroke-dasharray="6 4"');
+ }
+ $('chart').innerHTML='<g font-family="system-ui,sans-serif" font-size="13" fill="#596177">'+s+'</g>';
+ const end=run.death&&run.death>=t&&run.death<=t+55;
+ const how=hold?'等待 '+wait+' 帧，按住 A '+hold+' 帧。':p==='Hold'?'全程按住 A，起跳时机取决于上次落地。':'本场始终不按 A。';
+ const msg=end?'第 '+run.death+' 帧失败。':t+39+8*(heights.length-1)>d.limit?'本场在观察窗口结束前达到帧数上限。':'已越过此处。';
+ $('explain').textContent=how+msg+(p==='Sparse'?' 虚线取自完整试按，用于事后检查插值误差。':p==='Stop'?' 松键后角色会落下，预测却停留在松键时的高度。':!hold?' 此策略没有单次跳跃计划。':' 两条高度曲线重合。');
+}
+function draw(){
+ const i=+slider.value,t=run.samples[i];
+ paint($('screen').getContext('2d'),run.pictures[i]);
+ $('time').textContent='F '+fmt(t)+' / '+fmt(run.duration);
+ const k=Math.max(0,run.decisions.findLastIndex(j=>j[0]<=t));
+ const j=run.decisions[k];
+ $('jump').selectedIndex=k;
+ $('decision').textContent=(t<j[0]?'下一处 · ':'')+obstacles[j[1]];
+ chart(j);
+ $('prev').disabled=i===0;$('next').disabled=i===samples.length-1;
+}
+function seek(i){pause();slider.value=i;draw()}
+function loadRun(){
+ run=d.runs.find(r=>r.policy===$('policy').value&&r.seed===$('seed').value);
+ samples=run.samples.filter(t=>t<=run.duration);slider.max=samples.length-1;
+ $('tag').textContent='RUNNER / '+run.seed;
+ $('duration').textContent=fmt(run.duration);$('points').textContent=run.score;$('cost').textContent=fmt(run.held);
+ $('status').textContent=run.death?'提前失败':'跑满全程';
+ $('jump').replaceChildren();
+ run.decisions.forEach(([t,h],i)=>$('jump').add(new Option((i+1)+' · 第 '+t+' 帧',t)));
+ for(const row of $('results').rows)row.classList.toggle('selected',row.dataset.policy===run.policy);
+ seek(samples.indexOf(run.decisions[0][0]));
+}
+$('jump').onchange=()=>seek(samples.indexOf(+$('jump').value));
+$('prev').onclick=()=>seek(+slider.value-1);$('next').onclick=()=>seek(+slider.value+1);
+slider.oninput=()=>seek(+slider.value);
+$('play').onclick=()=>{
+ if(timer){pause();return}
+ if(+slider.value===samples.length-1)seek(0);
+ $('play').textContent='暂停';
+ timer=setInterval(()=>{slider.stepUp();draw();if(+slider.value===samples.length-1)pause()},250);
+};
+$('seed').onchange=$('policy').onchange=loadRun;
+function reset(){$('seed').value='6517';$('policy').value='Leap';loadRun()}
+$('reset').onclick=reset;
+reset();
+</script>
+</html>

@@ -24,6 +24,36 @@ checks = """
       const doc = frame.contentDocument;
       const get = id => doc.getElementById(id);
       check(doc.documentElement.scrollWidth <= width, 'overflow ' + width);
+      if (get('leap-data-v1')) {
+        const pick=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new Event('change'))};
+        const view=()=>get('screen').toDataURL();
+        const first=view();
+        check(get('seed').length===34 && get('policy').length===7,'Leap courses');
+        check(first.length>1000 && get('saving').textContent==='25.9%','Leap totals');
+        check(get('duration').textContent==='1,920' && get('jump').value==='128','Leap start');
+        get('next').click();check(view()!==first,'Leap advance');
+        get('prev').click();check(view()===first,'Leap back');
+        get('play').click();check(get('play').textContent==='暂停','Leap play');
+        pick('jump','184');
+        check(get('play').textContent==='播放' && get('decision').textContent==='卡车','Leap seek');
+        check(get('chart').querySelectorAll('rect').length===2,'Leap double obstacle');
+        get('results').rows[3].querySelector('button').click();
+        check(get('duration').textContent==='166' && get('explain').textContent.includes('失败'),'Leap short fall');
+        check(get('chart').querySelectorAll('polyline').length===2,'Leap curves');
+        pick('seed','5A6F');check(get('duration').textContent==='111','Leap pilot');
+        const pilots=['Idle','Hold','Stop','Sparse','Fixed','Measured','Leap'];
+        for(const p of pilots) {
+          pick('policy',p);
+          check(view().length>1000 && !get('decision').textContent.includes('undefined'),'Leap '+p);
+          check(doc.documentElement.scrollWidth<=width,'Leap policy overflow '+p);
+        }
+        get('step').value=0;get('step').dispatchEvent(new Event('input'));
+        check(get('prev').disabled,'Leap slider');
+        get('study').open=true;
+        check(doc.documentElement.scrollWidth<=width && get('source').href.includes('nes-runner'),'Leap study');
+        get('reset').click();check(view()===first,'Leap reset');
+        frame.remove();continue;
+      }
       if (get('axis-data-v1')) {
         const pick=(id,i)=>{get(id).selectedIndex=i;get(id).dispatchEvent(new Event('change'))};
         const image=()=>get('screen').toDataURL();
@@ -1023,7 +1053,10 @@ with tempfile.TemporaryDirectory() as directory:
                           capture_output=True, text=True, timeout=60)
     state = re.search(r'<body data-test="([^"]+)"', proc.stdout)
     assert state and state[1] == "ok", (state[1] if state else proc.stderr[-1100:])
-    if sys.argv[2:] == ["axis"]:
+    if sys.argv[2:] == ["leap"]:
+        assert 'id="leap-data-v1"' in Path(sys.argv[1]).read_text()
+        print("Leap UI passed seven widths, 34 tracks, seven policies, jump curves and playback")
+    elif sys.argv[2:] == ["axis"]:
         assert 'id="axis-data-v1"' in Path(sys.argv[1]).read_text()
         print("Axis UI passed seven widths, twelve controls, hold selection, target overlays and scores")
     elif sys.argv[2:] == ["glide"]:

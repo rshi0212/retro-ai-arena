@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  RAE_REVISION: 5032f65d15d9b781a05dd7dec5cbf25827cdff8a
+  RAE_REVISION: cec52176bab71c82357919c64e8254a2bae0155e
 
 jobs:
   build:
@@ -740,5 +740,37 @@ jobs:
         with:
           name: Retro-AI-Arena-Axis
           path: target/axis/
+          if-no-files-found: error
+          retention-days: 30
+
+  leap:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: rshi0212/rust-ai-emulator
+          ref: ${{ env.RAE_REVISION }}
+          path: target/rae
+          persist-credentials: false
+      - name: Learn jump timing from scanlines and replay Runner courses from cold boot
+        run: |
+          cargo fetch --locked
+          rustfmt --edition 2021 --check tests/leap.rs
+          python3 examples/leap.py prepare target/homebrew-cache target/leap.nes
+          LEAP_ROM=target/leap.nes sh tests/paired.sh target/rae leap >target/leap.log
+          python3 examples/leap.py export target/leap.nes target/leap.log target/leap
+          echo 'dc73d9245dce843b79c7c7540f82b2506a4fad6cf35aed447ca59bf65cde74bc  target/leap/Leap.json' | sha256sum -c -
+          python3 tests/browser_smoke.py target/leap/Leap.html leap
+          sha256sum target/leap/*
+      - name: Publish Leap trajectories, controller inputs and Runner replays
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Retro-AI-Arena-Leap
+          path: target/leap/
           if-no-files-found: error
           retention-days: 30
